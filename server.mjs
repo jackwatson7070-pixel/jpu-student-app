@@ -52,7 +52,35 @@ Reply with ONLY a JSON object, no other text:
 "backPapers":["subject names failed/back, empty if none or not a marksheet"],
 "confidence":0.0-1.0, "readable":true}
 Rules: personal ID cards (Aadhaar/PAN/Voter ID/Birth Certificate) have semester null.
+FAIL CHECK (only when docType is Marksheet): read every subject row and its result/grade.
+Put a subject in backPapers ONLY if the marksheet clearly prints F / FAIL / BACK / promoted-with-back
+against that subject. If result is FAIL but the failed subject names are not clearly readable,
+leave backPapers empty and set confidence low — never guess a subject name.
+For every document that is NOT a marksheet: backPapers must be [] and result must be null.
 Never invent values you cannot read; use null. If image is too blurry to read reliably set readable=false and confidence low.`;
+
+// Pehchan result ko surakshit karo: fail check sirf marksheet par, jhootha fail kabhi nahi
+function sanitizeClassify(meta) {
+  const m = (meta && typeof meta === 'object') ? { ...meta } : {};
+  const types = ['Admit Card','Marksheet','Registration Slip','Fee Receipt','Exam Form','Payment Slip','Aadhaar Card','PAN Card','Voter ID','Birth Certificate','Other'];
+  if (!types.includes(m.docType)) m.docType = 'Other';
+  m.semester = (Number.isInteger(+m.semester) && +m.semester >= 1 && +m.semester <= 8) ? +m.semester : null;
+  m.subjects = Array.isArray(m.subjects) ? m.subjects.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()).slice(0, 20) : [];
+  m.confidence = Math.max(0, Math.min(1, +m.confidence || 0));
+  m.readable = m.readable !== false;
+  if (m.docType !== 'Marksheet') { m.backPapers = []; m.result = null; }
+  else {
+    m.result = /^(PASS|FAIL)$/i.test(String(m.result || '')) ? String(m.result).toUpperCase() : null;
+    const seen = new Set();
+    m.backPapers = (Array.isArray(m.backPapers) ? m.backPapers : [])
+      .filter(x => typeof x === 'string' && x.trim())
+      .map(x => x.trim())
+      .filter(x => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+      .slice(0, 10);
+    if (m.result === 'PASS') m.backPapers = [];
+  }
+  return m;
+}
 
 async function classify(imageDataUrl) {
   // Preferred: Gemini free tier if user added a key in Render env
@@ -73,7 +101,7 @@ async function classify(imageDataUrl) {
         if (r.ok) {
           const j = await r.json();
           const t = j.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          return JSON.parse(t.replace(/```json|```/g, '').trim());
+          return sanitizeClassify(JSON.parse(t.replace(/```json|```/g, '').trim()));
         }
         const body = await r.text().catch(() => '');
         console.error('Gemini classify failed', r.status, body.slice(0, 300));
@@ -111,7 +139,7 @@ async function classify(imageDataUrl) {
       const t = j.choices?.[0]?.message?.content || '';
       const match = t.match(/\{[\s\S]*\}/);
       if (!match) { lastErr = 'parse'; continue; }
-      return JSON.parse(match[0]);
+      return sanitizeClassify(JSON.parse(match[0]));
     } catch (e) { lastErr = String(e.message || e); }
   }
   throw new Error(geminiErr || ('Pehchan nahi hui (' + lastErr + ') — kripya saaf photo lekar dobara koshish karen'));
@@ -126,13 +154,21 @@ function mergeDetails(src) {
   if (src.course && !prof.course) prof.course = src.course;
   if (Array.isArray(src.subjects) && src.subjects.length && !prof.subjects)
     prof.subjects = src.subjects.join(', ');
-  if (Array.isArray(src.backPapers) && src.backPapers.length) {
+  // Back-paper reminder: sirf marksheet se, user ke confirm ke baad save hue document se.
+  // Server par sthayi reminder; phone backup (document meta + profile) se deploy ke baad bhi wapas aata hai.
+  if (src.docType === 'Marksheet' && Array.isArray(src.backPapers) && src.backPapers.length) {
     prof.backPapers = prof.backPapers || [];
-    for (const paper of src.backPapers)
-      if (!prof.backPapers.some(b => b.paper === paper && b.semester === (src.semester ?? null)))
-        prof.backPapers.push({ semester: src.semester ?? null, paper, formNeeded: true });
+    for (const paper of src.backPapers) {
+      const sem = src.semester ?? null;
+      const ex = prof.backPapers.find(b => String(b.paper).toLowerCase() === String(paper).toLowerCase()
+        && (b.semester ?? null) === sem);
+      if (ex) { ex.session = ex.session || src.session || null; ex.status = ex.status || 'waiting'; ex.formNeeded = true; }
+      else prof.backPapers.push({ semester: sem, paper, session: src.session || null,
+        status: 'waiting', formNeeded: true, createdAt: Date.now(),
+        sourceDocId: src.clientId || src.id || null });
+    }
   }
-  if (src.result) prof.lastResult = src.result;
+  if (src.docType === 'Marksheet' && src.result) prof.lastResult = src.result;
 }
 
 // ---- JPU website watch: exam form notice/link khula ya nahi ----
@@ -205,19 +241,33 @@ function matchProfile(profile, notice) {
   // jaise Sem-1 form 2026-29/2026-30 khule to 2025-29 session ke Sem-1 fail walo ko isi me dena hoga)
   for (const b of backs)
     if (info.semester && b.semester === info.semester)
-      reasons.push(`Semester ${b.semester} back paper (${b.paper}) ka form bharna hai`);
+      reasons.push(`आपका Semester ${b.semester} back-paper form भरना है (${b.paper})`);
   // Regular: apne current semester ka exam form
   if (info.semester && profile.semester === info.semester && !reasons.length)
-    reasons.push(`Aapke Semester ${info.semester} ka exam form aaya hai`);
+    reasons.push(`आपके Semester ${info.semester} का exam form आ गया है`);
   // Session match ho to pakka karo, na ho to bhi back wala rule upar se lagta hai
   if (reasons.length && info.sessions.length && profile.session && info.sessions.includes(profile.session))
-    reasons.push(`Session ${profile.session} match hua`);
+    reasons.push(`Session ${profile.session} match हुआ है`);
   return { matched: reasons.length > 0, reasons, info };
 }
 function allProfiles() {
   const list = Array.isArray(db.profiles) ? [...db.profiles] : [];
   if (db.profile && Object.keys(db.profile).length) list.unshift(db.profile);
   return list;
+}
+// Back-paper reminder ki haalat: notice nahi aaya = 'waiting' (pratiksha me, jhoothi taareekh nahi);
+// usi semester ka exam-form notice central check me mil gaya = 'active' (form bharna hai).
+function backPaperReminders() {
+  const backs = db.profile?.backPapers || [];
+  return backs.map(b => {
+    const hit = (db.watch.notices || []).find(n => {
+      const info = parseNotice(n);
+      return info.isExamForm && info.semester && b.semester === info.semester;
+    });
+    return { semester: b.semester ?? null, paper: b.paper, session: b.session || null,
+      status: hit ? 'active' : 'waiting', formNeeded: true,
+      noticeTitle: hit ? hit.title : null, noticeUrl: hit ? hit.url : null };
+  });
 }
 
 // ---- Form flow helpers ----
@@ -291,9 +341,12 @@ const server = http.createServer(async (req, res) => {
         title: body.title || body.docType || 'Document', session: body.session || null,
         name: body.name || null, rollNumber: body.rollNumber || null,
         registrationNumber: body.registrationNumber || null, examCentre: body.examCentre || null,
-        backPapers: Array.isArray(body.backPapers) ? body.backPapers : [],
+        backPapers: (body.docType === 'Marksheet' && Array.isArray(body.backPapers))
+          ? [...new Map(body.backPapers.filter(x => typeof x === 'string' && x.trim())
+              .map(x => [x.trim().toLowerCase(), x.trim()])).values()].slice(0, 10) : [],
         dob: body.dob || null, course: body.course || null, college: body.college || null,
-        subjects: Array.isArray(body.subjects) ? body.subjects : [], result: body.result || null };
+        subjects: Array.isArray(body.subjects) ? body.subjects : [],
+        result: body.docType === 'Marksheet' ? (body.result || null) : null };
       db.documents.unshift(doc); mergeDetails(doc); saveDb();
       const { file, ...pub } = doc; return send(res, 201, pub);
     }
@@ -309,20 +362,41 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'PUT') {
         const body = JSON.parse((await readBody(req)).toString());
-        for (const k of ['docType','semester','section','title','session','name','rollNumber','registrationNumber','examCentre','backPapers','clientId'])
+        for (const k of ['docType','semester','section','title','session','name','rollNumber','registrationNumber','examCentre','backPapers','clientId','result'])
           if (k in body) doc[k] = body[k];
+        if (doc.docType !== 'Marksheet') { doc.backPapers = []; doc.result = null; }
+        // Is document se bana purana reminder hata kar taaza haalat se dobara banao
+        if (db.profile?.backPapers) {
+          const srcIds = [doc.clientId, doc.id].filter(Boolean);
+          db.profile.backPapers = db.profile.backPapers.filter(b => !srcIds.includes(b.sourceDocId));
+        }
+        mergeDetails(doc);
         saveDb(); const { file, ...pub } = doc; return send(res, 200, pub);
       }
       if (req.method === 'DELETE') {
         try { fs.unlinkSync(path.join(FILES, doc.file)); } catch {}
-        db.documents = db.documents.filter(d => d.id !== doc.id); saveDb();
+        db.documents = db.documents.filter(d => d.id !== doc.id);
+        if (db.profile?.backPapers) {
+          const srcIds = [doc.clientId, doc.id].filter(Boolean);
+          db.profile.backPapers = db.profile.backPapers.filter(b => !srcIds.includes(b.sourceDocId));
+        }
+        saveDb();
         return send(res, 200, { ok: true });
       }
     }
 
     if (p === '/api/profile' && req.method === 'GET') return send(res, 200, db.profile || {});
     if (p === '/api/profile' && req.method === 'PUT') {
-      db.profile = { ...(db.profile || {}), ...JSON.parse((await readBody(req)).toString()) }; saveDb();
+      const incoming = JSON.parse((await readBody(req)).toString());
+      const oldBacks = db.profile?.backPapers || [];
+      db.profile = { ...(db.profile || {}), ...incoming };
+      const merged = [...oldBacks];
+      for (const b of (Array.isArray(incoming.backPapers) ? incoming.backPapers : []))
+        if (b && b.paper && !merged.some(x => String(x.paper).toLowerCase() === String(b.paper).toLowerCase()
+            && (x.semester ?? null) === (b.semester ?? null)))
+          merged.push({ status: 'waiting', formNeeded: true, ...b });
+      if (merged.length) db.profile.backPapers = merged;
+      saveDb();
       return send(res, 200, db.profile);
     }
     if (p === '/api/watch' && req.method === 'GET') {
@@ -335,6 +409,7 @@ const server = http.createServer(async (req, res) => {
           return { ...n, isNew: newSet.has(n.url), matched: m.matched, reasons: m.reasons,
             semester: m.info.semester, sessions: m.info.sessions, isExamForm: m.info.isExamForm };
         }),
+        backPaperReminders: backPaperReminders(),
         formSite: 'https://jpv.bihar-ums.com/' });
     }
     // ---- Form flow: save -> paisa -> confirm -> submit -> document -> print ----

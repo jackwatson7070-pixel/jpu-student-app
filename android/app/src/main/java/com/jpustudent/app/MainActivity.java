@@ -32,6 +32,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
@@ -313,7 +314,17 @@ public class MainActivity extends Activity {
                 boolean changed = false;
                 if (keys != null) for (int i = 0; i < keys.length(); i++) {
                     String k = keys.getString(i);
+                    if ("backPapers".equals(k)) continue; // neeche union hoga
                     if (!profile.has(k) || profile.isNull(k)) { profile.put(k, local.get(k)); changed = true; }
+                }
+                // Back-paper reminder: phone backup aur server dono ka union —
+                // server reset/deploy par reminder phone se wapas server par chala jayega
+                JSONArray union = unionBacks(profile.optJSONArray("backPapers"),
+                        local.optJSONArray("backPapers"));
+                if (union.length() > 0) {
+                    JSONArray cur = profile.optJSONArray("backPapers");
+                    if (cur == null || cur.length() != union.length()) changed = true;
+                    profile.put("backPapers", union);
                 }
                 if (changed) { try { profile = api.put("/api/profile", profile); } catch (Exception ignored) {} }
             }
@@ -444,12 +455,38 @@ public class MainActivity extends Activity {
         return new SimpleDateFormat("d MMM, h:mm a", Locale.US).format(new Date(t));
     }
 
+    private JSONArray unionBacks(JSONArray a, JSONArray b) throws Exception {
+        JSONArray out = new JSONArray();
+        for (JSONArray arr : new JSONArray[]{a, b}) {
+            if (arr == null) continue;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null || o.optString("paper").isEmpty()) continue;
+                boolean dup = false;
+                for (int j = 0; j < out.length(); j++) {
+                    JSONObject x = out.getJSONObject(j);
+                    if (x.optString("paper").equalsIgnoreCase(o.optString("paper"))
+                            && x.optInt("semester", -1) == o.optInt("semester", -1)) dup = true;
+                }
+                if (!dup) out.put(o);
+            }
+        }
+        return out;
+    }
+
     private List<String[]> backPapers() {
         List<String[]> out = new ArrayList<>();
         for (JSONObject d : docs) {
+            if (!"Marksheet".equals(d.optString("docType"))) continue;
             JSONArray b = d.optJSONArray("backPapers");
-            if (b != null) for (int i = 0; i < b.length(); i++)
-                out.add(new String[]{d.isNull("semester") ? null : String.valueOf(d.optInt("semester")), b.optString(i)});
+            if (b != null) for (int i = 0; i < b.length(); i++) {
+                String sem = d.isNull("semester") ? null : String.valueOf(d.optInt("semester"));
+                String paper = b.optString(i);
+                boolean dup = false;
+                for (String[] x : out)
+                    if (paper.equalsIgnoreCase(x[1]) && String.valueOf(sem).equals(String.valueOf(x[0]))) dup = true;
+                if (!dup && !paper.isEmpty()) out.add(new String[]{sem, paper});
+            }
         }
         JSONArray pb = profile.optJSONArray("backPapers");
         if (pb != null) for (int i = 0; i < pb.length(); i++) {
@@ -498,11 +535,35 @@ public class MainActivity extends Activity {
                         n.optString("title") + " — kya aapko ye form bharna hai?", "form", true));
         }
         if (!backs.isEmpty()) {
+            // Central check me usi semester ka exam-form notice mil gaya to reminder ACTIVE,
+            // warna PRATIKSHA me — jhoothi taareekh kabhi nahi dikhayenge
+            java.util.Set<Integer> activeSems = new HashSet<>();
+            if (notices != null) for (int i = 0; i < notices.length(); i++) {
+                JSONObject n = notices.optJSONObject(i);
+                if (n != null && n.optBoolean("matched") && n.optBoolean("isExamForm")
+                        && !n.isNull("semester")) activeSems.add(n.optInt("semester"));
+            }
+            JSONArray srvRem = watch == null ? null : watch.optJSONArray("backPaperReminders");
+            if (srvRem != null) for (int i = 0; i < srvRem.length(); i++) {
+                JSONObject r = srvRem.optJSONObject(i);
+                if (r != null && "active".equals(r.optString("status")) && !r.isNull("semester"))
+                    activeSems.add(r.optInt("semester"));
+            }
             StringBuilder sb = new StringBuilder();
-            for (String[] b : backs) sb.append("Semester ").append(b[0] == null ? "?" : b[0])
-                    .append(": ").append(b[1]).append(", ");
-            items.add(new Rem("📝", Ui.WARN_BG, "Back paper ka form bharna hai",
-                    sb + "link khulte hi calendar par bataya jayega.", "form", false));
+            boolean anyActive = false;
+            for (String[] b : backs) {
+                sb.append("Semester ").append(b[0] == null ? "?" : b[0])
+                        .append(": ").append(b[1]).append(", ");
+                try { if (b[0] != null && activeSems.contains(Integer.parseInt(b[0]))) anyActive = true; }
+                catch (Exception ignored) {}
+            }
+            if (anyActive) items.add(new Rem("📝", Ui.RED_BG,
+                    "आपका back-paper form भरना है — form खुल गया है",
+                    sb + "कृपया form-flow शुरू करें, details save करके आगे बढ़ें।", "form", true));
+            else items.add(new Rem("📝", Ui.WARN_BG,
+                    "Back-paper reminder — प्रतीक्षा में है",
+                    sb + "अगला form खुलने पर भरना है। Form खुलते ही calendar और notification में बताया जाएगा।",
+                    "form", false));
         }
         if (notices != null) {
             int c = 0;
@@ -1444,9 +1505,26 @@ public class MainActivity extends Activity {
             backs = sb.toString();
         }
         EditText backIn = field("Back papers (marksheet me fail ho to, comma se alag karen)", backs);
-        if (!backs.isEmpty()) content.addView(Ui.banner(this,
-                "📝 Back paper pehchana gaya hai — app yaad rakhega ki iska exam form bharna hai, link khulte hi aapko bataya jayega.",
-                Ui.WARN_BG, Color.parseColor("#9A3412")));
+        // Fail confirm: pehchan dhundhli ho to jhootha fail kabhi save nahi hoga —
+        // reminder tabhi save hoga jab aap khud tick karke confirm karenge
+        boolean failSeen = !backs.isEmpty();
+        boolean resultFail = "FAIL".equalsIgnoreCase(m.optString("result"));
+        boolean clearRead = m.optBoolean("readable", true) && m.optDouble("confidence", 0) >= 0.7;
+        CheckBox failConfirm = null;
+        if (failSeen || resultFail) {
+            String q = failSeen
+                    ? "📝 Marksheet me fail dikh raha hai: " + backs
+                        + "। Kya aap is subject me fail hain? Confirm karne par back-paper reminder server par save ho jayega, aur agla form khulte hi calendar aur notification me bataya jayega."
+                    : "📝 Marksheet me result FAIL dikh raha hai, par fail subject saaf nahi padha gaya. Kripya fail subject upar wale khane me likhen, phir neeche confirm karen — tabhi reminder save hoga.";
+            if (!clearRead) q += " Pehchan thodi dhundhli hai, isliye kripya khud jaanch karke hi confirm karen.";
+            content.addView(Ui.banner(this, q, Ui.WARN_BG, Color.parseColor("#9A3412")));
+            failConfirm = new CheckBox(this);
+            failConfirm.setText("Haan, main is subject me fail hoon — reminder save karen");
+            failConfirm.setTextSize(15);
+            failConfirm.setChecked(failSeen && clearRead);
+            content.addView(failConfirm);
+        }
+        final CheckBox fFailConfirm = failConfirm;
         Button save = Ui.button(this, "✓ Save karen", true);
         save.setOnClickListener(v -> {
             // Saari details pehle screen (main thread) se padh len — background
@@ -1470,7 +1548,13 @@ public class MainActivity extends Activity {
             final String fName = name.getText().toString().trim();
             final String fCollege = college.getText().toString().trim();
             final String fSubj = subjIn.getText().toString();
-            final String fBacks = backIn.getText().toString();
+            String backsTyped = backIn.getText().toString();
+            // Reminder sirf marksheet par, aur pehchana gaya fail tabhi jab aapne confirm tick kiya ho.
+            // Khud haath se likha subject (pehchan me fail nahi tha) aapka apna confirm maana jayega.
+            if (!"Marksheet".equals(type)) backsTyped = "";
+            else if (fFailConfirm != null && !fFailConfirm.isChecked()) backsTyped = "";
+            final String fBacks = backsTyped;
+            final boolean reminderSaved = !backsTyped.trim().isEmpty();
             final byte[] fBytes = pendingBytes;
             final String fMime = pendingMime;
             if (fBytes == null) {
@@ -1506,7 +1590,9 @@ public class MainActivity extends Activity {
                 docs.add(0, d);
                 pendingBytes = null;
                 ui.post(() -> {
-                    toast("Aapka document save ho gaya hai ✓");
+                    toast(reminderSaved
+                            ? "Document save ho gaya hai ✓ Back-paper reminder calendar me save ho gaya hai."
+                            : "Aapka document save ho gaya hai ✓");
                     screen = "main"; tab = "docs";
                     folder = semVal != null ? String.valueOf(semVal) : "personal";
                     render();

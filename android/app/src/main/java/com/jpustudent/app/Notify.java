@@ -55,13 +55,19 @@ public class Notify {
             JSONArray notices = watch.optJSONArray("notices");
             StringBuilder sig = new StringBuilder();
             int fresh = 0;
+            boolean freshBack = false;
             String freshTitle = "";
             if (notices != null) {
                 for (int i = 0; i < notices.length(); i++) {
                     JSONObject n = notices.getJSONObject(i);
                     if (n.optBoolean("matched")) {
                         sig.append(n.optString("url")).append(';');
-                        if (n.optBoolean("isNew")) { fresh++; freshTitle = n.optString("title"); }
+                        if (n.optBoolean("isNew")) {
+                            fresh++; freshTitle = n.optString("title");
+                            JSONArray reasons = n.optJSONArray("reasons");
+                            if (reasons != null) for (int j = 0; j < reasons.length(); j++)
+                                if (reasons.optString(j).toLowerCase().contains("back")) freshBack = true;
+                        }
                     }
                 }
             }
@@ -72,15 +78,18 @@ public class Notify {
             if (!sig.toString().equals(old)) {
                 p.edit().putString("notifySig", sig.toString()).apply();
                 if (!old.isEmpty()) { // pehli baar purana kaam notification nahi banega
-                    if (fresh > 0) {
-                        show(ctx, "Exam form ka link khul gaya hai",
-                                "Aapke kaam ka naya JPU notice aaya hai. App kholkar calendar dekhen.");
+                    if (freshBack) {
+                        show(ctx, "आपका back-paper form भरना है",
+                                "आपके fail subject का exam form खुल गया है। कृपया app खोलकर calendar देखें और form-flow शुरू करें।");
+                    } else if (fresh > 0) {
+                        show(ctx, "Exam form का link खुल गया है",
+                                "आपके काम का नया JPU notice आया है। कृपया app खोलकर calendar देखें।");
                     } else if ("payment_due".equals(flowStatus)) {
-                        show(ctx, "Paisa dalna hai",
-                                "Aapki details save ho gayi hain. Kripya paisa dal dein, phir payment aur form submit hoga.");
+                        show(ctx, "पैसा डालना है",
+                                "आपकी details save हो गई हैं। कृपया पैसा डाल दें, फिर payment और form submit होगा।");
                     } else if ("document_added".equals(flowStatus)) {
-                        show(ctx, "Document add ho gaya hai",
-                                "Aapka document semester folder me add ho gaya hai. Print chahiye to app me din chunen.");
+                        show(ctx, "Document add हो गया है",
+                                "आपका document semester folder में add हो गया है। Print चाहिए तो app में दिन चुनें।");
                     }
                 }
             }

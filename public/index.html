@@ -259,15 +259,19 @@ async function load(){
   course=await (await fetch('/course.json')).json();
   try{docs=(await api('/api/documents')).documents}catch{docs=[]}
   try{profile=await api('/api/profile')}catch{profile={}}
-  try{const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');profile={...lp,...profile}}catch{}
+  try{const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');const sb=profile.backPapers||[];
+    profile={...lp,...profile};
+    const union=[...sb];(lp.backPapers||[]).forEach(b=>{if(b?.paper&&!union.some(x=>String(x.paper).toLowerCase()===String(b.paper).toLowerCase()&&x.semester===b.semester))union.push(b)});
+    if(union.length)profile.backPapers=union;
+    if(union.length!==sb.length)try{profile=await api('/api/profile',{method:'PUT',body:profile})}catch{}}catch{}
   try{flow=await api('/api/form-flow')}catch{flow=null}
   await restoreFromPhone();
   render();
   if(!profileDone())startOnboard(false);
   loadWatch();
 }
-function backPapers(){const out=[];docs.forEach(d=>(d.backPapers||[]).forEach(b=>out.push({sem:d.semester,paper:b})));
-  (profile.backPapers||[]).forEach(b=>{if(!out.some(o=>o.paper===b.paper&&o.sem===b.semester))out.push({sem:b.semester,paper:b.paper})});return out}
+function backPapers(){const out=[];docs.forEach(d=>{if(d.docType!=='Marksheet')return;(d.backPapers||[]).forEach(b=>{if(!out.some(o=>o.paper.toLowerCase()===String(b).toLowerCase()&&o.sem===d.semester))out.push({sem:d.semester,paper:b})})});
+  (profile.backPapers||[]).forEach(b=>{if(!out.some(o=>o.paper.toLowerCase()===String(b.paper).toLowerCase()&&o.sem===b.semester))out.push({sem:b.semester,paper:b.paper})});return out}
 
 /* ---------- Reminder (upar right calendar) ---------- */
 function reminders(){
@@ -290,8 +294,14 @@ function reminders(){
   const matched=(watch?.notices||[]).filter(n=>n.matched&&!n.isNew);
   fresh.forEach(n=>items.push({ic:'📢',bg:'#fee2e2',title:'Exam form ka link khul gaya hai',
     sub:n.title+' — aapko bharna hai?',act:"ackWatch();formPrep()",fresh:true}));
-  if(backs.length)items.push({ic:'📝',bg:'#fef3c7',title:'Back paper ka form bharna hai',
-    sub:backs.map(b=>`Semester ${b.sem??'?'}: ${b.paper}`).join(', ')+' — link khulte hi calendar par batayenge',act:'formPrep()'});
+  if(backs.length){const activeSems=new Set((watch?.notices||[]).filter(n=>n.matched&&n.isExamForm&&n.semester).map(n=>n.semester));
+    (watch?.backPaperReminders||[]).filter(r=>r.status==='active').forEach(r=>activeSems.add(r.semester));
+    const anyActive=backs.some(b=>activeSems.has(b.sem));
+    items.push(anyActive
+      ?{ic:'📝',bg:'#fee2e2',title:'आपका back-paper form भरना है — form खुल गया है',
+        sub:backs.map(b=>`Semester ${b.sem??'?'}: ${b.paper}`).join(', ')+' — कृपया form-flow शुरू करें',act:'formPrep()',fresh:true}
+      :{ic:'📝',bg:'#fef3c7',title:'Back-paper reminder — प्रतीक्षा में है',
+        sub:backs.map(b=>`Semester ${b.sem??'?'}: ${b.paper}`).join(', ')+' — अगला form खुलने पर भरना है। Form खुलते ही calendar और notification में बताया जाएगा।',act:'formPrep()'});}
   matched.slice(0,3).forEach(n=>items.push({ic:'📄',bg:'#e0eaff',title:'JPU notice aapke kaam ka hai',
     sub:n.title,act:'examHelper()'}));
   const need=[['name','Naam'],['rollNumber','Roll Number'],['registrationNumber','Registration Number'],
@@ -615,7 +625,12 @@ function confirmSheet(meta,manual=false,note=''){
   <label>Subjects</label><input id="cSubjects" value="${esc(Array.isArray(m.subjects)?m.subjects.join(', '):(m.subjects||''))}">
   <label>Back papers (marksheet me fail ho to, comma se)</label>
   <input id="cBack" value="${esc((m.backPapers||[]).join(', '))}">
-  ${(m.backPapers||[]).length?'<p class="banner">📝 Back paper pehchana gaya — app yaad rakhega ki iska exam form bharna hai, link khulte hi batayega.</p>':''}
+  ${((m.backPapers||[]).length||m.result==='FAIL')?`<p class="banner">📝 ${(m.backPapers||[]).length
+    ?`Marksheet me fail dikh raha hai: ${esc((m.backPapers||[]).join(', '))}। Kya aap is subject me fail hain? Confirm karne par back-paper reminder server par save ho jayega, aur agla form khulte hi calendar aur notification me bataya jayega.${(m.readable===false||(m.confidence??0)<0.7)?' Pehchan thodi dhundhli hai, kripya khud jaanch karke hi confirm karen.':''}`
+    :'Marksheet me result FAIL dikh raha hai, par fail subject saaf nahi padha gaya. Kripya fail subject upar likhen, phir confirm karen — tabhi reminder save hoga.'}</p>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cFailConfirm" style="width:auto"
+    ${((m.backPapers||[]).length&&m.readable!==false&&(m.confidence??0)>=0.7)?'checked':''}>
+    Haan, main is subject me fail hoon — reminder save karen</label>`:''}
   <button class="btn" id="saveBtn" onclick="savePending()">✓ Save karen</button>
   <button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
 }
@@ -633,7 +648,8 @@ async function savePending(){
       dob:pending.extracted?.dob||null,course:pending.extracted?.course||null,
       result:pending.extracted?.result||null,
       subjects:$('#cSubjects').value.split(',').map(s=>s.trim()).filter(Boolean),
-      backPapers:$('#cBack').value.split(',').map(s=>s.trim()).filter(Boolean)}});
+      backPapers:($('#cType').value==='Marksheet'&&(!document.querySelector('#cFailConfirm')||$('#cFailConfirm').checked))
+        ?$('#cBack').value.split(',').map(s=>s.trim()).filter(Boolean):[]}});
     try{profile=await api('/api/profile');localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}
     await idbPut({...d,clientId:d.clientId||clientId,dataUrl:pending.dataUrl});
     docs.unshift(d);pending=null;closeSheet();tab='docs';folder=sem??'personal';render();
