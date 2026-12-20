@@ -48,22 +48,38 @@ Never invent values you cannot read; use null. If image is too blurry to read re
 
 async function classify(imageDataUrl) {
   // Preferred: Gemini free tier if user added a key in Render env
-  if (process.env.GEMINI_API_KEY) {
+  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  let geminiErr = '';
+  if (geminiKey) {
     const m = imageDataUrl.match(/^data:(image\/\w+);base64,(.+)$/s);
     if (m) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${process.env.GEMINI_API_KEY}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({ contents: [{ parts: [{ text: CLASSIFY_PROMPT },
-          { inline_data: { mime_type: m[1], data: m[2] } }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0 } })
-      });
-      if (r.ok) {
-        const j = await r.json();
-        const t = j.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        return JSON.parse(t.replace(/```json|```/g, '').trim());
+      try {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({ contents: [{ parts: [{ text: CLASSIFY_PROMPT },
+            { inline_data: { mime_type: m[1], data: m[2] } }] }],
+            generationConfig: { responseMimeType: 'application/json' } })
+        });
+        if (r.ok) {
+          const j = await r.json();
+          const t = j.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          return JSON.parse(t.replace(/```json|```/g, '').trim());
+        }
+        const body = await r.text().catch(() => '');
+        console.error('Gemini classify failed', r.status, body.slice(0, 300));
+        geminiErr = r.status === 429 ? 'Gemini ki aaj ki free limit khatam ho gayi hai — kal phir try karo'
+          : (r.status === 400 || r.status === 401 || r.status === 403)
+            ? 'Gemini key sahi nahi lag rahi — Render me GEMINI_API_KEY dobara paste karo (aage-peeche space na ho)'
+            : 'Gemini se jawab nahi aaya (error ' + r.status + ') — thodi der baad try karo';
+      } catch (e) {
+        console.error('Gemini classify error', String(e.message || e));
+        geminiErr = 'Gemini tak pahunch nahi hua — internet/server ki dikkat, thodi der baad try karo';
       }
     }
+  } else {
+    geminiErr = 'Gemini key server me nahi mili — Render me GEMINI_API_KEY daalo';
   }
   // Free routes (best-effort; shared-IP quotas can exhaust — Gemini key above is the reliable path)
   const attempts = [
@@ -90,7 +106,7 @@ async function classify(imageDataUrl) {
       return JSON.parse(match[0]);
     } catch (e) { lastErr = String(e.message || e); }
   }
-  throw new Error('classify-failed:' + lastErr + ' (GEMINI_API_KEY Render env me daalo for reliable recognition)');
+  throw new Error(geminiErr || ('Pehchan nahi hui (' + lastErr + ') — photo saaf karke dobara try karo'));
 }
 
 const server = http.createServer(async (req, res) => {
@@ -98,7 +114,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
 
-    if (p === '/api/health') return send(res, 200, { ok: true, app: 'jpu-student', docs: db.documents.length, keyRequired: !!ACCESS_KEY });
+    if (p === '/api/health') return send(res, 200, { ok: true, app: 'jpu-student', docs: db.documents.length, keyRequired: !!ACCESS_KEY, geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim() });
     if (p.startsWith('/api/') && !authed(req)) return send(res, 401, { error: 'access-key-required' });
 
     if (p === '/api/classify' && req.method === 'POST') {
