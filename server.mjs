@@ -20,7 +20,7 @@ db.documents = db.documents || []; db.profile = db.profile || {};
 db.formFlow = db.formFlow || { status: 'not_started' };
 db.shops = db.shops || []; // print shops — user baad me add karega
 const saveDb = () => fs.writeFileSync(DBF, JSON.stringify(db));
-const ACCESS_KEY = process.env.APP_ACCESS_KEY || '';
+const ACCESS_KEY = (process.env.APP_ACCESS_KEY || '').trim();
 const PORT = process.env.PORT || 3000;
 
 const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
@@ -40,7 +40,7 @@ function readBody(req, cap = 12 * 1024 * 1024) {
     req.on('error', reject);
   });
 }
-const authed = req => !ACCESS_KEY || req.headers['x-access-key'] === ACCESS_KEY;
+const authed = req => !ACCESS_KEY || String(req.headers['x-access-key'] || '').trim() === ACCESS_KEY;
 
 const CLASSIFY_PROMPT = `You are reading a photo of an Indian university student's document (Jai Prakash University, Chapra).
 Reply with ONLY a JSON object, no other text:

@@ -12,7 +12,7 @@ if [ -n "${APP_URL:-}" ]; then
   sed -i "s|https://jpu-student-app.onrender.com|$APP_URL|" android/app/src/main/java/com/jpustudent/app/Api.java
 fi
 mkdir -p android/app/src/main/assets
-cp public/course.json android/app/src/main/assets/course.json
+python3 -c "import json;d=json.load(open('public/course.json'));open('android/app/src/main/assets/course.json','w').write(json.dumps(d,separators=(',',':'),ensure_ascii=False))" 2>/dev/null || cp public/course.json android/app/src/main/assets/course.json
 "$BT/aapt2" compile --dir android/app/src/main/res -o build/res.zip
 "$BT/aapt2" link -o build/unsigned.apk -I "$PLATFORM/android.jar" \
   --manifest android/app/src/main/AndroidManifest.xml \
@@ -21,8 +21,8 @@ cp public/course.json android/app/src/main/assets/course.json
   -A android/app/src/main/assets \
   build/res.zip
 find android/app/src/main/java build/gen -name '*.java' > build/sources.txt
-javac -encoding UTF-8 -source 17 -target 17 -cp "$PLATFORM/android.jar" -d build/classes @build/sources.txt
-"$BT/d8" --lib "$PLATFORM/android.jar" --output build $(find build/classes -name '*.class')
+javac -g:none -encoding UTF-8 -source 17 -target 17 -cp "$PLATFORM/android.jar" -d build/classes @build/sources.txt
+"$BT/d8" --release --min-api 24 --lib "$PLATFORM/android.jar" --output build $(find build/classes -name '*.class')
 cd build && zip -q unsigned.apk classes.dex && cd ..
 "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk
 # Stored signing key (optional): GitHub secret ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD

@@ -189,21 +189,27 @@ public class MainActivity extends Activity {
         header.addView(titles);
 
         FrameLayout bellWrap = new FrameLayout(this);
-        TextView bell = Ui.text(this, "🗓️", 26, Ui.INK, false);
+        bellWrap.setClipChildren(false);
+        bellWrap.setClipToPadding(false);
+        TextView bell = Ui.text(this, "🗓️", 18, Ui.INK, false);
         bell.setGravity(Gravity.CENTER);
-        bell.setBackground(Ui.roundStroke(Color.WHITE, Ui.LINE, 26, this));
+        bell.setBackground(Ui.roundStroke(Color.WHITE, Ui.LINE, 19, this));
         bell.setElevation(Ui.dp(this, 2));
-        bellWrap.addView(bell, new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
-        badge = Ui.text(this, "0", 12, Color.WHITE, true);
+        FrameLayout.LayoutParams bellLp = new FrameLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
+        bellLp.gravity = Gravity.BOTTOM | Gravity.START;
+        bellWrap.addView(bell, bellLp);
+        badge = Ui.text(this, "0", 11, Color.WHITE, true);
         badge.setGravity(Gravity.CENTER);
-        badge.setBackground(Ui.round(Ui.RED, 11, this));
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22));
+        badge.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+        badge.setBackground(Ui.round(Ui.RED, 9, this));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 18));
         blp.gravity = Gravity.TOP | Gravity.END;
         badge.setLayoutParams(blp);
         badge.setVisibility(View.GONE);
         bellWrap.addView(badge);
         bellWrap.setOnClickListener(v -> { if ("main".equals(screen)) showReminders(); });
-        header.addView(bellWrap);
+        header.addView(bellWrap, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         root.addView(header);
 
         scroll = new ScrollView(this);
@@ -266,11 +272,11 @@ public class MainActivity extends Activity {
         async(() -> {
             for (int i = 0; i < 18 && !api.healthOk(); i++) Thread.sleep(5000);
             loadCourse();
-            if (api.accessKey().isEmpty()) { ui.post(this::showPin); return; }
+            if (api.accessKey().isEmpty()) { ui.post(() -> showPin("")); return; }
             try {
                 loadAll();
             } catch (Api.HttpError e) {
-                if (e.code == 401) { ui.post(this::showPin); return; }
+                if (e.code == 401) { api.setAccessKey(""); ui.post(() -> showPin("PIN sahi nahi hai. Kripya wahi 6-digit PIN dalen jo aapne chuna tha.")); return; }
                 throw e;
             }
             ui.post(this::afterLoad);
@@ -409,11 +415,13 @@ public class MainActivity extends Activity {
                 && !profile.optString("college").isEmpty();
     }
 
-    private void showPin() {
+    private void showPin(String error) {
         screen = "pin";
         clearContent();
         content.addView(Ui.spacer(this, 40));
         content.addView(Ui.text(this, "PIN dalen", 26, Ui.NAVY, true));
+        if (error != null && !error.isEmpty())
+            content.addView(Ui.banner(this, error, Ui.WARN_BG, Color.parseColor("#9A3412")));
         content.addView(Ui.text(this,
                 "Aapke app ki suraksha ke liye PIN chahiye. Ye wahi 6-digit PIN hai jo aapne chuna tha. PIN kisi ke saath saajha na karen.",
                 14, Ui.MUT, false));
@@ -422,7 +430,7 @@ public class MainActivity extends Activity {
         content.addView(pin);
         Button b = Ui.button(this, "App kholen", true);
         b.setOnClickListener(v -> {
-            String k = pin.getText().toString().trim();
+            String k = pin.getText().toString().replaceAll("[^0-9]", "");
             if (k.isEmpty()) { toast("Kripya PIN dalen."); return; }
             api.setAccessKey(k);
             showLoading("JPU Student khul raha hai…", "Kripya pratiksha karen.");
@@ -595,7 +603,7 @@ public class MainActivity extends Activity {
         if (badge == null) return;
         try {
             int n = reminders().size();
-            badge.setText(String.valueOf(n));
+            badge.setText(n > 9 ? "9+" : String.valueOf(n));
             badge.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
         } catch (Exception e) { badge.setVisibility(View.GONE); }
     }
@@ -1175,7 +1183,7 @@ public class MainActivity extends Activity {
                 pendingBytes = readUriLimited(uri, 15 * 1024 * 1024);
                 pendingMime = mime;
                 pendingMeta = new JSONObject();
-                pendingMeta.put("docType", forceSemester != null ? "Payment Slip" : "Other");
+                if (forceSemester != null) pendingMeta.put("docType", "Payment Slip");
                 if (forceSemester != null) pendingMeta.put("semester", forceSemester.intValue());
                 pendingMeta.put("title", "Document");
                 ui.post(() -> confirmScreen(new JSONObject(), true, ""));
@@ -1412,7 +1420,10 @@ public class MainActivity extends Activity {
                 ui.post(() -> {
                     if (!done[0]) {
                         done[0] = true;
-                        confirmScreen(new JSONObject(), true,
+                        if (e instanceof Api.HttpError && ((Api.HttpError) e).code == 401) {
+                            api.setAccessKey("");
+                            showPin("PIN sahi nahi hai, isliye pehchan nahi hui. Kripya sahi PIN dalen, phir document dobara upload karen.");
+                        } else confirmScreen(new JSONObject(), true,
                                 "Pehchan nahi hui: " + friendly(e) + " — jo detail kam hai sirf wahi bharen.");
                     }
                 });
@@ -1459,8 +1470,9 @@ public class MainActivity extends Activity {
                 content.addView(iv);
             }
         }
-        String[] types = {"Admit Card", "Marksheet", "Registration Slip", "Fee Receipt", "Exam Form",
-                "Payment Slip", "Aadhaar Card", "PAN Card", "Voter ID", "Birth Certificate", "Other"};
+        String[] types = {"— Document type chunen —", "Admit Card", "Marksheet", "Registration Slip",
+                "Fee Receipt", "Exam Form", "Payment Slip", "Aadhaar Card", "PAN Card",
+                "Voter ID", "Birth Certificate", "Other"};
         content.addView(Ui.label(this, "Document type"));
         Spinner typeSpin = new Spinner(this);
         typeSpin.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, types));
@@ -1530,6 +1542,10 @@ public class MainActivity extends Activity {
             // Saari details pehle screen (main thread) se padh len — background
             // thread se screen chhune par app band ho sakta hai
             final String type = String.valueOf(typeSpin.getSelectedItem());
+            if (type.startsWith("—")) {
+                toast("Kripya pehle document type chunen — pehchan nahi hui hai, isliye app khud andaza nahi lagayega.");
+                return;
+            }
             String semText = sem.getText().toString().trim();
             Integer semParsed = null;
             if (!semText.isEmpty()) {
