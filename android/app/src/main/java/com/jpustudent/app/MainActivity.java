@@ -34,6 +34,35 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new WebViewClient() {
+            private int retries = 0;
+            private void retryLater(WebView v) {
+                // Free server jaagne me time leta hai aur 502 de sakta hai:
+                // Hindi loading page dikhao aur khud dobara try karo, atko mat.
+                if (retries >= 24) {
+                    v.loadDataWithBaseURL(APP_URL,
+                        "<html><body style='font-family:sans-serif;text-align:center;padding:60px 24px'>"
+                        + "<h2>Server abhi nahi khul raha</h2>"
+                        + "<p>Internet check karke app band karke dobara kholo.</p></body></html>",
+                        "text/html", "UTF-8", null);
+                    return;
+                }
+                retries++;
+                v.loadDataWithBaseURL(APP_URL,
+                    "<html><body style='font-family:sans-serif;text-align:center;padding:60px 24px'>"
+                    + "<h2>JPU Student khul raha hai…</h2>"
+                    + "<p>Server jaag raha hai, 30-60 second lag sakte hain.<br>Band mat karo, khud khul jayega.</p>"
+                    + "<p>Try " + retries + "</p></body></html>",
+                    "text/html", "UTF-8", null);
+                v.postDelayed(() -> v.loadUrl(APP_URL), 5000);
+            }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r,
+                    android.webkit.WebResourceResponse resp) {
+                if (r.isForMainFrame() && resp.getStatusCode() >= 500) retryLater(v);
+            }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r,
+                    android.webkit.WebResourceError err) {
+                if (r.isForMainFrame()) retryLater(v);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
                 // University / external sites browser me khulen, app apni site par rahe
