@@ -153,13 +153,71 @@ async function checkJpuWatch() {
   saveDb();
   return db.watch;
 }
-setInterval(() => { checkJpuWatch().catch(() => {}); }, 6 * 60 * 60 * 1000);
+// Central check schedule (user ka pakka order): roz 4 baar IST — 12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM
+// Har profile ke liye alag check NAHI; ek central check, phir profile matching.
+const CHECK_SLOTS_IST = [[0,10],[6,10],[12,10],[18,10]];
+function istNow(now = Date.now()) { return new Date(now + 5.5 * 60 * 60 * 1000); } // UTC -> IST wall clock
+function slotTimeUtc(istDate, h, m) {
+  return Date.UTC(istDate.getUTCFullYear(), istDate.getUTCMonth(), istDate.getUTCDate(), h, m) - 5.5 * 60 * 60 * 1000;
+}
+function lastSlotDue(now = Date.now()) {
+  const ist = istNow(now); let due = null;
+  for (const [h, m] of CHECK_SLOTS_IST) { const t = slotTimeUtc(ist, h, m); if (t <= now) due = t; }
+  if (due === null) { const y = new Date(ist.getTime() - 86400000); due = slotTimeUtc(y, 18, 10); }
+  return due;
+}
+function nextSlot(now = Date.now()) {
+  const ist = istNow(now);
+  for (const [h, m] of CHECK_SLOTS_IST) { const t = slotTimeUtc(ist, h, m); if (t > now) return t; }
+  const tm = new Date(ist.getTime() + 86400000); return slotTimeUtc(tm, 0, 10);
+}
+function checkDue() { return !db.watch.checkedAt || db.watch.checkedAt < lastSlotDue(); }
+setInterval(() => { if (checkDue()) checkJpuWatch().catch(() => {}); }, 60 * 1000);
+
+
+// ---- Profile matching: notice kis student ke kaam ka hai ----
+// Design: ek central website check, phir har profile se match, sirf zaroorat wale ko popup.
+// Abhi ek profile hai (db.profile); aage kai student hon to db.profiles[] me wahi logic chalega.
+function parseNotice(n) {
+  const t = (n.title + ' ' + n.url).toLowerCase();
+  const semM = t.match(/sem(?:ester)?[- ]?([1-8])/) || t.match(/sem([1-8])/);
+  const sessions = [...t.matchAll(/(20\d{2})[-–](\d{2,4})/g)].map(m => m[1] + '-' + m[2].slice(-2));
+  return { semester: semM ? +semM[1] : null, sessions,
+    isExamForm: /exam[- ]?form|examform/.test(t),
+    isBack: /back|promoted|ex[- ]?student/.test(t) };
+}
+function matchProfile(profile, notice) {
+  const info = parseNotice(notice), reasons = [];
+  if (!profile || !info.isExamForm) return { matched: false, reasons, info };
+  const backs = profile.backPapers || [];
+  // Back paper: usi semester ka form khula = bharna padega (session ek saal aage ka ho tab bhi,
+  // jaise Sem-1 form 2026-29/2026-30 khule to 2025-29 session ke Sem-1 fail walo ko isi me dena hoga)
+  for (const b of backs)
+    if (info.semester && b.semester === info.semester)
+      reasons.push(`Semester ${b.semester} back paper (${b.paper}) ka form bharna hai`);
+  // Regular: apne current semester ka exam form
+  if (info.semester && profile.semester === info.semester && !reasons.length)
+    reasons.push(`Aapke Semester ${info.semester} ka exam form aaya hai`);
+  // Session match ho to pakka karo, na ho to bhi back wala rule upar se lagta hai
+  if (reasons.length && info.sessions.length && profile.session && info.sessions.includes(profile.session))
+    reasons.push(`Session ${profile.session} match hua`);
+  return { matched: reasons.length > 0, reasons, info };
+}
+function allProfiles() {
+  const list = Array.isArray(db.profiles) ? [...db.profiles] : [];
+  if (db.profile && Object.keys(db.profile).length) list.unshift(db.profile);
+  return list;
+}
 
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
 
+    if (p === '/api/watch/ping') { // bahari free pinger ke liye: slot due ho to check chalao
+      if (checkDue()) { try { await checkJpuWatch(); } catch {} }
+      return send(res, 200, { ok: true, checkedAt: db.watch.checkedAt, nextCheckAt: nextSlot() });
+    }
     if (p === '/api/health') return send(res, 200, { ok: true, app: 'jpu-student', docs: db.documents.length, keyRequired: !!ACCESS_KEY, geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim() });
     if (p.startsWith('/api/') && !authed(req)) return send(res, 401, { error: 'access-key-required' });
 
@@ -221,11 +279,15 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, db.profile);
     }
     if (p === '/api/watch' && req.method === 'GET') {
-      const stale = !db.watch.checkedAt || Date.now() - db.watch.checkedAt > 6 * 60 * 60 * 1000;
+      const stale = checkDue(); // app khulne par bhi: slot nikal gaya aur check nahi hua to turant check
       if (stale || url.searchParams.get('force')) { try { await checkJpuWatch(); } catch {} }
       const newSet = new Set(db.watch.newUrls || []);
-      return send(res, 200, { checkedAt: db.watch.checkedAt,
-        notices: (db.watch.notices || []).map(n => ({ ...n, isNew: newSet.has(n.url) })),
+      return send(res, 200, { checkedAt: db.watch.checkedAt, nextCheckAt: nextSlot(), slots: '12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM IST',
+        notices: (db.watch.notices || []).map(n => {
+          const m = matchProfile(db.profile, n);
+          return { ...n, isNew: newSet.has(n.url), matched: m.matched, reasons: m.reasons,
+            semester: m.info.semester, sessions: m.info.sessions, isExamForm: m.info.isExamForm };
+        }),
         formSite: 'https://jpv.bihar-ums.com/' });
     }
     if (p === '/api/watch/ack' && req.method === 'POST') {

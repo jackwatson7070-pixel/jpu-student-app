@@ -134,7 +134,7 @@ let obStep=0, obData={};
 function profileDone(){return profile&&profile.course&&profile.semester&&profile.university&&profile.college}
 function startOnboard(edit){
   obStep=0;
-  obData={course:profile.course||'',semester:profile.semester||'',university:profile.university||'Jai Prakash University (JPU), Chapra',college:profile.college||''};
+  obData={course:profile.course||'',semester:profile.semester||'',session:profile.session||'',university:profile.university||'Jai Prakash University (JPU), Chapra',college:profile.college||''};
   renderOb(edit);
 }
 function renderOb(edit){
@@ -145,7 +145,10 @@ function renderOb(edit){
     body=[['B.Sc','🔬','Science'],['B.A','📚','Arts'],['B.Com','💼','Commerce'],['BCA','💻','Computer'],['BBA','📈','Business']]
       .map(c=>`<div class="obopt ${obData.course===c[0]?'sel':''}" onclick="obPick('course','${c[0]}')"><div class="ic">${c[1]}</div><div>${c[0]}<div class="mut" style="font-weight:400">${c[2]}</div></div></div>`).join('');
   }else if(obStep===1){
-    body='<div class="obgrid">'+[1,2,3,4,5,6,7,8].map(n=>`<div class="obopt ${+obData.semester===n?'sel':''}" onclick="obPick('semester',${n})">Semester ${n}</div>`).join('')+'</div>';
+    body='<div class="obgrid">'+[1,2,3,4,5,6,7,8].map(n=>`<div class="obopt ${+obData.semester===n?'sel':''}" onclick="obPick('semester',${n})">Semester ${n}</div>`).join('')+'</div>'
+    +'<label>Session (admission wala saal)</label><div class="chips">'
+    +['2023-27','2024-28','2025-29','2026-30'].map(x=>`<button class="chip ${obData.session===x?'on':''}" onclick="obPick('session','${x}')">${x}</button>`).join('')
+    +'</div><p class="mut">Session se app samjhega kaun-sa form aapko bharna hai.</p>';
   }else if(obStep===2){
     body=`<div class="obopt ${obData.university.startsWith('Jai Prakash')?'sel':''}" onclick="obPick('university','Jai Prakash University (JPU), Chapra')"><div class="ic">🎓</div><div>Jai Prakash University (JPU)<div class="mut" style="font-weight:400">Chapra, Bihar</div></div></div>
     <div class="obopt ${!obData.university.startsWith('Jai Prakash')?'sel':''}" onclick="obPick('university','')"><div class="ic">🏫</div><div>Dusri University</div></div>
@@ -204,12 +207,12 @@ function backPapers(){const out=[];docs.forEach(d=>(d.backPapers||[]).forEach(b=
 async function loadWatch(){
   try{watch=await api('/api/watch')}catch{watch=null}
   if(tab==='home')render();
-  const fresh=(watch?.notices||[]).filter(n=>n.isNew);
+  const fresh=(watch?.notices||[]).filter(n=>n.isNew&&n.matched); // sirf zaroorat wale ko popup
   if(fresh.length&&profileDone()){
     const backs=backPapers();
     openSheet(`<h2 class="sec">📢 Exam form ka naya notice aaya hai</h2>
-    ${fresh.map(n=>`<p>• ${esc(n.title)}<br><a href="${n.url}" target="_blank">Notice kholo</a></p>`).join('')}
-    <p>${backs.length?`Aapka back paper hai (<b>${backs.map(b=>esc(b.paper)).join(', ')}</b>) — ye form aapko bharna hoga. Bharna hai?`:'Kya aapko ye form bharna hai?'}</p>
+    ${fresh.map(n=>`<p>• ${esc(n.title)}<br>${(n.reasons||[]).map(r=>'✓ '+esc(r)).join('<br>')}<br><a href="${n.url}" target="_blank">Notice kholo</a></p>`).join('')}
+    <p>Ye form aapko bharna hai?</p>
     <p style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="ackWatch();formPrep()">Haan, bharna hai</button>
     <button class="btn ghost" style="flex:1" onclick="ackWatch();closeSheet()">Nahi</button></p>`);
   }
@@ -242,7 +245,7 @@ function home(){
   ${backs.length?`<div class="banner" onclick="formPrep()" style="cursor:pointer">📝 <b>Aapko back paper ka form bharna hai</b> — ${backs.map(b=>`Semester ${b.sem??'?'}: ${esc(b.paper)}`).join(', ')}.
   Link khulte hi app batayega. Taiyaari dekhne ke liye yahan dabao — details pehle se bhari milengi.</div>`:''}
   <div class="row" onclick="examHelper()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#fff4e0;display:grid;place-items:center;font-size:24px">🔔</div>
-    <div style="flex:1"><h3>JPU Exam Form Watch</h3><p>${watch?`Aakhri check: ${fmtTime(watch.checkedAt)} · ${watch.notices.length} exam notice mile`:'JPU website check ho rahi hai…'}</p></div><div class="chev">›</div></div>
+    <div style="flex:1"><h3>JPU Exam Form Watch</h3><p>${watch?`Aakhri check ${fmtTime(watch.checkedAt)} · agla ${fmtTime(watch.nextCheckAt)} · ${watch.notices.filter(n=>n.matched).length} notice aapke kaam ka`:'JPU website check ho rahi hai…'}</p></div><div class="chev">›</div></div>
   <div class="row" onclick="meriDetails()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7f6ec;display:grid;place-items:center;font-size:24px">🪪</div>
     <div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+(esc(profile.rollNumber||'—')):'Document dalo, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
   <div class="bigcard dark" onclick="tab='course';render()"><div class="ic">📖</div><div>
@@ -563,7 +566,9 @@ function examHelper(){
   openSheet(`<h2 class="sec">📝 Exam Form Helper</h2>
   ${backs.length?`<div class="banner">⚠️ Back paper: ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}.
    Us semester ka form aane par ye bharna hoga.</div>`:''}
-  <div class="banner">🔔 <b>JPU website watch:</b> ${watch?`aakhri check ${fmtTime(watch.checkedAt)}, ${watch.notices.length} exam notice mile. Naya exam-form notice aate hi app khulne par popup aayega.`:'check ho rahi hai…'}
+  <div class="banner">🔔 <b>JPU website watch:</b> server roz 4 baar JPU site check karta hai (12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM). ${watch?`Aakhri check ${fmtTime(watch.checkedAt)}, agla check ${fmtTime(watch.nextCheckAt)}.`:'Check ho rahi hai…'}
+  Sirf jo notice aapke course/semester/back-paper se match karega, usi ka popup aayega — baaki ka nahi.
+  ${(watch?.notices||[]).filter(n=>n.matched).map(n=>`<br>✓ <b>${esc(n.title)}</b> — ${(n.reasons||[]).map(esc).join('; ')} <a href="${n.url}" target="_blank">notice</a>`).join('')||'<br>Abhi aapke kaam ka koi naya form notice nahi hai.'}
   <br><button class="btn ghost" style="margin-top:8px" onclick="loadWatch().then(()=>examHelper())">Abhi dobara check karo</button></div>
   <button class="btn" onclick="formPrep()">📝 Form bharne ki taiyaari (details bhari hui)</button>
   <label>Naam</label><input id="pName" value="${esc(profile.name||'')}">
