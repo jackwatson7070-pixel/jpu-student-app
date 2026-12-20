@@ -88,6 +88,11 @@ h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
 .obgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .obgrid .obopt{justify-content:center;padding:22px 10px}
 .obnav{display:flex;gap:12px;margin-top:20px}.obnav .btn{flex:1;padding:15px}
+.steps{margin:12px 0}.step{display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border:1px solid var(--line);border-radius:14px;margin:8px 0;background:#fff}
+.step .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;background:#e7eefc;color:var(--blue)}
+.step.done .dot{background:var(--green);color:#fff}.step.now{border-color:var(--blue);background:#eaf1ff}.step.now .dot{background:var(--blue);color:#fff}
+.step h3{margin:2px 0;font-size:15px}.step p{margin:0;color:var(--mut);font-size:13px}
+.feerow{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .collist{max-height:46vh;overflow:auto}
 .collist .row{margin:8px 0}.collist .row.sel{border-color:var(--blue);background:#eaf1ff}
 </style></head><body>
@@ -110,7 +115,7 @@ h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
 
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
-let tab='home', course=null, docs=[], profile={}, folder=null, subject=null, slipSemester=null, watch=null;
+let tab='home', course=null, docs=[], profile={}, folder=null, subject=null, slipSemester=null, watch=null, flow=null;
 const KEY=()=>localStorage.getItem('accessKey')||'';
 const api=async(p,o={})=>{o.headers={...(o.headers||{}),'x-access-key':KEY()};
   if(o.body&&typeof o.body==='object'){o.headers['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
@@ -210,6 +215,7 @@ async function load(){
   try{docs=(await api('/api/documents')).documents}catch{docs=[]}
   try{profile=await api('/api/profile')}catch{profile={}}
   try{const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');profile={...lp,...profile}}catch{}
+  try{flow=await api('/api/form-flow')}catch{flow=null}
   render();
   if(!profileDone())startOnboard(false);
   loadWatch();
@@ -220,6 +226,19 @@ function backPapers(){const out=[];docs.forEach(d=>(d.backPapers||[]).forEach(b=
 /* ---------- Reminder (upar right calendar) ---------- */
 function reminders(){
   const items=[];
+  const fs=flow?.status;
+  if(fs==='payment_due')items.push({ic:'💰',bg:'#fef3c7',title:'Paisa dalna hai',
+    sub:'Details save ho gayi hain — paisa dal do, phir company payment karke form submit karegi',act:'formPrep()',fresh:true});
+  else if(fs==='payment_submitted')items.push({ic:'⏳',bg:'#e0eaff',title:'Paisa confirm ho raha hai',
+    sub:'Confirm hote hi payment + form submit hoga',act:'formPrep()'});
+  else if(fs==='payment_confirmed')items.push({ic:'🧾',bg:'#e7f6ec',title:'Paisa mil gaya — payment + submit baki hai',
+    sub:'Company ki taraf se payment karke form submit hoga',act:'formPrep()'});
+  else if(fs==='submitted')items.push({ic:'📄',bg:'#e0eaff',title:'Form submit ho gaya — receipt add karni hai',
+    sub:'Receipt semester wale folder me add hogi',act:'formPrep()'});
+  else if(fs==='document_added')items.push({ic:'🖨️',bg:'#e7f6ec',title:'Print chahiye kya?',
+    sub:'Document semester folder me add ho gaya — print chahiye to din chuno',act:'formPrep()',fresh:true});
+  else if(fs==='completed'&&flow.print?.wanted)items.push({ic:'🖨️',bg:'#e7eefc',title:'Print taiyaar hoga',
+    sub:(flow.print.date?'Din: '+flow.print.date+' · ':'')+'College ke paas wali shop par mil jayega',act:'formPrep()'});
   const backs=backPapers();
   const fresh=(watch?.notices||[]).filter(n=>n.isNew&&n.matched);
   const matched=(watch?.notices||[]).filter(n=>n.matched&&!n.isNew);
@@ -370,7 +389,7 @@ function docsView(){
     <div class="bigcard" onclick="folder='personal';render()"><div class="ic">🪪</div><div>
       <h2>Personal Details</h2><p>Aadhaar, PAN, Voter ID aur more — ${count('personal')} Files</p></div><div class="chev">›</div></div>
     <div class="bigcard" onclick="examHelper()"><div class="ic">📝</div><div><h2>Exam Form Helper</h2>
-      <p>Form bharo, payment slip semester me save karo</p></div><div class="chev">›</div></div>`;
+      <p>App form bharega — save, paisa, submit, print</p></div><div class="chev">›</div></div>`;
     $('#q').oninput=e=>{const q=e.target.value.trim().toLowerCase();
       $('#searchOut').innerHTML=q?docs.filter(d=>JSON.stringify(d).toLowerCase().includes(q)).map(docRow).join('')||'<p class="mut">Kuch nahi mila</p>':''};
     return;
@@ -581,30 +600,120 @@ async function saveMeriDetails(){
   await api('/api/profile',{method:'PUT',body:profile});closeSheet();render();alert('Details save ho gayi ✓');
 }
 
-/* ---------- Form bharne ki taiyaari ---------- */
+/* ---------- Form flow: save -> paisa -> confirm -> submit -> document -> print ---------- */
+const FLOW_STEPS=['Details save ho gayi','Paisa dalna hai','Paisa mil gaya, confirm karo','Payment + Submit','Document semester folder me add ho gaya','Print chahiye?'];
+function flowStepNo(){return {not_started:1,payment_due:2,payment_submitted:3,payment_confirmed:4,submitted:5,document_added:6,completed:7}[flow?.status||'not_started']||1}
+async function refreshFlow(){try{flow=await api('/api/form-flow')}catch{}updateBell()}
+function fileToDataUrl(input){return new Promise(r=>{const f=input?.files?.[0];if(!f)return r(null);
+  const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r(null);fr.readAsDataURL(f)})}
 function formPrep(){
   const backs=backPapers();
   const need=[['name','Naam'],['rollNumber','Roll Number'],['registrationNumber','Registration Number'],
     ['dob','Date of Birth (DDMMYYYY)'],['college','College'],['subjects','Subjects']];
   const missing=need.filter(([k])=>!profile[k]);
-  openSheet(`<h2 class="sec">📝 Form bharne ki taiyaari</h2>
+  const now=flowStepNo(), st=flow?.status||'not_started';
+  const feeKnown=flow&&flow.total!=null;
+  openSheet(`<h2 class="sec">📝 Exam Form — app bharega, aapko nahi bharna</h2>
   ${backs.length?`<div class="banner">Aapko <b>back paper</b> ka form bharna hai: ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}</div>`:''}
-  <p class="mut">Neeche details aapke documents se pehle se bhari hain. ${missing.length?'Sirf jo kam hai wahi bharo.':'Sab details taiyaar hain.'}</p>
+  <p class="mut">Website check aur form bharna backend me hoga — details bhar kar <b>save</b> ki jayengi, phir aapko paisa dalne ko kaha jayega. Paisa confirm hote hi company ki taraf se payment karke form submit hoga.</p>
+  <div class="steps">${FLOW_STEPS.map((s,i)=>{const n=i+1;
+    return `<div class="step ${n<now?'done':n===now?'now':''}"><div class="dot">${n<now?'✓':n}</div>
+    <div><h3>${s}</h3><p>${n===now?'Abhi ye step chal raha hai':n<now?'Ho gaya':'Baad me'}</p></div></div>`}).join('')}</div>
+
+  <h2 class="sec">1. Aapki details (documents se bhari hui)</h2>
+  ${missing.length?`<p class="mut">Sirf jo kam hai wahi bharo: ${missing.map(([,l])=>l).join(', ')}</p>`:'<p class="mut">Sab details taiyaar hain.</p>'}
   ${need.map(([k,l])=>`<label>${l}${profile[k]?'':' — ye kam hai, bharo'}</label><input id="fp-${k}" value="${esc(profile[k]||'')}" ${profile[k]?'':'style="border-color:var(--warn)"'}>`).join('')}
-  <button class="btn ghost" onclick="saveFormPrep()">Details save karo</button>
-  <h2 class="sec">Asal form site</h2>
-  <p class="mut">Sach ye hai: app abhi JPU site ke andar khud form submit nahi karta. Site khulegi, wahan <b>login aur payment OTP aapka lagega</b> — captcha/payment hamesha aap khud karoge, PIN/OTP kisi ko mat do. Details yahan se ek-tap copy karke bharo.</p>
-  ${need.filter(([k])=>profile[k]).map(([k,l])=>`<div class="copyrow"><input readonly value="${esc(profile[k])}"><button class="btn ghost" onclick="navigator.clipboard.writeText('${esc(profile[k]).replace(/'/g,"\\'")}');this.textContent='Copy ✓'">${l} copy</button></div>`).join('')}
+  <button class="btn" onclick="saveFlowDetails()">${st==='not_started'?'Details save karo':'Details dobara save karo'}</button>
+
+  <h2 class="sec">2. Paisa dalna hai</h2>
+  ${st==='not_started'?'<p class="mut">Details save hote hi yahan paisa dalne ko kaha jayega.</p>':`
+  <div class="feerow"><span>Exam fee (university)</span><b>${flow?.examFee!=null?'₹'+flow.examFee:'—'}</b></div>
+  <div class="feerow"><span>Service charge (company)</span><b>${flow?.serviceCharge!=null?'₹'+flow.serviceCharge:'—'}</b></div>
+  <div class="feerow"><span><b>Total dalna hai</b></span><b>${feeKnown?'₹'+flow.total:'Fee link khulne par confirm hogi'}</b></div>
+  ${feeKnown?'':'<p class="mut">Asli amount abhi pata nahi hai — exam form ka link khulne par fee confirm karke yahi dikhayi jayegi. Tab tak paisa mat dalo.</p>'}
+  ${st==='payment_due'?`<label>Payment ka screenshot (ho to dalo)</label>
+  <input type="file" id="payShot" accept="image/*,application/pdf">
+  <button class="btn" onclick="flowPaid()">✓ Maine paisa daal diya</button>`:''}
+  ${st==='payment_submitted'?'<div class="banner">⏳ Paisa dal diya gaya hai — <b>confirm ho raha hai</b>. Company confirm kare tab payment + submit hoga.</div>':''}
+  ${['payment_confirmed','submitted','document_added','completed'].includes(st)?'<p class="mut">✓ Paisa mil gaya, confirm ho gaya.</p>':''}`}
+
+  <h2 class="sec">3. Company confirm</h2>
+  <p class="mut">Ye company/admin ke liye hai — paisa milne par PIN se confirm hoga, tabhi aage badhega.</p>
+  <button class="btn ghost" onclick="flowConfirm()">PIN se paisa confirm karo (company)</button>
+  <button class="btn ghost" onclick="flowFee()">PIN se fee bharo (company)</button>
+
+  <h2 class="sec">4. Payment + Submit</h2>
+  <div class="banner">Sach ye hai: asli JPU form site (<b>jpv.bihar-ums.com</b>) par <b>login OTP / captcha aapka lagega</b> — wo bypass nahi hoga. Backend me Chrome khulkar details pehle se bhari jayengi; OTP/captcha aaye to aapko popup aayega, aap sirf wo daloge. Payment company ki taraf se hoga.</div>
   <p style="display:flex;flex-direction:column;gap:8px">
-  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn" style="width:100%">JPU Exam Form site kholo</button></a>
-  <a href="https://www.jpv.ac.in/notification/categories/examination" target="_blank"><button class="btn ghost" style="width:100%">JPU exam notices dekho</button></a>
-  <button class="btn ghost" onclick="closeSheet()">Band karo</button></p>`);
+  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn ghost" style="width:100%">JPU Exam Form site kholo</button></a></p>
+  ${st==='payment_confirmed'||st==='submitted'?`<label>Submit ke baad mili receipt / acknowledgement (photo ya PDF)</label>
+  <input type="file" id="receiptFile" accept="image/*,application/pdf">
+  <button class="btn" onclick="flowSubmit()">Submit ho gaya — receipt semester folder me add karo</button>`
+  :'<p class="mut">Paisa confirm hone ke baad ye step khulega.</p>'}
+
+  <h2 class="sec">5. Document semester folder me</h2>
+  ${flow?.receiptDocId?`<p class="mut">✓ Receipt Semester ${flow.semester??profile.semester??''} wale folder me add ho gayi hai.</p>
+  <button class="btn ghost" onclick="closeSheet();tab='docs';folder=${flow.semester??profile.semester??1};render()">Semester folder kholo</button>`
+  :'<p class="mut">Submit ke baad jo document milega, wo khud usi semester wale section me add ho jayega.</p>'}
+
+  <h2 class="sec">6. Print chahiye?</h2>
+  ${flow?.print?`<p class="mut">${flow.print.wanted?`✓ Print chahiye — din: <b>${esc(flow.print.date||'')}</b>. College ke paas wali shop par mil jayega.`:'Print nahi chahiye — theek hai, document app me surakshit hai.'}</p>`:''}
+  <label>Print kis din chahiye? (Haan ho to din chuno)</label>
+  <input type="date" id="printDate" value="${esc(flow?.print?.date||'')}">
+  <p class="mut">Print college/school ke nazdeek wali shop par mil jayega. Shop jald add hogi — abhi shop chuni nahi gayi hai.</p>
+  ${(flow?.shops||[]).length?flow.shops.map(s=>`<div class="row"><div style="flex:1"><h3>🖨️ ${esc(s.name)}</h3><p>${esc(s.area||'')}${s.phone?' · '+esc(s.phone):''}</p></div></div>`).join(''):''}
+  <p style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="flowPrint(true)">Haan, print chahiye</button>
+  <button class="btn ghost" style="flex:1" onclick="flowPrint(false)">Nahi chahiye</button></p>
+  <button class="btn ghost" onclick="flowAddShop()">PIN se print shop add karo (baad ke liye jagah)</button>
+  <p><button class="btn ghost" onclick="closeSheet()">Band karo</button></p>`);
 }
-async function saveFormPrep(){
+async function flowCall(path,body,okMsg){
+  try{flow=await api(path,{method:'POST',body});updateBell();
+    try{docs=(await api('/api/documents')).documents}catch{}
+    formPrep();if(okMsg)alert(okMsg);render();formPrep();}
+  catch(e){alert('Nahi hua: '+e.message)}
+}
+async function saveFlowDetails(){
+  const details={semester:profile.semester};
   for(const k of ['name','rollNumber','registrationNumber','dob','college','subjects'])
-    profile[k]=$('#fp-'+k).value||null;
-  localStorage.setItem('jpuProfile',JSON.stringify(profile));
-  await api('/api/profile',{method:'PUT',body:profile});formPrep();alert('Details save ho gayi ✓');
+    details[k]=$('#fp-'+k).value||null;
+  profile={...profile,...details};localStorage.setItem('jpuProfile',JSON.stringify(profile));
+  await flowCall('/api/form-flow/save-details',{details},
+    'Details save ho gayi ✓\nAb paisa dalna hai — calendar par bhi dikhega.');
+}
+async function flowPaid(){
+  const screenshotDataUrl=await fileToDataUrl($('#payShot'));
+  await flowCall('/api/form-flow/payment',{screenshotDataUrl},
+    'Theek hai ✓ Paisa confirm ho raha hai.');
+}
+async function flowConfirm(){
+  const pin=prompt('Company PIN dalo');if(!pin)return;
+  await flowCall('/api/form-flow/confirm-payment',{pin},'Paisa confirm ho gaya ✓ Ab payment + submit hoga.');
+}
+async function flowFee(){
+  const pin=prompt('Company PIN dalo');if(!pin)return;
+  const examFee=prompt('Exam fee (₹) — khaali chhodo to confirm nahi hogi','');
+  const serviceCharge=prompt('Service charge (₹)','');
+  await flowCall('/api/form-flow/fee',{pin,examFee,serviceCharge},'Fee save ho gayi ✓');
+}
+async function flowSubmit(){
+  const receiptDataUrl=await fileToDataUrl($('#receiptFile'));
+  if(!receiptDataUrl&&!confirm('Receipt nahi chuni hai. Sirf submit mark kar dein? Receipt baad me add ho jayegi.'))return;
+  await flowCall('/api/form-flow/submit',{receiptDataUrl},
+    receiptDataUrl?'Document semester folder me add ho gaya ✓\nAb batao print chahiye kya?':'Submit mark ho gaya ✓');
+}
+async function flowPrint(wanted){
+  const date=$('#printDate')?.value||'';
+  if(wanted&&!date)return alert('Print kis din chahiye, pehle din chuno');
+  await flowCall('/api/form-flow/print',{wanted,date},
+    wanted?'Print request save ho gayi ✓ College ke paas wali shop par mil jayega.':'Theek hai, print nahi chahiye.');
+}
+async function flowAddShop(){
+  const pin=prompt('Company PIN dalo');if(!pin)return;
+  const name=prompt('Shop ka naam');if(!name)return;
+  const area=prompt('Shop kahan hai (college ke paas ki jagah)','')||'';
+  const phone=prompt('Shop ka number (ho to)','')||'';
+  await flowCall('/api/shops',{pin,name,area,phone},'Shop add ho gayi ✓');
 }
 
 /* ---------- Exam Form Helper ---------- */
@@ -617,7 +726,7 @@ function examHelper(){
   Sirf jo notice aapke course/semester/back-paper se match karega, usi ka popup aayega — baaki ka nahi.
   ${(watch?.notices||[]).filter(n=>n.matched).map(n=>`<br>✓ <b>${esc(n.title)}</b> — ${(n.reasons||[]).map(esc).join('; ')} <a href="${n.url}" target="_blank">notice</a>`).join('')||'<br>Abhi aapke kaam ka koi naya form notice nahi hai.'}
   <br><button class="btn ghost" style="margin-top:8px" onclick="loadWatch().then(()=>examHelper())">Abhi dobara check karo</button></div>
-  <button class="btn" onclick="formPrep()">📝 Form bharne ki taiyaari (details bhari hui)</button>
+  <button class="btn" onclick="formPrep()">📝 Form flow kholo — save → paisa → submit → print</button>
   <label>Naam</label><input id="pName" value="${esc(profile.name||'')}">
   <label>Roll Number</label><input id="pRoll" value="${esc(profile.rollNumber||'')}">
   <label>Registration Number</label><input id="pReg" value="${esc(profile.registrationNumber||'')}">

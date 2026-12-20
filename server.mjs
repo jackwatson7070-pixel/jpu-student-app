@@ -14,6 +14,11 @@ const DBF = path.join(DATA, 'db.json');
 let db = { documents: [], profile: {}, watch: { checkedAt: null, notices: [], seen: [] } };
 try { db = { documents: [], profile: {}, watch: { checkedAt: null, notices: [], seen: [] }, ...JSON.parse(fs.readFileSync(DBF, 'utf8')) }; } catch {}
 db.watch = db.watch || { checkedAt: null, notices: [], seen: [] };
+db.documents = db.documents || []; db.profile = db.profile || {};
+// Form flow: details save -> paisa dalna hai -> company confirm -> payment+submit
+// -> receipt semester folder me -> print chahiye?
+db.formFlow = db.formFlow || { status: 'not_started' };
+db.shops = db.shops || []; // print shops — user baad me add karega
 const saveDb = () => fs.writeFileSync(DBF, JSON.stringify(db));
 const ACCESS_KEY = process.env.APP_ACCESS_KEY || '';
 const PORT = process.env.PORT || 3000;
@@ -209,6 +214,39 @@ function allProfiles() {
   return list;
 }
 
+// ---- Form flow helpers ----
+// Backend Chrome automation design (README me bhi): company backend me Chrome khulega,
+// saved details pehle se bhari jayengi, form SAVE/draft hoga, phir user ko paisa dalne
+// ko kaha jayega. Paisa confirm hone par company ki taraf se payment + submit hoga.
+// Asli JPU site (jpv.bihar-ums.com) par login OTP/captcha user ka hi lagega —
+// wahan automation rukega aur user ko popup jayega; OTP/captcha bypass nahi hoga.
+const pinOk = pin => ACCESS_KEY ? String(pin || '') === ACCESS_KEY : String(pin || '').length >= 4;
+function flowView() {
+  const f = db.formFlow || { status: 'not_started' };
+  const examFee = f.examFee ?? (process.env.EXAM_FEE ? +process.env.EXAM_FEE : null);
+  const serviceCharge = f.serviceCharge ?? (process.env.SERVICE_CHARGE ? +process.env.SERVICE_CHARGE : null);
+  return { ...f, examFee, serviceCharge,
+    total: (examFee != null && serviceCharge != null) ? examFee + serviceCharge : null,
+    shops: db.shops || [], formSite: 'https://jpv.bihar-ums.com/' };
+}
+function saveUploadedDoc(dataUrl, meta) {
+  const m = (dataUrl || '').match(/^data:([\w/+.-]+);base64,(.+)$/s);
+  if (!m) return null;
+  const ext = m[1] === 'application/pdf' ? '.pdf' : m[1].includes('png') ? '.png' : '.jpg';
+  const id = crypto.randomUUID();
+  fs.writeFileSync(path.join(FILES, id + ext), Buffer.from(m[2], 'base64'));
+  const doc = { id, file: id + ext, mime: m[1], createdAt: Date.now(),
+    docType: meta.docType || 'Other', semester: meta.semester ?? null,
+    section: meta.semester ? 'semester' : 'personal',
+    title: meta.title || meta.docType || 'Document', session: db.profile?.session || null,
+    name: db.profile?.name || null, rollNumber: db.profile?.rollNumber || null,
+    registrationNumber: db.profile?.registrationNumber || null, examCentre: null,
+    backPapers: [], dob: null, course: db.profile?.course || null,
+    college: db.profile?.college || null, subjects: [], result: null };
+  db.documents.unshift(doc);
+  const { file, ...pub } = doc; return pub;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
@@ -289,6 +327,95 @@ const server = http.createServer(async (req, res) => {
             semester: m.info.semester, sessions: m.info.sessions, isExamForm: m.info.isExamForm };
         }),
         formSite: 'https://jpv.bihar-ums.com/' });
+    }
+    // ---- Form flow: save -> paisa -> confirm -> submit -> document -> print ----
+    if (p === '/api/form-flow' && req.method === 'GET') return send(res, 200, flowView());
+    if (p.startsWith('/api/form-flow/') && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req)).toString() || '{}');
+      const f = db.formFlow = db.formFlow || { status: 'not_started' };
+      const act = p.split('/').pop();
+      if (act === 'save-details') {
+        // Backend me details bhar kar SAVE (draft) — user khud form nahi bharega
+        const d = body.details || {};
+        for (const k of ['name','rollNumber','registrationNumber','dob','college','subjects','session','course'])
+          if (d[k]) db.profile[k] = d[k];
+        if (d.semester) db.profile.semester = +d.semester;
+        const missing = ['name','rollNumber','registrationNumber','dob','college']
+          .filter(k => !db.profile[k]);
+        if (missing.length) return send(res, 400, { error: 'details-kam-hain', missing });
+        Object.assign(f, { status: 'payment_due', savedAt: Date.now(),
+          semester: db.profile.semester || null,
+          backPapers: db.profile.backPapers || [] });
+        saveDb(); return send(res, 200, flowView());
+      }
+      if (act === 'fee') { // company/admin PIN se asli fee bharega, jhootha amount nahi
+        if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
+        f.examFee = body.examFee === '' || body.examFee == null ? null : +body.examFee;
+        f.serviceCharge = body.serviceCharge === '' || body.serviceCharge == null ? null : +body.serviceCharge;
+        saveDb(); return send(res, 200, flowView());
+      }
+      if (act === 'payment') { // user: "Maine paisa daal diya" (+ screenshot)
+        if (!['payment_due','payment_submitted'].includes(f.status))
+          return send(res, 400, { error: 'pehle-details-save-karo' });
+        if (body.screenshotDataUrl) {
+          const doc = saveUploadedDoc(body.screenshotDataUrl,
+            { docType: 'Payment Slip', semester: f.semester || db.profile.semester || null,
+              title: 'Form payment screenshot' });
+          if (doc) f.paymentScreenshotDocId = doc.id;
+        }
+        Object.assign(f, { status: 'payment_submitted', paidAt: Date.now() });
+        saveDb(); return send(res, 200, flowView());
+      }
+      if (act === 'confirm-payment') { // company/admin PIN se confirm kare tab aage
+        if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
+        if (f.status !== 'payment_submitted')
+          return send(res, 400, { error: 'paisa-abhi-dala-nahi-gaya' });
+        Object.assign(f, { status: 'payment_confirmed', confirmedAt: Date.now() });
+        saveDb(); return send(res, 200, flowView());
+      }
+      if (act === 'submit') { // payment confirm ke baad company payment + submit
+        if (!['payment_confirmed','submitted'].includes(f.status))
+          return send(res, 400, { error: 'pehle-paisa-confirm-ho' });
+        f.submittedAt = f.submittedAt || Date.now();
+        f.status = 'submitted';
+        if (body.receiptDataUrl) {
+          const doc = saveUploadedDoc(body.receiptDataUrl,
+            { docType: 'Exam Form', semester: f.semester || db.profile.semester || null,
+              title: body.receiptTitle || 'Exam form receipt / acknowledgement' });
+          if (doc) { f.receiptDocId = doc.id; f.status = 'document_added'; f.documentAt = Date.now(); }
+        }
+        saveDb(); return send(res, 200, flowView());
+      }
+      if (act === 'receipt') { // submit ke baad receipt semester folder me
+        if (!['submitted','document_added'].includes(f.status))
+          return send(res, 400, { error: 'pehle-submit-ho' });
+        const doc = saveUploadedDoc(body.receiptDataUrl,
+          { docType: 'Exam Form', semester: f.semester || db.profile.semester || null,
+            title: body.receiptTitle || 'Exam form receipt / acknowledgement' });
+        if (!doc) return send(res, 400, { error: 'file-required' });
+        Object.assign(f, { receiptDocId: doc.id, status: 'document_added', documentAt: Date.now() });
+        saveDb(); return send(res, 200, flowView());
+      }
+      if (act === 'print') { // print chahiye? haan to kis din
+        f.print = { wanted: !!body.wanted, date: body.wanted ? (body.date || null) : null,
+          shopId: body.shopId || null, askedAt: Date.now() };
+        if (f.status === 'document_added') f.status = 'completed';
+        saveDb(); return send(res, 200, flowView());
+      }
+      if (act === 'reset') { // test ke liye, PIN se
+        if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
+        db.formFlow = { status: 'not_started' }; saveDb(); return send(res, 200, flowView());
+      }
+      return send(res, 404, { error: 'not-found' });
+    }
+    if (p === '/api/shops' && req.method === 'POST') { // print shop baad me add hogi (PIN)
+      const body = JSON.parse((await readBody(req)).toString() || '{}');
+      if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
+      if (!body.name) return send(res, 400, { error: 'shop-naam-chahiye' });
+      const shop = { id: crypto.randomUUID(), name: body.name, area: body.area || '',
+        phone: body.phone || '', createdAt: Date.now() };
+      db.shops = db.shops || []; db.shops.push(shop); saveDb();
+      return send(res, 201, flowView());
     }
     if (p === '/api/watch/ack' && req.method === 'POST') {
       db.watch.newUrls = []; saveDb(); return send(res, 200, { ok: true });

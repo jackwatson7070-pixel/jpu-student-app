@@ -26,6 +26,28 @@ aur document wallet (Semester 1–8 + Personal Details), ek hi app me.
   Cloudflare R2 / Supabase jodna hoga.
 - Payment/captcha hamesha user khud official site par karega. PIN kabhi nahi.
 
+## Form flow (save → paisa → confirm → submit → document → print)
+- User form khud nahi bharega. App/server website check karega, backend me
+  details bhar kar **SAVE (draft)** karega, phir user ko paisa dalne ko kahega.
+- Paisa: exam fee + service charge alag-alag. Asli amount pata na ho to screen
+  par "fee link khulne par confirm hogi" — jhootha amount kabhi nahi. Company
+  PIN se `POST /api/form-flow/fee` se asli fee bharegi (ya Render env
+  `EXAM_FEE` / `SERVICE_CHARGE`).
+- User "Maine paisa daal diya" (+ screenshot) dabayega → status
+  `payment_submitted` ("confirm ho raha hai"). Company PIN se confirm kare
+  (`/api/form-flow/confirm-payment`) tabhi aage badhega.
+- **Backend Chrome automation design:** company backend me Chrome khulega,
+  saved details pehle se bhari jayengi, form save/draft hoga; paisa confirm
+  hone par company ki taraf se payment + submit hoga. Asli JPU site
+  (jpv.bihar-ums.com) par **login OTP/captcha user ka hi lagega** — wahan
+  automation rukega aur user ko popup jayega. OTP/captcha bypass nahi hoga,
+  PIN/OTP kabhi store nahi hoga.
+- Submit ke baad receipt/acknowledgement usi **semester folder** me add hogi.
+- Phir print poochha jayega: haan to din, print college ke paas wali shop par.
+  Shop abhi placeholder hai — `POST /api/shops` (PIN) se baad me add hogi.
+- Har status calendar reminder me dikhta hai (paisa dalna hai, confirm ho raha
+  hai, print chahiye/din, aadi).
+
 ## Deploy
 1. Render → New → Blueprint → ye repo chuno → Apply.
 2. Server URL `https://jpu-student-app.onrender.com` se alag mile to
