@@ -69,9 +69,22 @@ video{width:100%;border-radius:16px;background:#000}
 .copyrow{display:flex;gap:8px;align-items:center}.copyrow input{margin:6px 0}
 h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
 .pagetitle{font-size:26px;font-weight:800;color:var(--navy);margin:10px 0 2px}
+
+.ob{position:fixed;inset:0;background:var(--bg);z-index:50;overflow:auto;padding:20px 16px 40px}
+.obin{max-width:560px;margin:auto}
+.obprog{display:flex;gap:6px;margin:16px 0}.obprog i{flex:1;height:6px;border-radius:6px;background:#dbe5f7}.obprog i.on{background:var(--blue)}
+.obopt{background:#fff;border:2px solid var(--line);border-radius:18px;padding:18px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer;font-size:17px;font-weight:700;color:var(--navy)}
+.obopt.sel{border-color:var(--blue);background:#eaf1ff}
+.obopt .ic{width:52px;height:52px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:26px;flex:none}
+.obgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.obgrid .obopt{justify-content:center;padding:22px 10px}
+.obnav{display:flex;gap:12px;margin-top:20px}.obnav .btn{flex:1;padding:15px}
+.collist{max-height:46vh;overflow:auto}
+.collist .row{margin:8px 0}.collist .row.sel{border-color:var(--blue);background:#eaf1ff}
 </style></head><body>
 <header><div class="logo">🎓</div><div><h1>JPU Student</h1><p>Jai Prakash University<br>Padhai · Course · Documents</p></div></header>
 <main id="app"></main>
+<div id="onboard"></div>
 <button class="fab hidden" id="fab" title="Document upload karo">+</button>
 <nav>
  <button data-tab="home" class="on"><span class="nic">🏠</span>Home</button>
@@ -100,11 +113,90 @@ function openSheet(html){$('#sheet').innerHTML=html;$('#modal').classList.add('o
 function closeSheet(){$('#modal').classList.remove('open')}
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeSheet()};
 
+
+// ---- Onboarding / Profile setup ----
+const COLLEGES=[
+ // Constituent colleges — source: jpv.ac.in/colleges
+ "Rajendra College, Chapra","Ganga Singh College, Chapra","Prabhunath College, Parsa","Kamla Rai College, Gopalganj",
+ "D.A.V. PG College, Siwan","R.B.G.R. College, Maharajganj","Ram Jaipal College, Chapra","PC Vigyan College, Chapra",
+ "Hotilal Ramnath College, Amnour","Mahendra Mahila College, Gopalganj","Vidya Bhawan Mahila College, Siwan",
+ "Jagdam College, Chapra","Jaglal Choudhary College, Chapra","Yadu Nandan College, Dighwara","Gopeshwar College, Hathwa",
+ "Raja Singh College, Siwan","Jai Prakash Mahila College, Chapra","Nand Lal Singh College, Daudpur",
+ "Bhola Prasad Singh College, Bhore","Narayan College, Goriakothi","Hari Ram College, Mairwa",
+ // Affiliated colleges — source: jpv.ac.in/affiliated-colleges
+ "Purvottar Railway College, Sonpur","Dr. P.N. Singh Degree College, Chapra","Deshratna Rajendra Degree College, Ziradei",
+ "M.S.P. Degree College, Thawe, Gopalganj","Z.A. Islamia College, Siwan","S.M.D Degree College, Jalalpur",
+ "M.R.D.C.R. Degree College, Mairwa, Siwan","Pandit Ujiwal K.M. College","Daroga Prasad Rai Degree College, Siwan",
+ "Sri Kant Babu Degree College, Gopalganj","D.B.S.D. Degree College, Kadna, Saran","Lok Mahavidyalaya, Hafizpur, Saran",
+ "Mazharul Haq Degree College, Tarwara, Siwan","B.D.S.M.M. College, Chapra",
+ "Dr. Bhushan Prasaad Yadav Degree College, Garkha, Saran"];
+let obStep=0, obData={};
+function profileDone(){return profile&&profile.course&&profile.semester&&profile.university&&profile.college}
+function startOnboard(edit){
+  obStep=0;
+  obData={course:profile.course||'',semester:profile.semester||'',university:profile.university||'Jai Prakash University (JPU), Chapra',college:profile.college||''};
+  renderOb(edit);
+}
+function renderOb(edit){
+  const titles=['Aap kaun-sa course kar rahe hain?','Kaun-sa semester hai?','University chuno','Apna college chuno'];
+  const subs=['B.Sc, B.A, B.Com — jo aap padh rahe hain wo chuno','Abhi jis semester me hain wo chuno','JPU pehle se chuna hai','List me search karke apna college chuno'];
+  let body='';
+  if(obStep===0){
+    body=[['B.Sc','🔬','Science'],['B.A','📚','Arts'],['B.Com','💼','Commerce'],['BCA','💻','Computer'],['BBA','📈','Business']]
+      .map(c=>`<div class="obopt ${obData.course===c[0]?'sel':''}" onclick="obPick('course','${c[0]}')"><div class="ic">${c[1]}</div><div>${c[0]}<div class="mut" style="font-weight:400">${c[2]}</div></div></div>`).join('');
+  }else if(obStep===1){
+    body='<div class="obgrid">'+[1,2,3,4,5,6,7,8].map(n=>`<div class="obopt ${+obData.semester===n?'sel':''}" onclick="obPick('semester',${n})">Semester ${n}</div>`).join('')+'</div>';
+  }else if(obStep===2){
+    body=`<div class="obopt ${obData.university.startsWith('Jai Prakash')?'sel':''}" onclick="obPick('university','Jai Prakash University (JPU), Chapra')"><div class="ic">🎓</div><div>Jai Prakash University (JPU)<div class="mut" style="font-weight:400">Chapra, Bihar</div></div></div>
+    <div class="obopt ${!obData.university.startsWith('Jai Prakash')?'sel':''}" onclick="obPick('university','')"><div class="ic">🏫</div><div>Dusri University</div></div>
+    ${!obData.university.startsWith('Jai Prakash')?`<input id="obUni" placeholder="University ka naam likho" value="${esc(obData.university)}" oninput="obData.university=this.value;obBtn()">`:''}`;
+  }else{
+    body=`<input id="obSearch" placeholder="🔍 College search karo — jaise Ganga Singh" oninput="obCollegeList(this.value)">
+    <div class="collist" id="obColleges"></div>
+    <input id="obOther" placeholder="List me nahi hai? College ka naam yahan likho" value="${COLLEGES.includes(obData.college)?'':esc(obData.college)}" oninput="obData.college=this.value.trim();obBtn()">`;
+  }
+  $('#onboard').innerHTML=`<div class="ob"><div class="obin">
+    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:52px;height:52px;background:linear-gradient(145deg,var(--navy),var(--blue2));color:#fff;border-radius:50%;display:grid;place-items:center;font-size:24px">🎓</div>
+    <div><h1 style="margin:0;color:var(--navy);font-size:21px">JPU Student</h1><p class="mut" style="margin:0">Pehle thodi jaankari de do</p></div></div>
+    <div class="obprog">${[0,1,2,3].map(i=>`<i class="${i<=obStep?'on':''}"></i>`).join('')}</div>
+    <p class="mut">Step ${obStep+1} / 4</p>
+    <h2 class="bigq">${titles[obStep]}</h2><p class="sub">${subs[obStep]}</p>
+    ${body}
+    <div class="obnav">
+      ${obStep>0?`<button class="btn ghost" onclick="obStep--;renderOb(${edit?'true':'false'})">← Peeche</button>`:''}
+      <button class="btn" id="obNext" onclick="obNext(${edit?'true':'false'})">${obStep===3?'Save karo ✓':'Aage →'}</button>
+    </div>
+    ${edit?'<button class="btn ghost" style="width:100%;margin-top:12px" onclick="document.querySelector(\'#onboard\').innerHTML=\'\'">Band karo</button>':''}
+  </div></div>`;
+  if(obStep===3)obCollegeList('');
+  obBtn();
+}
+function obCollegeList(q){
+  q=(q||'').toLowerCase();
+  const list=COLLEGES.filter(c=>c.toLowerCase().includes(q));
+  $('#obColleges').innerHTML=list.length?list.map(c=>`<div class="row ${obData.college===c?'sel':''}" onclick="obPick('college','${c.replace(/'/g,"\\'")}')"><div style="flex:1"><h3>${esc(c)}</h3></div>${obData.college===c?'<span class="tag done">✓</span>':''}</div>`).join('')
+    :'<p class="mut">Is naam ka college list me nahi mila — neeche naam likh do.</p>';
+}
+function obPick(k,v){obData[k]=v;renderOb(window._obEdit)}
+function obValid(){return [!!obData.course,!!obData.semester,!!(obData.university||'').trim(),!!(obData.college||'').trim()][obStep]}
+function obBtn(){const b=$('#obNext');if(b)b.disabled=!obValid()}
+async function obNext(edit){
+  if(!obValid())return;
+  if(obStep<3){obStep++;renderOb(edit);return}
+  profile={...profile,...obData,semester:+obData.semester,onboarded:true};
+  localStorage.setItem('jpuProfile',JSON.stringify(profile));
+  try{await api('/api/profile',{method:'PUT',body:profile})}catch(e){}
+  $('#onboard').innerHTML='';render();
+  alert('Profile save ho gayi ✓\n'+profile.course+' • Semester '+profile.semester+'\n'+profile.college);
+}
+
 async function load(){
   course=await (await fetch('/course.json')).json();
   try{docs=(await api('/api/documents')).documents}catch{docs=[]}
   try{profile=await api('/api/profile')}catch{profile={}}
+  try{const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');profile={...lp,...profile}}catch{}
   render();
+  if(!profileDone())startOnboard(false);
 }
 function backPapers(){const out=[];docs.forEach(d=>(d.backPapers||[]).forEach(b=>out.push({sem:d.semester,paper:b})));return out}
 
@@ -126,6 +218,9 @@ function home(){
   <p class="hello">Namaste, Student 👋</p>
   <h2 class="bigq">Kya padhna hai aaj?</h2>
   <p class="sub">Course aur saare documents ek jagah.</p>
+  ${profileDone()?`<div class="row" onclick="window._obEdit=true;startOnboard(true)"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:24px">🎓</div>
+    <div style="flex:1"><h3>${esc(profile.course)} • Semester ${profile.semester}</h3><p>${esc(profile.college)}</p></div>
+    <span class="tag">Badlo ✏️</span></div>`:''}
   ${backs.length?`<div class="banner">⚠️ <b>Back paper dhyaan do:</b> ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}.
   Jab us semester ka exam form aaye to ye form bharna hoga. Documents me jaakar Exam Form Helper kholo.</div>`:''}
   <div class="bigcard dark" onclick="tab='course';render()"><div class="ic">📖</div><div>
@@ -149,6 +244,7 @@ function courseView(){
   const p=prog();
   if(!subject){
     app.innerHTML=`<h2 class="pagetitle">Course</h2><p class="sub">Botany + Physics · Semester 1</p>
+    ${(profile.course&&profile.course!=='B.Sc')||(profile.semester&&+profile.semester!==1)?`<div class="banner">📚 Aap <b>${esc(profile.course||'')}</b> Semester <b>${profile.semester||''}</b> me hain. Uske lectures jald aayenge — abhi sirf B.Sc Semester 1 (Botany + Physics) ke lectures hain, wo neeche dekh sakte hain.</div>`:''}
     <div class="chips">${[1,2,3,4,5,6,7,8].map(n=>`<button class="chip ${n===1?'on':''}" ${n>1?'onclick="alert(\'Semester '+n+' ka course baad me aayega\')"':''}>Semester ${n}</button>`).join('')}</div>`
     +course.subjects.map(s=>{
       const ls=course.lectures.filter(l=>l.subject===s), d=ls.filter(l=>p[l.id]?.done).length;
@@ -408,9 +504,9 @@ function examHelper(){
   <p><button class="btn ghost" onclick="closeSheet()">Band karo</button></p>`);
 }
 async function saveProfile(){
-  profile={name:$('#pName').value,rollNumber:$('#pRoll').value,registrationNumber:$('#pReg').value,
+  profile={...profile,name:$('#pName').value,rollNumber:$('#pRoll').value,registrationNumber:$('#pReg').value,
     dob:$('#pDob').value,semester:$('#pSem').value?+$('#pSem').value:null,subjects:$('#pSub').value};
-  await api('/api/profile',{method:'PUT',body:profile});alert('Detail save ho gayi ✓');
+  localStorage.setItem('jpuProfile',JSON.stringify(profile));await api('/api/profile',{method:'PUT',body:profile});alert('Detail save ho gayi ✓');
 }
 function consentForm(){
   openSheet(`<h2 class="sec">Anumati (Consent)</h2>
