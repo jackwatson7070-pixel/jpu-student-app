@@ -3,6 +3,7 @@
     package="com.jpustudent.app">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="JPU Student"
         android:icon="@drawable/ic_launcher"

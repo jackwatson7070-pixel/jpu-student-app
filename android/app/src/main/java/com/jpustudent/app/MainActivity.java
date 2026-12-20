@@ -1,7 +1,10 @@
 package com.jpustudent.app;
 
 import android.app.Activity;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.os.Build;
+import android.provider.MediaStore;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -20,6 +23,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private static final int FILE_REQ = 101;
+    private Uri cameraUri;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -76,6 +80,29 @@ public class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = cb;
+                cameraUri = null;
+                // "Photo khincho" input me capture="environment" hai: seedha camera kholo,
+                // gallery nahi. Bina capture wala input gallery picker kholega.
+                if (params.isCaptureEnabled()) {
+                    try {
+                        ContentValues cv = new ContentValues();
+                        cv.put(MediaStore.Images.Media.DISPLAY_NAME,
+                                "jpu-doc-" + System.currentTimeMillis() + ".jpg");
+                        cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                        if (Build.VERSION.SDK_INT >= 29)
+                            cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/JPUStudent");
+                        cameraUri = getContentResolver().insert(
+                                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                        if (cameraUri != null) {
+                            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                            cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                    | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivityForResult(cam, FILE_REQ);
+                            return true;
+                        }
+                    } catch (Exception e) { cameraUri = null; /* neeche gallery fallback */ }
+                }
                 Intent i = params.createIntent();
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 try { startActivityForResult(i, FILE_REQ); }
@@ -100,7 +127,12 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req == FILE_REQ && fileCallback != null) {
             Uri[] result = null;
-            if (res == RESULT_OK && data != null) {
+            if (cameraUri != null) {
+                // Camera se photo: result intent khali aata hai, photo cameraUri par hai
+                if (res == RESULT_OK) result = new Uri[]{cameraUri};
+                else try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) {}
+                cameraUri = null;
+            } else if (res == RESULT_OK && data != null) {
                 if (data.getClipData() != null) {
                     result = new Uri[data.getClipData().getItemCount()];
                     for (int i = 0; i < result.length; i++) result[i] = data.getClipData().getItemAt(i).getUri();
