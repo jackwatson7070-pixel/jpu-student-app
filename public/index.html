@@ -8,6 +8,15 @@
 header{background:transparent;color:var(--ink);padding:18px 16px 6px;display:flex;gap:12px;align-items:center;max-width:720px;margin:auto}
 header .logo{width:52px;height:52px;background:linear-gradient(145deg,var(--navy),var(--blue2));color:#fff;border-radius:50%;display:grid;place-items:center;font-size:24px;box-shadow:0 4px 14px rgba(11,63,168,.35);flex:none}
 header h1{font-size:21px;margin:0;color:var(--navy)}header p{margin:1px 0 0;font-size:12px;color:var(--mut)}
+.bellbtn{margin-left:auto;position:relative;width:52px;height:52px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 12px rgba(13,27,62,.08);flex:none}
+.bellbtn svg{width:28px;height:28px}
+.bellbadge{position:absolute;top:-3px;right:-3px;min-width:22px;height:22px;border-radius:11px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;display:none;place-items:center;padding:0 5px;border:2px solid #fff}
+.bellbadge.on{display:grid}
+@keyframes bellshake{0%,100%{transform:rotate(0)}25%{transform:rotate(14deg)}75%{transform:rotate(-14deg)}}
+.bellbtn.fresh svg{animation:bellshake .5s ease 3}
+.remrow{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;cursor:pointer;box-shadow:0 2px 10px rgba(13,27,62,.04)}
+.remrow .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none}
+.remrow h3{margin:0 0 2px;font-size:16px}.remrow p{margin:0;color:var(--mut);font-size:13px}
 main{padding:8px 16px 16px;max-width:720px;margin:auto}
 .hello{font-size:15px;color:var(--blue);font-weight:600;margin:14px 0 2px}
 .bigq{font-size:27px;font-weight:800;color:var(--navy);margin:0 0 4px}
@@ -82,7 +91,10 @@ h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
 .collist{max-height:46vh;overflow:auto}
 .collist .row{margin:8px 0}.collist .row.sel{border-color:var(--blue);background:#eaf1ff}
 </style></head><body>
-<header><div class="logo">🎓</div><div><h1>JPU Student</h1><p>Jai Prakash University<br>Padhai · Course · Documents</p></div></header>
+<header><div class="logo">🎓</div><div><h1>JPU Student</h1><p>Jai Prakash University<br>Padhai · Course · Documents</p></div>
+<button class="bellbtn" id="bellBtn" title="Reminder — kya-kya karna hai" onclick="openReminders()" aria-label="Reminder">
+<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="5" width="18" height="16" rx="3" fill="#ffffff" stroke="#0b3fa8" stroke-width="1.6"/><path d="M3 9.5h18" stroke="#0b3fa8" stroke-width="1.6"/><path d="M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v1.5H3V8Z" fill="#dc2626"/><rect x="7" y="2.8" width="2.4" height="4.4" rx="1.2" fill="#0b3fa8"/><rect x="14.6" y="2.8" width="2.4" height="4.4" rx="1.2" fill="#0b3fa8"/><circle cx="7.5" cy="13" r="1.3" fill="#f59e0b"/><circle cx="12" cy="13" r="1.3" fill="#0b6fd6"/><circle cx="16.5" cy="13" r="1.3" fill="#dbe5f7"/><circle cx="7.5" cy="17" r="1.3" fill="#dbe5f7"/><circle cx="12" cy="17" r="1.3" fill="#dc2626"/><circle cx="16.5" cy="17" r="1.3" fill="#dbe5f7"/></svg>
+<span class="bellbadge" id="bellBadge">0</span></button></header>
 <main id="app"></main>
 <div id="onboard"></div>
 <button class="fab hidden" id="fab" title="Document upload karo">+</button>
@@ -204,24 +216,61 @@ async function load(){
 }
 function backPapers(){const out=[];docs.forEach(d=>(d.backPapers||[]).forEach(b=>out.push({sem:d.semester,paper:b})));
   (profile.backPapers||[]).forEach(b=>{if(!out.some(o=>o.paper===b.paper&&o.sem===b.semester))out.push({sem:b.semester,paper:b.paper})});return out}
+
+/* ---------- Reminder (upar right calendar) ---------- */
+function reminders(){
+  const items=[];
+  const backs=backPapers();
+  const fresh=(watch?.notices||[]).filter(n=>n.isNew&&n.matched);
+  const matched=(watch?.notices||[]).filter(n=>n.matched&&!n.isNew);
+  fresh.forEach(n=>items.push({ic:'📢',bg:'#fee2e2',title:'Exam form ka link khul gaya hai',
+    sub:n.title+' — aapko bharna hai?',act:"ackWatch();formPrep()",fresh:true}));
+  if(backs.length)items.push({ic:'📝',bg:'#fef3c7',title:'Back paper ka form bharna hai',
+    sub:backs.map(b=>`Semester ${b.sem??'?'}: ${b.paper}`).join(', ')+' — link khulte hi calendar par batayenge',act:'formPrep()'});
+  matched.slice(0,3).forEach(n=>items.push({ic:'📄',bg:'#e0eaff',title:'JPU notice aapke kaam ka hai',
+    sub:n.title,act:'examHelper()'}));
+  const need=[['name','Naam'],['rollNumber','Roll Number'],['registrationNumber','Registration Number'],
+    ['dob','Date of Birth'],['college','College'],['subjects','Subjects']];
+  const missing=need.filter(([k])=>!profile[k]);
+  if((backs.length||fresh.length)&&missing.length)
+    items.push({ic:'🪪',bg:'#e7f6ec',title:'Kuch details kam hain',
+      sub:missing.map(([,l])=>l).join(', ')+' — bhar do, form me khud bhar jayega',act:'meriDetails()'});
+  if(!profileDone())
+    items.push({ic:'🎓',bg:'#e7eefc',title:'Profile poori karo',
+      sub:'Course, semester, university aur college chuno',act:'window._obEdit=true;startOnboard(true)'});
+  return items;
+}
+function updateBell(){
+  const b=document.querySelector('#bellBadge'),btn=document.querySelector('#bellBtn');
+  if(!b||!btn)return;
+  let items=[];try{items=reminders()}catch{items=[]}
+  b.textContent=items.length;
+  b.classList.toggle('on',items.length>0);
+  btn.classList.toggle('fresh',items.some(i=>i.fresh));
+}
+function openReminders(){
+  const items=reminders();
+  openSheet(`<h2 class="sec">🗓️ Reminder — kya-kya karna hai</h2>
+  ${items.length?items.map(i=>`<div class="remrow" onclick="closeSheet();${i.act}">
+    <div class="ic" style="background:${i.bg}">${i.ic}</div>
+    <div style="flex:1"><h3>${esc(i.title)}${i.fresh?' <span class="tag" style="background:#fee2e2;color:#b91c1c">Naya</span>':''}</h3><p>${esc(i.sub)}</p></div>
+    <div class="chev">›</div></div>`).join('')
+  :'<div class="row"><div style="flex:1"><h3>Abhi kuch karna nahi hai 🎉</h3><p>Exam form ka link khulega ya koi kaam aayega to yahi calendar par dikhega.</p></div></div>'}
+  <p class="mut">JPU website check: ${watch?`aakhri ${fmtTime(watch.checkedAt)} · agla ${fmtTime(watch.nextCheckAt)}`:'ho rahi hai…'}</p>
+  <button class="btn ghost" onclick="closeSheet()">Band karo</button>`);
+}
 async function loadWatch(){
   try{watch=await api('/api/watch')}catch{watch=null}
+  updateBell();
   if(tab==='home')render();
-  const fresh=(watch?.notices||[]).filter(n=>n.isNew&&n.matched); // sirf zaroorat wale ko popup
-  if(fresh.length&&profileDone()){
-    const backs=backPapers();
-    openSheet(`<h2 class="sec">📢 Exam form ka naya notice aaya hai</h2>
-    ${fresh.map(n=>`<p>• ${esc(n.title)}<br>${(n.reasons||[]).map(r=>'✓ '+esc(r)).join('<br>')}<br><a href="${n.url}" target="_blank">Notice kholo</a></p>`).join('')}
-    <p>Ye form aapko bharna hai?</p>
-    <p style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="ackWatch();formPrep()">Haan, bharna hai</button>
-    <button class="btn ghost" style="flex:1" onclick="ackWatch();closeSheet()">Nahi</button></p>`);
-  }
+  // Naya form notice aaye to popup ki jagah calendar par badge badhega — user calendar dabakar dekhega
 }
 async function ackWatch(){try{await api('/api/watch/ack',{method:'POST',body:{}})}catch{}
-  if(watch)watch.notices.forEach(n=>n.isNew=false);render()}
+  if(watch)watch.notices.forEach(n=>n.isNew=false);updateBell();render()}
 function fmtTime(t){return t?new Date(t).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'abhi nahi'}
 
 function render(){
+  updateBell();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   $('#fab').classList.toggle('hidden',tab!=='docs');
   if(tab==='home')return home(); if(tab==='course')return courseView(); docsView();
@@ -242,9 +291,7 @@ function home(){
   ${profileDone()?`<div class="row" onclick="window._obEdit=true;startOnboard(true)"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:24px">🎓</div>
     <div style="flex:1"><h3>${esc(profile.course)} • Semester ${profile.semester}</h3><p>${esc(profile.college)}</p></div>
     <span class="tag">Badlo ✏️</span></div>`:''}
-  ${backs.length?`<div class="banner" onclick="formPrep()" style="cursor:pointer">📝 <b>Aapko back paper ka form bharna hai</b> — ${backs.map(b=>`Semester ${b.sem??'?'}: ${esc(b.paper)}`).join(', ')}.
-  Link khulte hi app batayega. Taiyaari dekhne ke liye yahan dabao — details pehle se bhari milengi.</div>`:''}
-  <div class="row" onclick="examHelper()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#fff4e0;display:grid;place-items:center;font-size:24px">🔔</div>
+  <div class="row" onclick="examHelper()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#fff4e0;display:grid;place-items:center;font-size:24px">🕐</div>
     <div style="flex:1"><h3>JPU Exam Form Watch</h3><p>${watch?`Aakhri check ${fmtTime(watch.checkedAt)} · agla ${fmtTime(watch.nextCheckAt)} · ${watch.notices.filter(n=>n.matched).length} notice aapke kaam ka`:'JPU website check ho rahi hai…'}</p></div><div class="chev">›</div></div>
   <div class="row" onclick="meriDetails()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7f6ec;display:grid;place-items:center;font-size:24px">🪪</div>
     <div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+(esc(profile.rollNumber||'—')):'Document dalo, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
