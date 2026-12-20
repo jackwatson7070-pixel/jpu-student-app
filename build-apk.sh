@@ -9,25 +9,34 @@ echo "build-tools=$BT platform=$PLATFORM"
 rm -rf build && mkdir -p build/classes build/gen
 # Optional: override server URL at build time
 if [ -n "${APP_URL:-}" ]; then
-  sed -i "s|https://jpu-student-app.onrender.com|$APP_URL|" android/app/src/main/java/com/jpustudent/app/MainActivity.java
+  sed -i "s|https://jpu-student-app.onrender.com|$APP_URL|" android/app/src/main/java/com/jpustudent/app/Api.java
 fi
+mkdir -p android/app/src/main/assets
+cp public/course.json android/app/src/main/assets/course.json
 "$BT/aapt2" compile --dir android/app/src/main/res -o build/res.zip
 "$BT/aapt2" link -o build/unsigned.apk -I "$PLATFORM/android.jar" \
   --manifest android/app/src/main/AndroidManifest.xml \
   --java build/gen --min-sdk-version 24 --target-sdk-version 34 \
   --version-code "${VERSION_CODE:-1}" --version-name "${VERSION_NAME:-1.0}" \
+  -A android/app/src/main/assets \
   build/res.zip
 find android/app/src/main/java build/gen -name '*.java' > build/sources.txt
 javac -encoding UTF-8 -source 17 -target 17 -cp "$PLATFORM/android.jar" -d build/classes @build/sources.txt
 "$BT/d8" --lib "$PLATFORM/android.jar" --output build $(find build/classes -name '*.class')
 cd build && zip -q unsigned.apk classes.dex && cd ..
 "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk
+# Stored signing key (optional): GitHub secret ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD
+# hone par wahi key har build me use hogi — update bina uninstall ke lagega.
+if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+  echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+fi
+KS_PASS="${ANDROID_KEYSTORE_PASSWORD:-jpustudent}"
 if [ ! -f release.keystore ]; then
   keytool -genkeypair -keystore release.keystore -alias jpu -keyalg RSA -keysize 2048 \
     -validity 10000 -storepass jpustudent -keypass jpustudent \
     -dname "CN=JPU Student, O=Rahul Raj, C=IN" >/dev/null 2>&1
 fi
-"$BT/apksigner" sign --ks release.keystore --ks-pass pass:jpustudent --key-pass pass:jpustudent \
+"$BT/apksigner" sign --ks release.keystore --ks-pass pass:$KS_PASS --key-pass pass:$KS_PASS \
   --out JPU-Student.apk build/aligned.apk
 "$BT/apksigner" verify JPU-Student.apk
 ls -lh JPU-Student.apk

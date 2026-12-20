@@ -102,7 +102,7 @@ h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
 <span class="bellbadge" id="bellBadge">0</span></button></header>
 <main id="app"></main>
 <div id="onboard"></div>
-<button class="fab hidden" id="fab" title="Document upload karo">+</button>
+<button class="fab hidden" id="fab" title="Document upload karen">+</button>
 <nav>
  <button data-tab="home" class="on"><span class="nic">🏠</span>Home</button>
  <button data-tab="course"><span class="nic">📚</span>Course</button>
@@ -200,8 +200,8 @@ function startOnboard(edit){
   renderOb(edit);
 }
 function renderOb(edit){
-  const titles=['Aap kaun-sa course kar rahe hain?','Kaun-sa semester hai?','University chuno','Apna college chuno'];
-  const subs=['B.Sc, B.A, B.Com — jo aap padh rahe hain wo chuno','Abhi jis semester me hain wo chuno','JPU pehle se chuna hai','List me search karke apna college chuno'];
+  const titles=['Aap kaun-sa course kar rahe hain?','Kaun-sa semester hai?','University chunen','Apna college chunen'];
+  const subs=['B.Sc, B.A, B.Com — jo aap padh rahe hain wo chunen','Abhi jis semester me hain wo chunen','JPU pehle se chuna hai','List me search karke apna college chunen'];
   let body='';
   if(obStep===0){
     body=[['B.Sc','🔬','Science'],['B.A','📚','Arts'],['B.Com','💼','Commerce'],['BCA','💻','Computer'],['BBA','📈','Business']]
@@ -214,11 +214,11 @@ function renderOb(edit){
   }else if(obStep===2){
     body=`<div class="obopt ${obData.university.startsWith('Jai Prakash')?'sel':''}" onclick="obPick('university','Jai Prakash University (JPU), Chapra')"><div class="ic">🎓</div><div>Jai Prakash University (JPU)<div class="mut" style="font-weight:400">Chapra, Bihar</div></div></div>
     <div class="obopt ${!obData.university.startsWith('Jai Prakash')?'sel':''}" onclick="obPick('university','')"><div class="ic">🏫</div><div>Dusri University</div></div>
-    ${!obData.university.startsWith('Jai Prakash')?`<input id="obUni" placeholder="University ka naam likho" value="${esc(obData.university)}" oninput="obData.university=this.value;obBtn()">`:''}`;
+    ${!obData.university.startsWith('Jai Prakash')?`<input id="obUni" placeholder="University ka naam likhen" value="${esc(obData.university)}" oninput="obData.university=this.value;obBtn()">`:''}`;
   }else{
-    body=`<input id="obSearch" placeholder="🔍 College search karo — jaise Ganga Singh" oninput="obCollegeList(this.value)">
+    body=`<input id="obSearch" placeholder="🔍 College search karen — jaise Ganga Singh" oninput="obCollegeList(this.value)">
     <div class="collist" id="obColleges"></div>
-    <input id="obOther" placeholder="List me nahi hai? College ka naam yahan likho" value="${COLLEGES.includes(obData.college)?'':esc(obData.college)}" oninput="obData.college=this.value.trim();obBtn()">`;
+    <input id="obOther" placeholder="List me nahi hai? College ka naam yahan likhen" value="${COLLEGES.includes(obData.college)?'':esc(obData.college)}" oninput="obData.college=this.value.trim();obBtn()">`;
   }
   $('#onboard').innerHTML=`<div class="ob"><div class="obin">
     <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:52px;height:52px;background:linear-gradient(145deg,var(--navy),var(--blue2));color:#fff;border-radius:50%;display:grid;place-items:center;font-size:24px">🎓</div>
@@ -229,9 +229,9 @@ function renderOb(edit){
     ${body}
     <div class="obnav">
       ${obStep>0?`<button class="btn ghost" onclick="obStep--;renderOb(${edit?'true':'false'})">← Peeche</button>`:''}
-      <button class="btn" id="obNext" onclick="obNext(${edit?'true':'false'})">${obStep===3?'Save karo ✓':'Aage →'}</button>
+      <button class="btn" id="obNext" onclick="obNext(${edit?'true':'false'})">${obStep===3?'Save karen ✓':'Aage →'}</button>
     </div>
-    ${edit?'<button class="btn ghost" style="width:100%;margin-top:12px" onclick="document.querySelector(\'#onboard\').innerHTML=\'\'">Band karo</button>':''}
+    ${edit?'<button class="btn ghost" style="width:100%;margin-top:12px" onclick="document.querySelector(\'#onboard\').innerHTML=\'\'">Band karen</button>':''}
   </div></div>`;
   if(obStep===3)obCollegeList('');
   obBtn();
@@ -282,7 +282,7 @@ function reminders(){
   else if(fs==='submitted')items.push({ic:'📄',bg:'#e0eaff',title:'Form submit ho gaya — receipt add karni hai',
     sub:'Receipt semester wale folder me add hogi',act:'formPrep()'});
   else if(fs==='document_added')items.push({ic:'🖨️',bg:'#e7f6ec',title:'Print chahiye kya?',
-    sub:'Document semester folder me add ho gaya — print chahiye to din chuno',act:'formPrep()',fresh:true});
+    sub:'Document semester folder me add ho gaya — print chahiye to din chunen',act:'formPrep()',fresh:true});
   else if(fs==='completed'&&flow.print?.wanted)items.push({ic:'🖨️',bg:'#e7eefc',title:'Print taiyaar hoga',
     sub:(flow.print.date?'Din: '+flow.print.date+' · ':'')+'College ke paas wali shop par mil jayega',act:'formPrep()'});
   const backs=backPapers();
@@ -301,8 +301,8 @@ function reminders(){
     items.push({ic:'🪪',bg:'#e7f6ec',title:'Kuch details kam hain',
       sub:missing.map(([,l])=>l).join(', ')+' — bhar do, form me khud bhar jayega',act:'meriDetails()'});
   if(!profileDone())
-    items.push({ic:'🎓',bg:'#e7eefc',title:'Profile poori karo',
-      sub:'Course, semester, university aur college chuno',act:'window._obEdit=true;startOnboard(true)'});
+    items.push({ic:'🎓',bg:'#e7eefc',title:'Profile poori karen',
+      sub:'Course, semester, university aur college chunen',act:'window._obEdit=true;startOnboard(true)'});
   return items;
 }
 function updateBell(){
@@ -322,7 +322,7 @@ function openReminders(){
     <div class="chev">›</div></div>`).join('')
   :'<div class="row"><div style="flex:1"><h3>Abhi kuch karna nahi hai 🎉</h3><p>Exam form ka link khulega ya koi kaam aayega to yahi calendar par dikhega.</p></div></div>'}
   <p class="mut">JPU website check: ${watch?`aakhri ${fmtTime(watch.checkedAt)} · agla ${fmtTime(watch.nextCheckAt)}`:'ho rahi hai…'}</p>
-  <button class="btn ghost" onclick="closeSheet()">Band karo</button>`);
+  <button class="btn ghost" onclick="closeSheet()">Band karen</button>`);
 }
 async function loadWatch(){
   try{watch=await api('/api/watch')}catch{watch=null}
@@ -342,7 +342,7 @@ function render(){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;folder=null;subject=null;render()});
 $('#fab').onclick=uploadChoice;
-function uploadChoice(){openSheet(`<h2 class="sec">Document dalo</h2><p class="mut">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega. Pehchan na ho to sirf kam detail maangi jayegi.</p><div class="upbar"><button class="cam" onclick="closeSheet();document.querySelector('#camPick').click()">📷 Photo khincho</button><button class="gal" onclick="closeSheet();document.querySelector('#filePick').click()">🖼️ Gallery se chuno</button></div><button class="btn ghost" onclick="closeSheet()">Band karo</button>`)}
+function uploadChoice(){openSheet(`<h2 class="sec">Document dalen</h2><p class="mut">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega. Pehchan na ho to sirf kam detail maangi jayegi.</p><div class="upbar"><button class="cam" onclick="closeSheet();document.querySelector('#camPick').click()">📷 Photo khincho</button><button class="gal" onclick="closeSheet();document.querySelector('#filePick').click()">🖼️ Gallery se chunen</button></div><button class="btn ghost" onclick="closeSheet()">Band karen</button>`)}
 $('#camPick').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)handleFile(f)};
 
 function home(){
@@ -359,7 +359,7 @@ function home(){
   <div class="row" onclick="examHelper()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#fff4e0;display:grid;place-items:center;font-size:24px">🕐</div>
     <div style="flex:1"><h3>JPU Exam Form Watch</h3><p>${watch?`Aakhri check ${fmtTime(watch.checkedAt)} · agla ${fmtTime(watch.nextCheckAt)} · ${watch.notices.filter(n=>n.matched).length} notice aapke kaam ka`:'JPU website check ho rahi hai…'}</p></div><div class="chev">›</div></div>
   <div class="row" onclick="meriDetails()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7f6ec;display:grid;place-items:center;font-size:24px">🪪</div>
-    <div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+(esc(profile.rollNumber||'—')):'Document dalo, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
+    <div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+(esc(profile.rollNumber||'—')):'Document dalen, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
   <div class="bigcard dark" onclick="tab='course';render()"><div class="ic">📖</div><div>
     <h2>Course</h2><p>Botany MJC-1, Physics MIC-1 lectures</p>
     <span class="pill">▶ ${course.lectures.length} Lectures Available</span></div><div class="chev">›</div></div>
@@ -371,7 +371,7 @@ function home(){
     <div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7f6ec;display:grid;place-items:center;font-size:24px">${next.subject.startsWith('Botany')?'🌿':'⚛️'}</div>
     <div style="flex:1"><h3>${next.subject}</h3><p>Lecture ${next.n}: ${esc(next.title)} · ${fmtDur(next.durationSec)} min</p></div>
     <button class="btn" style="border-radius:20px">Padho ›</button></div>`
-  :'<div class="row"><div style="flex:1"><h3>Sab lectures complete 🎉</h3><p>Revision ke liye Course kholo</p></div></div>'}
+  :'<div class="row"><div style="flex:1"><h3>Sab lectures complete 🎉</h3><p>Revision ke liye Course kholen</p></div></div>'}
   <div class="row" onclick="examHelper()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:24px">🎓</div>
     <div style="flex:1"><h3>Semester 1 Active</h3><p>${done}/${course.lectures.length} lectures complete · Exam Form Helper</p>
     <div class="progress"><i style="width:${course.lectures.length?done/course.lectures.length*100:0}%"></i></div></div><div class="chev">›</div></div>`;
@@ -412,7 +412,7 @@ function playLecture(id){
   <h2 class="sec">Lecture ${l.n}: ${esc(l.title)}</h2>
   <video id="vid" controls playsinline src="${l.video}"></video>
   <p class="mut">${l.subject} · ${l.unit} · ${fmtDur(l.durationSec)} min</p>
-  <a href="${l.notes}" download><button class="btn ghost">📄 Notes PDF download karo</button></a>`;
+  <a href="${l.notes}" download><button class="btn ghost">📄 Notes PDF download karen</button></a>`;
   const v=$('#vid');
   if(p[id]?.t)v.addEventListener('loadedmetadata',()=>v.currentTime=p[id].t,{once:true});
   v.ontimeupdate=()=>{const q=prog();q[id]={t:v.currentTime,done:q[id]?.done||(v.duration&&v.currentTime/v.duration>=0.95)};
@@ -427,7 +427,7 @@ function docsView(){
     <input id="q" placeholder="🔍 Search documents...">
     <div id="searchOut"></div>
     <div class="upbar"><button class="cam" onclick="document.querySelector('#camPick').click()">📷 Photo khincho</button>
-    <button class="gal" onclick="document.querySelector('#filePick').click()">⬆️ Upload karo</button></div>
+    <button class="gal" onclick="document.querySelector('#filePick').click()">⬆️ Upload karen</button></div>
     <p class="mut" style="margin-top:-6px">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega.</p>
     <div class="grid" style="margin-top:14px">
     ${[1,2,3,4,5,6,7,8].map(s=>`<div class="folder" onclick="folder=${s};render()"><div class="ic">📁</div>
@@ -443,7 +443,7 @@ function docsView(){
   const list=docs.filter(d=>folder==='personal'?d.section==='personal':d.semester===folder);
   app.innerHTML=`<button class="btn ghost" onclick="folder=null;render()">← Folders</button>
   <h2 class="sec">${folder==='personal'?'Personal Details':'Semester '+folder}</h2>
-  ${list.length?list.map(docRow).join(''):'<p class="mut">Abhi koi document nahi. Neeche + dabakar photo upload karo.</p>'}`;
+  ${list.length?list.map(docRow).join(''):'<p class="mut">Abhi koi document nahi. Neeche + dabakar photo upload karen.</p>'}`;
 }
 const docRow=d=>`<div class="row" onclick="viewDoc('${d.id}')">
   ${d.mime?.startsWith('image')?`<img loading="lazy" src="/api/documents/${d.id}/file?k=${encodeURIComponent(KEY())}" onerror="this.outerHTML='<div style=font-size:30px>🖼️</div>'">`:'<div style="font-size:30px">📄</div>'}
@@ -465,7 +465,7 @@ async function viewDoc(id){
    <button class="btn ghost" onclick="downloadDoc('${id}')">⬇️ Download</button>
    <button class="btn ghost" onclick="editDoc('${id}')">✏️ Badlo</button>
    <button class="btn ghost" style="color:#dc2626;border-color:#dc2626" onclick="delDoc('${id}')">🗑️ Hatao</button>
-   <button class="btn" onclick="closeSheet()">Band karo</button></p>`);
+   <button class="btn" onclick="closeSheet()">Band karen</button></p>`);
   window._zoom=1;
   try{const r=await fetch(url,{headers:{'x-access-key':KEY()}});const b=await r.blob();const u=URL.createObjectURL(b);
     if(!r.ok)throw new Error('server-file-gayab');
@@ -495,7 +495,7 @@ function editDoc(id){const d=docs.find(x=>x.id===id);
   <label>Type</label><input id="eType" value="${esc(d.docType)}">
   <label>Semester (1-8, personal ke liye khaali)</label><input id="eSem" type="number" min="1" max="8" value="${d.semester??''}">
   <label>Back papers (comma se alag)</label><input id="eBack" value="${esc((d.backPapers||[]).join(', '))}">
-  <button class="btn" onclick="saveEdit('${id}')">Save karo</button>
+  <button class="btn" onclick="saveEdit('${id}')">Save karen</button>
   <button class="btn ghost" onclick="closeSheet()">Cancel</button>`)}
 async function saveEdit(id){const sem=$('#eSem').value?+$('#eSem').value:null;
   const d=await api('/api/documents/'+id,{method:'PUT',body:{title:$('#eTitle').value,docType:$('#eType').value,
@@ -540,7 +540,7 @@ async function handleFile(file, forceSemester=null){
       return;
     }
     classifyFlow(small,forceSemester);
-  }catch(err){openSheet('<h2 class="sec">Photo nahi khula</h2><p class="mut">'+esc(err.message)+'</p><button class="btn" onclick="closeSheet()">Band karo</button>')}
+  }catch(err){openSheet('<h2 class="sec">Photo nahi khula</h2><p class="mut">'+esc(err.message)+'</p><button class="btn" onclick="closeSheet()">Band karen</button>')}
 }
 function resizeDataUrl(src,maxW,q){const s=Math.min(1,maxW/src.width);
   const c=document.createElement('canvas');c.width=Math.round(src.width*s);c.height=Math.round(src.height*s);
@@ -584,20 +584,20 @@ async function classifyFlow(small,forceSemester){
    <img src="${pending.dataUrl}" style="width:100%;border-radius:12px">
    <p class="mut">Pehchan me 10-20 second lag sakte hain, rukho. Na ho paye to wajah likhkar aayegi.</p>`);
   const timer=setInterval(()=>{const el=$('#sec');if(el)el.textContent=Math.floor((Date.now()-t0)/1000);
-    if(Date.now()-t0>=45000&&!done){done=true;clearInterval(timer);confirmSheet({},true,'Bahut der ho gayi — server jaag raha hoga. Jo detail kam hai sirf wahi bharo, ya dobara try karo')}},250);
+    if(Date.now()-t0>=45000&&!done){done=true;clearInterval(timer);confirmSheet({},true,'Bahut der ho gayi — server jaag raha hoga. Jo detail kam hai sirf wahi bharen, ya dobara koshish karen')}},250);
   try{
     const meta=await api('/api/classify',{method:'POST',body:{image:small}});
     clearInterval(timer);
     if(forceSemester){meta.semester=forceSemester;meta.section='semester'}
     if(!done){done=true;confirmSheet(meta)}
     else if(!window._edited){confirmSheet(meta)} // late answer: user ne khud nahi bhara to bhar do
-  }catch(e){clearInterval(timer);if(!done){done=true;confirmSheet({},true,'Pehchan nahi hui: '+(e.message||e)+' — jo detail kam hai sirf wahi bharo')}}
+  }catch(e){clearInterval(timer);if(!done){done=true;confirmSheet({},true,'Pehchan nahi hui: '+(e.message||e)+' — jo detail kam hai sirf wahi bharen')}}
 }
 function confirmSheet(meta,manual=false,note=''){
   window._edited=false;
   const m={...pending.meta,...meta};pending.extracted=m;
   const personal=['Aadhaar Card','PAN Card','Voter ID','Birth Certificate'].includes(m.docType);
-  openSheet(`<h2 class="sec">${manual?'Jo detail kam hai, sirf wahi bharo':'Pehchana gaya ✓ — details yaad rakh li jayengi'}</h2>
+  openSheet(`<h2 class="sec">${manual?'Jo detail kam hai, sirf wahi bharen':'Pehchana gaya ✓ — details yaad rakh li jayengi'}</h2>
   ${note?`<p class="banner">${esc(note)}</p>`:''}
   <img src="${pending.dataUrl.startsWith('data:image')?pending.dataUrl:''}" style="width:100%;border-radius:12px" onerror="this.remove()">
   <label>Document type</label><select id="cType" onchange="window._edited=true">
@@ -616,7 +616,7 @@ function confirmSheet(meta,manual=false,note=''){
   <label>Back papers (marksheet me fail ho to, comma se)</label>
   <input id="cBack" value="${esc((m.backPapers||[]).join(', '))}">
   ${(m.backPapers||[]).length?'<p class="banner">📝 Back paper pehchana gaya — app yaad rakhega ki iska exam form bharna hai, link khulte hi batayega.</p>':''}
-  <button class="btn" id="saveBtn" onclick="savePending()">✓ Save karo</button>
+  <button class="btn" id="saveBtn" onclick="savePending()">✓ Save karen</button>
   <button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
 }
 async function savePending(){
@@ -637,7 +637,7 @@ async function savePending(){
     try{profile=await api('/api/profile');localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}
     await idbPut({...d,clientId:d.clientId||clientId,dataUrl:pending.dataUrl});
     docs.unshift(d);pending=null;closeSheet();tab='docs';folder=sem??'personal';render();
-  }catch(e){btn.disabled=false;btn.textContent='✓ Save karo';alert('Save nahi hua: '+e.message)}
+  }catch(e){btn.disabled=false;btn.textContent='✓ Save karen';alert('Save nahi hua: '+e.message)}
 }
 
 /* ---------- Meri Details (document se khud save) ---------- */
@@ -649,8 +649,8 @@ function meriDetails(){
   <p class="mut">Ye details aapke documents se khud save hui hain. Form bharte time app yahi bharega, dobara nahi maangega. Galat ho to yahan sudhaar lo.</p>
   ${F.map(([k,l])=>`<label>${l}</label><input id="md-${k}" value="${esc(profile[k]??'')}">`).join('')}
   ${(profile.backPapers||[]).length?`<div class="banner">📝 Back paper form bharna hai: ${profile.backPapers.map(b=>`Semester ${b.semester??'?'} — ${esc(b.paper)}`).join(', ')}</div>`:''}
-  <button class="btn" onclick="saveMeriDetails()">Save karo</button>
-  <button class="btn ghost" onclick="closeSheet()">Band karo</button>`);
+  <button class="btn" onclick="saveMeriDetails()">Save karen</button>
+  <button class="btn ghost" onclick="closeSheet()">Band karen</button>`);
 }
 async function saveMeriDetails(){
   for(const k of ['name','rollNumber','registrationNumber','dob','course','college','session','subjects','examCentre'])
@@ -661,7 +661,7 @@ async function saveMeriDetails(){
 }
 
 /* ---------- Form flow: save -> paisa -> confirm -> submit -> document -> print ---------- */
-const FLOW_STEPS=['Details save ho gayi','Paisa dalna hai','Paisa mil gaya, confirm karo','Payment + Submit','Document semester folder me add ho gaya','Print chahiye?'];
+const FLOW_STEPS=['Details save ho gayi','Paisa dalna hai','Paisa mil gaya, confirm karen','Payment + Submit','Document semester folder me add ho gaya','Print chahiye?'];
 function flowStepNo(){return {not_started:1,payment_due:2,payment_submitted:3,payment_confirmed:4,submitted:5,document_added:6,completed:7}[flow?.status||'not_started']||1}
 async function refreshFlow(){try{flow=await api('/api/form-flow');saveFlowLocal()}catch{}updateBell()}
 function fileToDataUrl(input){return new Promise(r=>{const f=input?.files?.[0];if(!f)return r(null);
@@ -681,17 +681,17 @@ function formPrep(){
     <div><h3>${s}</h3><p>${n===now?'Abhi ye step chal raha hai':n<now?'Ho gaya':'Baad me'}</p></div></div>`}).join('')}</div>
 
   <h2 class="sec">1. Aapki details (documents se bhari hui)</h2>
-  ${missing.length?`<p class="mut">Sirf jo kam hai wahi bharo: ${missing.map(([,l])=>l).join(', ')}</p>`:'<p class="mut">Sab details taiyaar hain.</p>'}
-  ${need.map(([k,l])=>`<label>${l}${profile[k]?'':' — ye kam hai, bharo'}</label><input id="fp-${k}" value="${esc(profile[k]||'')}" ${profile[k]?'':'style="border-color:var(--warn)"'}>`).join('')}
-  <button class="btn" onclick="saveFlowDetails()">${st==='not_started'?'Details save karo':'Details dobara save karo'}</button>
+  ${missing.length?`<p class="mut">Sirf jo kam hai wahi bharen: ${missing.map(([,l])=>l).join(', ')}</p>`:'<p class="mut">Sab details taiyaar hain.</p>'}
+  ${need.map(([k,l])=>`<label>${l}${profile[k]?'':' — ye kam hai, bharen'}</label><input id="fp-${k}" value="${esc(profile[k]||'')}" ${profile[k]?'':'style="border-color:var(--warn)"'}>`).join('')}
+  <button class="btn" onclick="saveFlowDetails()">${st==='not_started'?'Details save karen':'Details dobara save karen'}</button>
 
   <h2 class="sec">2. Paisa dalna hai</h2>
   ${st==='not_started'?'<p class="mut">Details save hote hi yahan paisa dalne ko kaha jayega.</p>':`
   <div class="feerow"><span>Exam fee (university)</span><b>${flow?.examFee!=null?'₹'+flow.examFee:'—'}</b></div>
   <div class="feerow"><span>Service charge (company)</span><b>${flow?.serviceCharge!=null?'₹'+flow.serviceCharge:'—'}</b></div>
   <div class="feerow"><span><b>Total dalna hai</b></span><b>${feeKnown?'₹'+flow.total:'Fee link khulne par confirm hogi'}</b></div>
-  ${feeKnown?'':'<p class="mut">Asli amount abhi pata nahi hai — exam form ka link khulne par fee confirm karke yahi dikhayi jayegi. Tab tak paisa mat dalo.</p>'}
-  ${st==='payment_due'?`<label>Payment ka screenshot (ho to dalo)</label>
+  ${feeKnown?'':'<p class="mut">Asli amount abhi pata nahi hai — exam form ka link khulne par fee confirm karke yahi dikhayi jayegi. Tab tak paisa mat dalen.</p>'}
+  ${st==='payment_due'?`<label>Payment ka screenshot (ho to dalen)</label>
   <input type="file" id="payShot" accept="image/*,application/pdf">
   <button class="btn" onclick="flowPaid()">✓ Maine paisa daal diya</button>`:''}
   ${st==='payment_submitted'?'<div class="banner">⏳ Paisa dal diya gaya hai — <b>confirm ho raha hai</b>. Company confirm kare tab payment + submit hoga.</div>':''}
@@ -699,33 +699,33 @@ function formPrep(){
 
   <h2 class="sec">3. Company confirm</h2>
   <p class="mut">Ye company/admin ke liye hai — paisa milne par PIN se confirm hoga, tabhi aage badhega.</p>
-  <button class="btn ghost" onclick="flowConfirm()">PIN se paisa confirm karo (company)</button>
-  <button class="btn ghost" onclick="flowFee()">PIN se fee bharo (company)</button>
+  <button class="btn ghost" onclick="flowConfirm()">PIN se paisa confirm karen (company)</button>
+  <button class="btn ghost" onclick="flowFee()">PIN se fee bharen (company)</button>
 
   <h2 class="sec">4. Payment + Submit</h2>
   <div class="banner">Sach ye hai: asli JPU form site (<b>jpv.bihar-ums.com</b>) par <b>login OTP / captcha aapka lagega</b> — wo bypass nahi hoga. Backend me Chrome khulkar details pehle se bhari jayengi; OTP/captcha aaye to aapko popup aayega, aap sirf wo daloge. Payment company ki taraf se hoga.</div>
   <p style="display:flex;flex-direction:column;gap:8px">
-  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn ghost" style="width:100%">JPU Exam Form site kholo</button></a></p>
+  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn ghost" style="width:100%">JPU Exam Form site kholen</button></a></p>
   ${st==='payment_confirmed'||st==='submitted'?`<label>Submit ke baad mili receipt / acknowledgement (photo ya PDF)</label>
   <input type="file" id="receiptFile" accept="image/*,application/pdf">
-  <button class="btn" onclick="flowSubmit()">Submit ho gaya — receipt semester folder me add karo</button>`
+  <button class="btn" onclick="flowSubmit()">Submit ho gaya — receipt semester folder me add karen</button>`
   :'<p class="mut">Paisa confirm hone ke baad ye step khulega.</p>'}
 
   <h2 class="sec">5. Document semester folder me</h2>
   ${flow?.receiptDocId?`<p class="mut">✓ Receipt Semester ${flow.semester??profile.semester??''} wale folder me add ho gayi hai.</p>
-  <button class="btn ghost" onclick="closeSheet();tab='docs';folder=${flow.semester??profile.semester??1};render()">Semester folder kholo</button>`
+  <button class="btn ghost" onclick="closeSheet();tab='docs';folder=${flow.semester??profile.semester??1};render()">Semester folder kholen</button>`
   :'<p class="mut">Submit ke baad jo document milega, wo khud usi semester wale section me add ho jayega.</p>'}
 
   <h2 class="sec">6. Print chahiye?</h2>
   ${flow?.print?`<p class="mut">${flow.print.wanted?`✓ Print chahiye — din: <b>${esc(flow.print.date||'')}</b>. College ke paas wali shop par mil jayega.`:'Print nahi chahiye — theek hai, document app me surakshit hai.'}</p>`:''}
-  <label>Print kis din chahiye? (Haan ho to din chuno)</label>
+  <label>Print kis din chahiye? (Haan ho to din chunen)</label>
   <input type="date" id="printDate" value="${esc(flow?.print?.date||'')}">
   <p class="mut">Print college/school ke nazdeek wali shop par mil jayega. Shop jald add hogi — abhi shop chuni nahi gayi hai.</p>
   ${(flow?.shops||[]).length?flow.shops.map(s=>`<div class="row"><div style="flex:1"><h3>🖨️ ${esc(s.name)}</h3><p>${esc(s.area||'')}${s.phone?' · '+esc(s.phone):''}</p></div></div>`).join(''):''}
   <p style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="flowPrint(true)">Haan, print chahiye</button>
   <button class="btn ghost" style="flex:1" onclick="flowPrint(false)">Nahi chahiye</button></p>
-  <button class="btn ghost" onclick="flowAddShop()">PIN se print shop add karo (baad ke liye jagah)</button>
-  <p><button class="btn ghost" onclick="closeSheet()">Band karo</button></p>`);
+  <button class="btn ghost" onclick="flowAddShop()">PIN se print shop add karen (baad ke liye jagah)</button>
+  <p><button class="btn ghost" onclick="closeSheet()">Band karen</button></p>`);
 }
 async function flowCall(path,body,okMsg){
   try{flow=await api(path,{method:'POST',body});saveFlowLocal();updateBell();
@@ -747,11 +747,11 @@ async function flowPaid(){
     'Theek hai ✓ Paisa confirm ho raha hai.');
 }
 async function flowConfirm(){
-  const pin=prompt('Company PIN dalo');if(!pin)return;
+  const pin=prompt('Company PIN dalen');if(!pin)return;
   await flowCall('/api/form-flow/confirm-payment',{pin},'Paisa confirm ho gaya ✓ Ab payment + submit hoga.');
 }
 async function flowFee(){
-  const pin=prompt('Company PIN dalo');if(!pin)return;
+  const pin=prompt('Company PIN dalen');if(!pin)return;
   const examFee=prompt('Exam fee (₹) — khaali chhodo to confirm nahi hogi','');
   const serviceCharge=prompt('Service charge (₹)','');
   await flowCall('/api/form-flow/fee',{pin,examFee,serviceCharge},'Fee save ho gayi ✓');
@@ -760,16 +760,16 @@ async function flowSubmit(){
   const receiptDataUrl=await fileToDataUrl($('#receiptFile'));
   if(!receiptDataUrl&&!confirm('Receipt nahi chuni hai. Sirf submit mark kar dein? Receipt baad me add ho jayegi.'))return;
   await flowCall('/api/form-flow/submit',{receiptDataUrl},
-    receiptDataUrl?'Document semester folder me add ho gaya ✓\nAb batao print chahiye kya?':'Submit mark ho gaya ✓');
+    receiptDataUrl?'Document semester folder me add ho gaya ✓\nAb batayen print chahiye kya?':'Submit mark ho gaya ✓');
 }
 async function flowPrint(wanted){
   const date=$('#printDate')?.value||'';
-  if(wanted&&!date)return alert('Print kis din chahiye, pehle din chuno');
+  if(wanted&&!date)return alert('Print kis din chahiye, pehle din chunen');
   await flowCall('/api/form-flow/print',{wanted,date},
     wanted?'Print request save ho gayi ✓ College ke paas wali shop par mil jayega.':'Theek hai, print nahi chahiye.');
 }
 async function flowAddShop(){
-  const pin=prompt('Company PIN dalo');if(!pin)return;
+  const pin=prompt('Company PIN dalen');if(!pin)return;
   const name=prompt('Shop ka naam');if(!name)return;
   const area=prompt('Shop kahan hai (college ke paas ki jagah)','')||'';
   const phone=prompt('Shop ka number (ho to)','')||'';
@@ -785,24 +785,24 @@ function examHelper(){
   <div class="banner">🔔 <b>JPU website watch:</b> server roz 4 baar JPU site check karta hai (12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM). ${watch?`Aakhri check ${fmtTime(watch.checkedAt)}, agla check ${fmtTime(watch.nextCheckAt)}.`:'Check ho rahi hai…'}
   Sirf jo notice aapke course/semester/back-paper se match karega, usi ka popup aayega — baaki ka nahi.
   ${(watch?.notices||[]).filter(n=>n.matched).map(n=>`<br>✓ <b>${esc(n.title)}</b> — ${(n.reasons||[]).map(esc).join('; ')} <a href="${n.url}" target="_blank">notice</a>`).join('')||'<br>Abhi aapke kaam ka koi naya form notice nahi hai.'}
-  <br><button class="btn ghost" style="margin-top:8px" onclick="loadWatch().then(()=>examHelper())">Abhi dobara check karo</button></div>
-  <button class="btn" onclick="formPrep()">📝 Form flow kholo — save → paisa → submit → print</button>
+  <br><button class="btn ghost" style="margin-top:8px" onclick="loadWatch().then(()=>examHelper())">Abhi dobara check karen</button></div>
+  <button class="btn" onclick="formPrep()">📝 Form flow kholen — save → paisa → submit → print</button>
   <label>Naam</label><input id="pName" value="${esc(profile.name||'')}">
   <label>Roll Number</label><input id="pRoll" value="${esc(profile.rollNumber||'')}">
   <label>Registration Number</label><input id="pReg" value="${esc(profile.registrationNumber||'')}">
   <label>Date of Birth (DDMMYYYY — UMS login ke liye)</label><input id="pDob" value="${esc(profile.dob||'')}">
   <label>Semester</label><input id="pSem" type="number" min="1" max="8" value="${profile.semester??''}">
   <label>Subjects</label><input id="pSub" value="${esc(profile.subjects||'')}">
-  <button class="btn ghost" onclick="saveProfile()">Detail save karo</button>
+  <button class="btn ghost" onclick="saveProfile()">Detail save karen</button>
   <h2 class="sec">Form bharna</h2>
   <p class="mut">Browser suraksha ke kaaran app dusri website ke andar khud type nahi kar sakta.
-  Isiliye: official site khulegi, yahan se ek-tap copy karke detail bharo. Captcha aur payment hamesha tum khud karoge — PIN kisi ko mat do.</p>
-  <button class="btn" onclick="consentForm()">Form bharo</button>
+  Isiliye: official site khulegi, yahan se ek-tap copy karke detail bharen. Captcha aur payment hamesha aap khud karenge — PIN kisi ko na dein.</p>
+  <button class="btn" onclick="consentForm()">Form bharen</button>
   <h2 class="sec">Payment ke baad</h2>
-  <p class="mut">Payment slip / form PDF us semester ke folder me save karo, wahan se printout nikalega.</p>
+  <p class="mut">Payment slip / form PDF us semester ke folder me save karen, wahan se printout nikalega.</p>
   <label>Semester</label><input id="slipSem" type="number" min="1" max="8" value="${profile.semester??''}">
-  <button class="btn ghost" onclick="slipSemester=+document.querySelector('#slipSem').value||null;document.querySelector('#slipPick').click()">Slip / PDF upload karo</button>
-  <p><button class="btn ghost" onclick="closeSheet()">Band karo</button></p>`);
+  <button class="btn ghost" onclick="slipSemester=+document.querySelector('#slipSem').value||null;document.querySelector('#slipPick').click()">Slip / PDF upload karen</button>
+  <p><button class="btn ghost" onclick="closeSheet()">Band karen</button></p>`);
 }
 async function saveProfile(){
   profile={...profile,name:$('#pName').value,rollNumber:$('#pRoll').value,registrationNumber:$('#pReg').value,
@@ -811,17 +811,17 @@ async function saveProfile(){
 }
 function consentForm(){
   openSheet(`<h2 class="sec">Anumati (Consent)</h2>
-  <p>Official JPU / Bihar-UMS site khulegi. Tumhari saved detail yahan se copy karke bharni hogi.
-  Captcha aaye to tum bharoge, payment par app rukega — payment tum khud karoge.</p>
+  <p>Official JPU / Bihar-UMS site khulegi. Aapki saved detail yahan se copy karke bharni hogi.
+  Captcha aaye to aap bharenge, payment par app rukega — payment aap khud karenge.</p>
   ${[['Naam',profile.name],['Roll Number',profile.rollNumber],['Registration',profile.registrationNumber],
      ['DOB (DDMMYYYY)',profile.dob],['Semester',profile.semester],['Subjects',profile.subjects]]
      .filter(([,v])=>v).map(([k,v])=>`<div class="copyrow"><input readonly value="${esc(v)}" id="cp-${k}">
      <button class="btn ghost" onclick="navigator.clipboard.writeText(document.querySelector('#cp-${k}').value);this.textContent='Copy ✓'">${k} copy</button></div>`).join('')}
   <p style="display:flex;flex-direction:column;gap:8px">
-  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn" style="width:100%">UMS Exam Form site kholo</button></a>
-  <a href="https://www.jpv.ac.in/exam-results" target="_blank"><button class="btn ghost" style="width:100%">Result dekho (roll number se)</button></a>
+  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn" style="width:100%">UMS Exam Form site kholen</button></a>
+  <a href="https://www.jpv.ac.in/exam-results" target="_blank"><button class="btn ghost" style="width:100%">Result dekhen (roll number se)</button></a>
   <a href="https://www.jpv.ac.in/" target="_blank"><button class="btn ghost" style="width:100%">JPU official site / notices</button></a>
-  <button class="btn ghost" onclick="closeSheet()">Band karo</button></p>
+  <button class="btn ghost" onclick="closeSheet()">Band karen</button></p>
   <p class="mut">Note: UMS se sirf result milta hai. Admit card / marksheet college se milti hai — app me photo upload karke rakho.</p>`);
 }
 load();

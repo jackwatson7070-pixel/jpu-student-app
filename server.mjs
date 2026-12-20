@@ -114,7 +114,7 @@ async function classify(imageDataUrl) {
       return JSON.parse(match[0]);
     } catch (e) { lastErr = String(e.message || e); }
   }
-  throw new Error(geminiErr || ('Pehchan nahi hui (' + lastErr + ') — photo saaf karke dobara try karo'));
+  throw new Error(geminiErr || ('Pehchan nahi hui (' + lastErr + ') — kripya saaf photo lekar dobara koshish karen'));
 }
 
 
@@ -177,7 +177,13 @@ function nextSlot(now = Date.now()) {
   const tm = new Date(ist.getTime() + 86400000); return slotTimeUtc(tm, 0, 10);
 }
 function checkDue() { return !db.watch.checkedAt || db.watch.checkedAt < lastSlotDue(); }
-setInterval(() => { if (checkDue()) checkJpuWatch().catch(() => {}); }, 60 * 1000);
+// Automatic schedule: roz 12:10 AM / 6:10 AM / 12:10 PM / 6:10 PM IST par JPU check.
+// Server chalte hi due check turant, phir har 30 second me due-slot ki jaanch —
+// app band ho tab bhi server par chalta hai (keep-alive ping server ko jagaye rakhta hai).
+function runDueCheck() { if (checkDue()) checkJpuWatch().catch(() => {}); }
+setInterval(runDueCheck, 30 * 1000);
+setTimeout(runDueCheck, 3000);
+console.log('[schedule] JPU check slots (IST): 12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM; next:', new Date(nextSlot()).toISOString());
 
 
 // ---- Profile matching: notice kis student ke kaam ka hai ----
@@ -256,7 +262,7 @@ const server = http.createServer(async (req, res) => {
       if (checkDue()) { try { await checkJpuWatch(); } catch {} }
       return send(res, 200, { ok: true, checkedAt: db.watch.checkedAt, nextCheckAt: nextSlot() });
     }
-    if (p === '/api/health') return send(res, 200, { ok: true, app: 'jpu-student', docs: db.documents.length, keyRequired: !!ACCESS_KEY, geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim() });
+    if (p === '/api/health') return send(res, 200, { ok: true, app: 'jpu-student', docs: db.documents.length, keyRequired: !!ACCESS_KEY, geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim(), schedule: { slotsIST: ['12:10 AM', '6:10 AM', '12:10 PM', '6:10 PM'], lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot() } });
     if (p.startsWith('/api/') && !authed(req)) return send(res, 401, { error: 'access-key-required' });
 
     if (p === '/api/classify' && req.method === 'POST') {
