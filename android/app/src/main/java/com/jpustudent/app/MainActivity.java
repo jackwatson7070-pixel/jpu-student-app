@@ -15,7 +15,9 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.media.ExifInterface;
 import android.graphics.pdf.PdfRenderer;
 import android.net.Uri;
 import android.os.Build;
@@ -113,16 +115,27 @@ public class MainActivity extends Activity {
 
     private interface BgTask { void run() throws Exception; }
 
-    private void async(BgTask task, Runnable done) {
+    private void async(BgTask task, Runnable done) { async(task, done, null); }
+
+    /** Error par app band nahi hoga — OutOfMemoryError bhi pakda jata hai. */
+    private void async(BgTask task, Runnable done, java.util.function.Consumer<Throwable> onError) {
         bg.execute(() -> {
-            try { task.run(); } catch (Exception e) { ui.post(() -> toast(friendly(e))); }
+            try { task.run(); }
+            catch (Throwable e) {
+                ui.post(() -> {
+                    if (onError != null) onError.accept(e);
+                    else toast(friendly(e));
+                });
+            }
             if (done != null) ui.post(done);
         });
     }
 
-    private String friendly(Exception e) {
+    private String friendly(Throwable e) {
         if (e instanceof Api.HttpError && ((Api.HttpError) e).code == 401)
             return "PIN sahi nahi hai. Kripya sahi PIN dalen.";
+        if (e instanceof OutOfMemoryError)
+            return "Photo bahut badi hai, phone ki memory kam pad gayi. Kripya chhoti photo chunen ya dobara photo khinchen.";
         String m = e.getMessage();
         return m == null || m.isEmpty() ? "Kuch dikkat aa gayi. Kripya dobara prayas karen." : m;
     }
@@ -133,6 +146,8 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         api = new Api(this);
         store = new Store(this);
+        String savedCam = api.prefs().getString("cameraUri", "");
+        if (!savedCam.isEmpty()) cameraUri = Uri.parse(savedCam);
         Notify.schedule(this);
         if (Build.VERSION.SDK_INT >= 33) {
             try { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 301); }
@@ -985,6 +1000,9 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 29)
                 cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/JPUStudent");
             cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            // Camera khule rehne par kam RAM me app band ho jaye to bhi photo ka rasta yaad rahe
+            api.prefs().edit().putString("cameraUri",
+                    cameraUri == null ? "" : cameraUri.toString()).apply();
             Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             if (cameraUri != null) {
                 cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
@@ -1008,40 +1026,70 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        try { onPicked(req, res, data); }
+        catch (Throwable e) {
+            toast(friendly(e));
+            screen = "main"; tab = "docs"; render();
+        }
+    }
+
+    private void onPicked(int req, int res, Intent data) {
         if (res != RESULT_OK) {
             if (req == REQ_CAMERA && cameraUri != null) {
                 try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) {}
                 cameraUri = null;
+                api.prefs().edit().remove("cameraUri").apply();
             }
             return;
         }
         Uri uri = null;
-        if (req == REQ_CAMERA) { uri = cameraUri; cameraUri = null; }
-        else if (data != null) uri = data.getData();
-        if (uri == null) return;
+        if (req == REQ_CAMERA) {
+            uri = cameraUri; cameraUri = null;
+            api.prefs().edit().remove("cameraUri").apply();
+            if (uri == null && data != null) uri = data.getData();
+        } else if (data != null) uri = data.getData();
+        if (uri == null) {
+            toast("Photo nahi mila. Kripya dobara prayas karen.");
+            screen = "main"; tab = "docs"; render();
+            return;
+        }
         final Uri picked = uri;
         if (req == REQ_PAYSHOT || req == REQ_RECEIPT) {
             async(() -> {
-                byte[] bytes = readUri(picked);
                 String mime = getContentResolver().getType(picked);
                 if (mime == null) mime = "image/jpeg";
+                byte[] bytes;
+                if (mime.startsWith("image/")) {
+                    Bitmap bmp = decodeBounded(picked, 1280);
+                    if (bmp == null) throw new Exception("Photo nahi khula. Kripya dusri photo chunen.");
+                    bytes = jpegBytes(bmp, 82);
+                    bmp.recycle();
+                    mime = "image/jpeg";
+                } else {
+                    bytes = readUriLimited(picked, 15 * 1024 * 1024);
+                }
                 if (req == REQ_PAYSHOT) { payShotBytes = bytes; payShotMime = mime; }
                 else { receiptBytes = bytes; receiptMime = mime; }
                 ui.post(() -> {
                     toast("File chun li gayi hai ✓");
                     if ("form".equals(screen)) showFormFlow();
                 });
-            }, null);
+            }, null, e -> toast(friendly(e)));
             return;
         }
         handlePicked(picked, req == REQ_SLIP ? slipSemester : null);
     }
 
-    private byte[] readUri(Uri uri) throws Exception {
+    private byte[] readUriLimited(Uri uri, int maxBytes) throws Exception {
         try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new Exception("File nahi khuli. Kripya dobara prayas karen.");
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192]; int n;
-            while (in != null && (n = in.read(buf)) > 0) out.write(buf, 0, n);
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > maxBytes)
+                    throw new Exception("File bahut badi hai. Kripya 15 MB se chhoti file chunen.");
+            }
             return out.toByteArray();
         }
     }
@@ -1051,8 +1099,10 @@ public class MainActivity extends Activity {
         async(() -> {
             String mime = getContentResolver().getType(uri);
             if (mime == null) mime = "image/jpeg";
+            if (!mime.startsWith("image/") && !"application/pdf".equals(mime))
+                throw new Exception("Ye file type nahi chalegi. Kripya photo ya PDF chunen.");
             if ("application/pdf".equals(mime)) {
-                pendingBytes = readUri(uri);
+                pendingBytes = readUriLimited(uri, 15 * 1024 * 1024);
                 pendingMime = mime;
                 pendingMeta = new JSONObject();
                 pendingMeta.put("docType", forceSemester != null ? "Payment Slip" : "Other");
@@ -1075,32 +1125,66 @@ public class MainActivity extends Activity {
             Bitmap smallBmp = scaleTo(enhanced, 768);
             byte[] small = jpegBytes(smallBmp, 70);
             if (smallBmp != enhanced) smallBmp.recycle();
-            final Bitmap preview = enhanced;
+            final Bitmap preview = scaleTo(enhanced, 900);
             if (blur < 18) {
                 ui.post(() -> blurScreen(preview, small, forceSemester));
                 return;
             }
             ui.post(() -> classifyFlow(preview, small, forceSemester));
-        }, null);
+        }, null, e -> {
+            toast(friendly(e));
+            screen = "main"; tab = "docs"; render();
+        });
     }
 
     private Bitmap decodeBounded(Uri uri, int maxDim) throws Exception {
+        try {
+            return decodeBoundedInner(uri, maxDim);
+        } catch (OutOfMemoryError oom) {
+            System.gc();
+            return decodeBoundedInner(uri, Math.min(768, maxDim));
+        }
+    }
+
+    private Bitmap decodeBoundedInner(Uri uri, int maxDim) throws Exception {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return null;
             BitmapFactory.decodeStream(in, null, bounds);
         }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
         int sample = 1;
-        while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2;
+        while (Math.max(bounds.outWidth, bounds.outHeight) / sample > maxDim * 3 / 2) sample *= 2;
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inSampleSize = sample;
         opts.inPreferredConfig = Bitmap.Config.RGB_565;
         Bitmap bmp;
         try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return null;
             bmp = BitmapFactory.decodeStream(in, null, opts);
         }
         if (bmp == null) return null;
-        return scaleTo(bmp, maxDim);
+        bmp = scaleTo(bmp, maxDim);
+        return rotateByExif(uri, bmp);
+    }
+
+    /** Camera photo tedha (sideways) aaye to seedha karen — pehchan sahi hogi. */
+    private Bitmap rotateByExif(Uri uri, Bitmap bmp) {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return bmp;
+            int ori = new ExifInterface(in).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+            int deg = ori == ExifInterface.ORIENTATION_ROTATE_90 ? 90
+                    : ori == ExifInterface.ORIENTATION_ROTATE_180 ? 180
+                    : ori == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0;
+            if (deg == 0) return bmp;
+            Matrix m = new Matrix();
+            m.postRotate(deg);
+            Bitmap out = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+            if (out != bmp) bmp.recycle();
+            return out;
+        } catch (Throwable e) { return bmp; }
     }
 
     private Bitmap scaleTo(Bitmap bmp, int maxDim) {
@@ -1145,7 +1229,7 @@ public class MainActivity extends Activity {
             int sh = Math.min(src.getHeight() - sy, (int) ((bh + 2 * pad) * src.getHeight()));
             if (sw <= 0 || sh <= 0) return src;
             return Bitmap.createBitmap(src, sx, sy, sw, sh);
-        } catch (Exception e) { return src; }
+        } catch (Throwable e) { return src; }
     }
 
     private double blurScore(Bitmap src) {
@@ -1165,7 +1249,7 @@ public class MainActivity extends Activity {
                 s += lap * lap; n++;
             }
             return Math.sqrt(s / Math.max(1, n));
-        } catch (Exception e) { return 100; }
+        } catch (Throwable e) { return 100; }
     }
 
     private Bitmap enhance(Bitmap src, double blur) {
@@ -1183,7 +1267,7 @@ public class MainActivity extends Activity {
             paint.setColorFilter(new ColorMatrixColorFilter(cm));
             canvas.drawBitmap(src, 0, 0, paint);
             return out;
-        } catch (Exception e) { return src; }
+        } catch (Throwable e) { return src; }
     }
 
     private void blurScreen(Bitmap preview, byte[] small, Integer forceSemester) {
@@ -1287,7 +1371,7 @@ public class MainActivity extends Activity {
         if (note != null && !note.isEmpty())
             content.addView(Ui.banner(this, note, Ui.WARN_BG, Color.parseColor("#9A3412")));
         if (pendingBytes != null && pendingMime.startsWith("image")) {
-            Bitmap bmp = BitmapFactory.decodeByteArray(pendingBytes, 0, pendingBytes.length);
+            Bitmap bmp = decodeBytesBounded(pendingBytes, 900);
             if (bmp != null) {
                 ImageView iv = new ImageView(this);
                 iv.setImageBitmap(bmp);
@@ -1346,35 +1430,60 @@ public class MainActivity extends Activity {
                 Ui.WARN_BG, Color.parseColor("#9A3412")));
         Button save = Ui.button(this, "✓ Save karen", true);
         save.setOnClickListener(v -> {
+            // Saari details pehle screen (main thread) se padh len — background
+            // thread se screen chhune par app band ho sakta hai
+            final String type = String.valueOf(typeSpin.getSelectedItem());
+            String semText = sem.getText().toString().trim();
+            Integer semParsed = null;
+            if (!semText.isEmpty()) {
+                try { semParsed = Integer.parseInt(semText); } catch (Exception ignored) {}
+                if (semParsed == null || semParsed < 1 || semParsed > 8) {
+                    toast("Semester 1 se 8 ke beech ka number dalen, ya personal document ke liye khaali chhoden.");
+                    return;
+                }
+            }
+            final Integer semVal = semParsed;
+            final String fTitle = title.getText().toString().trim();
+            final String fSession = session.getText().toString().trim();
+            final String fRoll = roll.getText().toString().trim();
+            final String fReg = reg.getText().toString().trim();
+            final String fCentre = centre.getText().toString().trim();
+            final String fName = name.getText().toString().trim();
+            final String fCollege = college.getText().toString().trim();
+            final String fSubj = subjIn.getText().toString();
+            final String fBacks = backIn.getText().toString();
+            final byte[] fBytes = pendingBytes;
+            final String fMime = pendingMime;
+            if (fBytes == null) {
+                toast("Photo nahi mila. Kripya dobara upload karen.");
+                screen = "main"; tab = "docs"; render();
+                return;
+            }
             save.setEnabled(false);
             save.setText("Save ho raha hai…");
             async(() -> {
                 String clientId = UUID.randomUUID().toString();
                 JSONObject body = new JSONObject();
                 body.put("clientId", clientId);
-                body.put("dataUrl", Store.dataUrl(pendingMime, pendingBytes));
-                String type = String.valueOf(typeSpin.getSelectedItem());
+                body.put("dataUrl", Store.dataUrl(fMime, fBytes));
                 body.put("docType", type);
-                String semText = sem.getText().toString().trim();
-                Integer semVal = semText.isEmpty() ? null : Integer.parseInt(semText);
                 if (semVal != null) body.put("semester", semVal.intValue());
                 body.put("section", semVal != null ? "semester" : "personal");
-                body.put("title", title.getText().toString().trim().isEmpty()
-                        ? type : title.getText().toString().trim());
-                putOrNull(body, "session", session);
-                putOrNull(body, "rollNumber", roll);
-                putOrNull(body, "registrationNumber", reg);
-                putOrNull(body, "examCentre", centre);
-                putOrNull(body, "name", name);
-                putOrNull(body, "college", college);
+                body.put("title", fTitle.isEmpty() ? type : fTitle);
+                putOrNull(body, "session", fSession);
+                putOrNull(body, "rollNumber", fRoll);
+                putOrNull(body, "registrationNumber", fReg);
+                putOrNull(body, "examCentre", fCentre);
+                putOrNull(body, "name", fName);
+                putOrNull(body, "college", fCollege);
                 if (!pendingMeta.optString("dob").isEmpty()) body.put("dob", pendingMeta.optString("dob"));
                 if (!pendingMeta.optString("course").isEmpty()) body.put("course", pendingMeta.optString("course"));
                 if (!pendingMeta.optString("result").isEmpty()) body.put("result", pendingMeta.optString("result"));
-                body.put("subjects", splitList(subjIn.getText().toString()));
-                body.put("backPapers", splitList(backIn.getText().toString()));
+                body.put("subjects", splitList(fSubj));
+                body.put("backPapers", splitList(fBacks));
                 JSONObject d = api.post("/api/documents", body);
                 try { profile = api.get("/api/profile"); saveProfileLocal(); } catch (Exception ignored) {}
-                store.backupDoc(d, pendingBytes);
+                store.backupDoc(d, fBytes);
                 docs.add(0, d);
                 pendingBytes = null;
                 ui.post(() -> {
@@ -1383,7 +1492,11 @@ public class MainActivity extends Activity {
                     folder = semVal != null ? String.valueOf(semVal) : "personal";
                     render();
                 });
-            }, null);
+            }, null, e -> {
+                toast("Save nahi hua: " + friendly(e) + " Kripya dobara prayas karen.");
+                save.setEnabled(true);
+                save.setText("✓ Save karen");
+            });
         });
         content.addView(save);
         Button cancel = Ui.button(this, "Cancel karen", false);
@@ -1391,9 +1504,8 @@ public class MainActivity extends Activity {
         content.addView(cancel);
     }
 
-    private void putOrNull(JSONObject body, String key, EditText e) throws Exception {
-        String v = e.getText().toString().trim();
-        if (v.isEmpty()) body.put(key, JSONObject.NULL);
+    private void putOrNull(JSONObject body, String key, String v) throws Exception {
+        if (v == null || v.isEmpty()) body.put(key, JSONObject.NULL);
         else body.put(key, v);
     }
 
@@ -1516,6 +1628,7 @@ public class MainActivity extends Activity {
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inSampleSize = sample;
         opts.inPreferredConfig = Bitmap.Config.RGB_565;
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
         Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
         return bmp == null ? null : scaleTo(bmp, maxDim);
     }
