@@ -136,8 +136,17 @@ public class MainActivity extends Activity {
             return "PIN sahi nahi hai. Kripya sahi PIN dalen.";
         if (e instanceof OutOfMemoryError)
             return "Photo bahut badi hai, phone ki memory kam pad gayi. Kripya chhoti photo chunen ya dobara photo khinchen.";
+        // Sirf apne likhe hue Hindi message hi user ko dikhen — system ke
+        // English technical error (jaise "cannot use a recycled source")
+        // kabhi screen par nahi aane chahiye
         String m = e.getMessage();
-        return m == null || m.isEmpty() ? "Kuch dikkat aa gayi. Kripya dobara prayas karen." : m;
+        if (m != null && !m.isEmpty()) {
+            String low = m.toLowerCase(Locale.US);
+            if (low.contains("kripya") || low.contains("nahi") || low.contains("aap")
+                    || m.matches(".*[\\u0900-\\u097F].*"))
+                return m;
+        }
+        return "Kuch dikkat aa gayi hai. Kripya dobara prayas karen.";
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
@@ -1125,7 +1134,11 @@ public class MainActivity extends Activity {
             Bitmap smallBmp = scaleTo(enhanced, 768);
             byte[] small = jpegBytes(smallBmp, 70);
             if (smallBmp != enhanced) smallBmp.recycle();
+            // Preview bhi enhanced se hi banta hai — enhanced tab tak zinda
+            // rehna chahiye. (Pehle scaleTo enhanced ko recycle kar deta tha,
+            // phir preview banane par "recycled source" error aata tha.)
             final Bitmap preview = scaleTo(enhanced, 900);
+            if (preview != enhanced) enhanced.recycle();
             if (blur < 18) {
                 ui.post(() -> blurScreen(preview, small, forceSemester));
                 return;
@@ -1165,8 +1178,9 @@ public class MainActivity extends Activity {
             bmp = BitmapFactory.decodeStream(in, null, opts);
         }
         if (bmp == null) return null;
-        bmp = scaleTo(bmp, maxDim);
-        return rotateByExif(uri, bmp);
+        Bitmap scaled = scaleTo(bmp, maxDim);
+        if (scaled != bmp) bmp.recycle();
+        return rotateByExif(uri, scaled);
     }
 
     /** Camera photo tedha (sideways) aaye to seedha karen — pehchan sahi hogi. */
@@ -1187,14 +1201,19 @@ public class MainActivity extends Activity {
         } catch (Throwable e) { return bmp; }
     }
 
+    /**
+     * Chhota bitmap banata hai. Dhyaan den: ye source ko recycle NAHI karta —
+     * caller ko source aur result dono ka hisaab khud rakhna hai, kyunki ek hi
+     * source se kai size ban sakte hain (pehchan wali photo + preview).
+     * Source recycle karke dobara use karne se hi "cannot use a recycled
+     * source in createBitmap" error aata tha.
+     */
     private Bitmap scaleTo(Bitmap bmp, int maxDim) {
         int w = bmp.getWidth(), h = bmp.getHeight();
         int m = Math.max(w, h);
         if (m <= maxDim) return bmp;
         float s = (float) maxDim / m;
-        Bitmap out = Bitmap.createScaledBitmap(bmp, Math.round(w * s), Math.round(h * s), true);
-        if (out != bmp) bmp.recycle();
-        return out;
+        return Bitmap.createScaledBitmap(bmp, Math.round(w * s), Math.round(h * s), true);
     }
 
     private byte[] jpegBytes(Bitmap bmp, int quality) {
@@ -1218,7 +1237,7 @@ public class MainActivity extends Activity {
                     if (y < y0) y0 = y; if (y > y1) y1 = y;
                 }
             }
-            t.recycle();
+            if (t != src) t.recycle();
             double frac = (double) n / (W * H);
             double bw = (double) (x1 - x0) / W, bh = (double) (y1 - y0) / H;
             if (frac < 0.25 || (bw > 0.96 && bh > 0.96) || bw < 0.4 || bh < 0.4) return src;
@@ -1241,7 +1260,7 @@ public class MainActivity extends Activity {
                 int px = t.getPixel(x, y);
                 g[y * W + x] = (Color.red(px) + Color.green(px) + Color.blue(px)) / 3f;
             }
-            t.recycle();
+            if (t != src) t.recycle();
             double s = 0; int n = 0;
             for (int y = 1; y < H - 1; y++) for (int x = 1; x < W - 1; x++) {
                 int i = y * W + x;
@@ -1630,7 +1649,10 @@ public class MainActivity extends Activity {
         opts.inPreferredConfig = Bitmap.Config.RGB_565;
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
         Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
-        return bmp == null ? null : scaleTo(bmp, maxDim);
+        if (bmp == null) return null;
+        Bitmap scaled = scaleTo(bmp, maxDim);
+        if (scaled != bmp) bmp.recycle();
+        return scaled;
     }
 
     private void showPdf(LinearLayout box, byte[] bytes) {
