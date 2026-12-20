@@ -15,10 +15,18 @@
         android:largeHeap="true">
         <activity android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Google login ke baad browser yahan wapas bhejta hai -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="jpustudent" android:host="auth"/>
             </intent-filter>
         </activity>
         <!-- हल्का background check: ~6 घंटे में एक बार, नया form/काम आए तो notification -->

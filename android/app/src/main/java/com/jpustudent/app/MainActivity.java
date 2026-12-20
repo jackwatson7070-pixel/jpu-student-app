@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
 
     private String friendly(Throwable e) {
         if (e instanceof Api.HttpError && ((Api.HttpError) e).code == 401)
-            return "PIN sahi nahi hai. Kripya sahi PIN dalen.";
+            return "Login ki jaankari sahi nahi hai. Kripya dobara login karen.";
         if (e instanceof OutOfMemoryError)
             return "Photo bahut badi hai, phone ki memory kam pad gayi. Kripya chhoti photo chunen ya dobara photo khinchen.";
         // Sirf apne likhe hue Hindi message hi user ko dikhen — system ke
@@ -164,9 +164,69 @@ public class MainActivity extends Activity {
             catch (Exception ignored) {}
         }
         buildRoot();
+        handleAuthIntent(getIntent());
         showLoading("JPU Student khul raha hai…",
                 "Kripya pratiksha karen. Server jaag raha ho to 30-60 second lag sakte hain.");
         startLoad();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (handleAuthIntent(intent)) {
+            toast("Google login ho gaya hai ✓");
+            showLoading("JPU Student khul raha hai…", "Kripya pratiksha karen.");
+            startLoad();
+        }
+    }
+
+    /** Google login ke baad browser app ko jpustudent://auth?token=... par wapas bhejta hai. */
+    private boolean handleAuthIntent(Intent intent) {
+        try {
+            Uri u = intent == null ? null : intent.getData();
+            if (u != null && "jpustudent".equals(u.getScheme()) && "auth".equals(u.getHost())) {
+                String t = u.getQueryParameter("token");
+                if (t != null && t.length() >= 32) {
+                    api.setToken(t);
+                    String email = u.getQueryParameter("email");
+                    if (email != null && !email.isEmpty()) api.setGoogleEmail(email);
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    /** Downloads backup se token/profile/flow wapas (uninstall ke baad bhi). */
+    private void restoreManifest() {
+        try {
+            if (!api.token().isEmpty()) return;
+            JSONObject m = store.readManifest();
+            if (m == null) return;
+            String t = m.optString("token");
+            if (t.length() >= 32) api.setToken(t);
+            if (!m.optString("googleEmail").isEmpty()) api.setGoogleEmail(m.optString("googleEmail"));
+            if (m.has("profile") && api.prefs().getString("jpuProfile", "").isEmpty())
+                api.prefs().edit().putString("jpuProfile", m.optJSONObject("profile").toString()).apply();
+            if (m.has("flow") && api.prefs().getString("jpuFlow", "").isEmpty())
+                api.prefs().edit().putString("jpuFlow", m.optJSONObject("flow").toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    /** Har badlav ke baad poora backup Downloads me taaza karen. */
+    private void syncManifest() {
+        try {
+            JSONObject m = new JSONObject();
+            m.put("token", api.token());
+            m.put("googleEmail", api.googleEmail());
+            m.put("profile", profile);
+            if (flow != null) m.put("flow", flow);
+            JSONArray arr = new JSONArray();
+            for (JSONObject d : docs) arr.put(d);
+            m.put("documents", arr);
+            m.put("savedAt", System.currentTimeMillis());
+            store.writeManifest(m);
+        } catch (Exception ignored) {}
     }
 
     private void buildRoot() {
@@ -272,13 +332,9 @@ public class MainActivity extends Activity {
         async(() -> {
             for (int i = 0; i < 18 && !api.healthOk(); i++) Thread.sleep(5000);
             loadCourse();
-            if (api.accessKey().isEmpty()) { ui.post(() -> showPin("")); return; }
-            try {
-                loadAll();
-            } catch (Api.HttpError e) {
-                if (e.code == 401) { api.setAccessKey(""); ui.post(() -> showPin("PIN sahi nahi hai. Kripya wahi 6-digit PIN dalen jo aapne chuna tha.")); return; }
-                throw e;
-            }
+            restoreManifest();
+            if (api.token().isEmpty()) { ui.post(() -> showLogin("")); return; }
+            loadAll();
             ui.post(this::afterLoad);
         }, null);
     }
@@ -349,6 +405,25 @@ public class MainActivity extends Activity {
     private void restoreFromPhone() {
         try {
             JSONArray local = store.backupMeta();
+            // Uninstall ke baad: Downloads backup manifest se documents bhi wapas
+            try {
+                JSONObject man = store.readManifest();
+                JSONArray mdocs = man == null ? null : man.optJSONArray("documents");
+                if (mdocs != null) {
+                    java.util.Set<String> have = new HashSet<>();
+                    for (int i = 0; i < local.length(); i++)
+                        have.add(local.getJSONObject(i).optString("clientId"));
+                    for (int i = 0; i < mdocs.length(); i++) {
+                        JSONObject d = mdocs.getJSONObject(i);
+                        String cid = d.optString("clientId", d.optString("id"));
+                        if (!cid.isEmpty() && !have.contains(cid)) {
+                            JSONObject meta = new JSONObject(d.toString());
+                            meta.put("clientId", cid);
+                            local.put(meta);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
             Set<String> serverIds = new HashSet<>();
             for (JSONObject d : docs) serverIds.add(d.optString("clientId", d.optString("id")));
             for (int i = 0; i < local.length(); i++) {
@@ -356,6 +431,7 @@ public class MainActivity extends Activity {
                 String cid = meta.optString("clientId");
                 if (serverIds.contains(cid)) continue;
                 byte[] bytes = store.backupBytes(meta);
+                if (bytes == null) bytes = store.downloadBytes(cid, meta.optString("mime", "image/jpeg"));
                 if (bytes == null) continue;
                 JSONObject body = new JSONObject(meta.toString());
                 body.remove("id"); body.remove("file");
@@ -385,7 +461,6 @@ public class MainActivity extends Activity {
                 JSONObject localFlow = new JSONObject(lf);
                 if (!"not_started".equals(localFlow.optString("status"))) {
                     JSONObject body = new JSONObject();
-                    body.put("pin", api.accessKey());
                     body.put("flow", localFlow);
                     try { flow = api.post("/api/form-flow/restore", body); }
                     catch (Exception e) { flow = localFlow; }
@@ -404,6 +479,7 @@ public class MainActivity extends Activity {
 
     private void afterLoad() {
         screen = "main";
+        async(this::syncManifest, null);
         render();
         if (!profileDone()) startOnboard(false);
     }
@@ -415,28 +491,55 @@ public class MainActivity extends Activity {
                 && !profile.optString("college").isEmpty();
     }
 
-    private void showPin(String error) {
-        screen = "pin";
+    /** Login screen: PIN nahi hai. Google se login karen, ya bina login ke chalen —
+        data phone backup se bandha rehta hai, dobara dalna nahi padta. */
+    private void showLogin(String error) {
+        screen = "login";
         clearContent();
         content.addView(Ui.spacer(this, 40));
-        content.addView(Ui.text(this, "PIN dalen", 26, Ui.NAVY, true));
+        content.addView(Ui.text(this, "Login karen", 26, Ui.NAVY, true));
         if (error != null && !error.isEmpty())
             content.addView(Ui.banner(this, error, Ui.WARN_BG, Color.parseColor("#9A3412")));
         content.addView(Ui.text(this,
-                "Aapke app ki suraksha ke liye PIN chahiye. Ye wahi 6-digit PIN hai jo aapne chuna tha. PIN kisi ke saath saajha na karen.",
+                "Google account se login karne par aapke documents, profile aur reminder usi account se bandh jayenge. App dobara lagane par bhi data khud wapas aa jayega — PIN nahi hai, kuch dobara dalna nahi padega.",
                 14, Ui.MUT, false));
-        EditText pin = Ui.input(this, "PIN", "");
-        pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        content.addView(pin);
-        Button b = Ui.button(this, "App kholen", true);
-        b.setOnClickListener(v -> {
-            String k = pin.getText().toString().replaceAll("[^0-9]", "");
-            if (k.isEmpty()) { toast("Kripya PIN dalen."); return; }
-            api.setAccessKey(k);
+        Button g = Ui.button(this, "Google se login karen", true);
+        g.setOnClickListener(v -> googleLogin());
+        content.addView(g);
+        Button skip = Ui.button(this, "Abhi bina login ke chalen", false);
+        skip.setOnClickListener(v -> {
+            api.ensureToken();
             showLoading("JPU Student khul raha hai…", "Kripya pratiksha karen.");
             startLoad();
         });
-        content.addView(b);
+        content.addView(skip);
+        content.addView(Ui.text(this,
+                "Bina login ke bhi aapka data is phone ke backup me surakshit rahega. Google login baad me Home screen se bhi joda ja sakta hai.",
+                13, Ui.MUT, false));
+    }
+
+    private void googleLogin() {
+        showLoading("Google login khul raha hai…", "Kripya pratiksha karen.");
+        async(() -> {
+            JSONObject cfg = api.get("/api/auth/config");
+            if (!cfg.optBoolean("googleConfigured")) {
+                ui.post(() -> showLogin(
+                        "Google login ka ek baar ka setup abhi baki hai. Tab tak aap bina login ke chalen — aapka data phone backup me surakshit rahega, PIN nahi lagega."));
+                return;
+            }
+            String url;
+            if (!api.token().isEmpty()) {
+                // Maujooda data Google account se jodna hai
+                url = api.post("/api/auth/link-code", new JSONObject()).optString("url");
+            } else {
+                url = Api.BASE + "/auth/google/start";
+            }
+            final String open = url;
+            ui.post(() -> {
+                openUrl(open);
+                showLogin("Browser me Google account chunein. Login hote hi app khud khul jayega.");
+            });
+        }, null, e -> showLogin("Server tak pahunch nahi hua. Kripya internet janchkar dobara prayas karen."));
     }
 
     // ---------- Chhote helpers ----------
@@ -720,6 +823,13 @@ public class MainActivity extends Activity {
                 ? "Document dalen, aapki details khud save ho jayengi"
                 : profile.optString("name") + " · Roll " + profile.optString("rollNumber", "—");
         content.addView(rowCard("🪪", Ui.GREEN_BG, "Meri Details", detSub, this::showDetails));
+        String gEmail = api.googleEmail();
+        content.addView(rowCard("🔐", Ui.SOFT,
+                gEmail.isEmpty() ? "Google login joden" : "Google account bandha hai",
+                gEmail.isEmpty()
+                        ? "Login jodne se data aapke Google account se bandh jayega"
+                        : gEmail,
+                gEmail.isEmpty() ? this::googleLogin : null));
 
         LinearLayout courseCard = Ui.card(this);
         courseCard.setBackground(Ui.gradient(this, 20));
@@ -1421,8 +1531,7 @@ public class MainActivity extends Activity {
                     if (!done[0]) {
                         done[0] = true;
                         if (e instanceof Api.HttpError && ((Api.HttpError) e).code == 401) {
-                            api.setAccessKey("");
-                            showPin("PIN sahi nahi hai, isliye pehchan nahi hui. Kripya sahi PIN dalen, phir document dobara upload karen.");
+                            showLogin("Login ki jaankari sahi nahi hai, isliye pehchan nahi hui. Kripya dobara login karke document upload karen.");
                         } else confirmScreen(new JSONObject(), true,
                                 "Pehchan nahi hui: " + friendly(e) + " — jo detail kam hai sirf wahi bharen.");
                     }
@@ -2168,7 +2277,7 @@ public class MainActivity extends Activity {
 
         content.addView(Ui.text(this, "Form bharna", 17, Ui.NAVY, true));
         content.addView(Ui.text(this,
-                "Browser suraksha ke kaaran app dusri website ke andar khud type nahi kar sakta. Isiliye official site khulegi, yahan se ek-tap copy karke detail bharen. Captcha aur payment hamesha aap khud karenge — PIN kisi ko na dein.",
+                "Browser suraksha ke kaaran app dusri website ke andar khud type nahi kar sakta. Isiliye official site khulegi, yahan se ek-tap copy karke detail bharen. Captcha aur payment hamesha aap khud karenge — apna password/OTP kisi ko na dein.",
                 13, Ui.MUT, false));
         Button consent = Ui.button(this, "Form bharen", true);
         consent.setOnClickListener(v -> showConsent());
@@ -2397,28 +2506,23 @@ public class MainActivity extends Activity {
 
         content.addView(Ui.text(this, "3. Company confirm", 17, Ui.NAVY, true));
         content.addView(Ui.text(this,
-                "Ye company/admin ke liye hai — paisa milne par PIN se confirm hoga, tabhi aage badhega.",
+                "Ye company/admin ke liye hai — paisa milne par yahan se confirm hoga, tabhi aage badhega.",
                 13, Ui.MUT, false));
-        Button confirm = Ui.button(this, "PIN se paisa confirm karen (company)", false);
-        confirm.setOnClickListener(v -> pinPrompt("Company PIN dalen", pin -> {
-            JSONObject body = new JSONObject();
-            try { body.put("pin", pin); } catch (Exception ignored) {}
-            flowCall("/api/form-flow/confirm-payment", body,
-                    "Paisa confirm ho gaya hai ✓ Ab payment aur submit hoga.");
-        }));
+        Button confirm = Ui.button(this, "Paisa confirm karen (company)", false);
+        confirm.setOnClickListener(v -> flowCall("/api/form-flow/confirm-payment", new JSONObject(),
+                "Paisa confirm ho gaya hai ✓ Ab payment aur submit hoga."));
         content.addView(confirm);
-        Button fee = Ui.button(this, "PIN se fee bharen (company)", false);
-        fee.setOnClickListener(v -> pinPrompt("Company PIN dalen", pin ->
+        Button fee = Ui.button(this, "Fee bharen (company)", false);
+        fee.setOnClickListener(v ->
                 textPrompt("Exam fee (₹)", "Khaali chhoden to confirm nahi hogi", examFee ->
                         textPrompt("Service charge (₹)", "", serviceCharge -> {
                             JSONObject body = new JSONObject();
                             try {
-                                body.put("pin", pin);
                                 body.put("examFee", examFee);
                                 body.put("serviceCharge", serviceCharge);
                             } catch (Exception ignored) {}
                             flowCall("/api/form-flow/fee", body, "Fee save ho gayi hai ✓");
-                        }))));
+                        })));
         content.addView(fee);
 
         content.addView(Ui.text(this, "4. Payment + Submit", 17, Ui.NAVY, true));
@@ -2521,22 +2625,21 @@ public class MainActivity extends Activity {
         printRow.addView(yes);
         printRow.addView(no);
         content.addView(printRow);
-        Button addShop = Ui.button(this, "PIN se print shop add karen (baad ke liye jagah)", false);
-        addShop.setOnClickListener(v -> pinPrompt("Company PIN dalen", pin ->
+        Button addShop = Ui.button(this, "Print shop add karen (baad ke liye jagah)", false);
+        addShop.setOnClickListener(v ->
                 textPrompt("Shop ka naam", "", name -> {
                     if (name.trim().isEmpty()) return;
                     textPrompt("Shop kahan hai (college ke paas ki jagah)", "", area ->
                             textPrompt("Shop ka number (ho to)", "", phone -> {
                                 JSONObject body = new JSONObject();
                                 try {
-                                    body.put("pin", pin);
                                     body.put("name", name);
                                     body.put("area", area);
                                     body.put("phone", phone);
                                 } catch (Exception ignored) {}
                                 flowCall("/api/shops", body, "Shop add ho gayi hai ✓");
                             }));
-                })));
+                }));
         content.addView(addShop);
     }
 
@@ -2550,20 +2653,6 @@ public class MainActivity extends Activity {
     }
 
     private interface TextCallback { void onText(String s); }
-
-    private void pinPrompt(String title, TextCallback cb) {
-        EditText e = new EditText(this);
-        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setView(e)
-                .setPositiveButton("Theek hai", (dlg, w) -> {
-                    String pin = e.getText().toString().trim();
-                    if (!pin.isEmpty()) cb.onText(pin);
-                })
-                .setNegativeButton("Cancel karen", null)
-                .show();
-    }
 
     private void textPrompt(String title, String hint, TextCallback cb) {
         EditText e = new EditText(this);

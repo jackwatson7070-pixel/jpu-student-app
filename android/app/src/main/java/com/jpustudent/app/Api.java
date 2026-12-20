@@ -28,16 +28,31 @@ public class Api {
     public SharedPreferences prefs() {
         return ctx.getSharedPreferences("jpu_student", Context.MODE_PRIVATE);
     }
-    public String accessKey() { return prefs().getString("accessKey", ""); }
-    public void setAccessKey(String k) { prefs().edit().putString("accessKey", k == null ? "" : k.trim()).apply(); }
+    /** Account token: PIN ki jagah. Phone par save rehta hai aur Downloads
+        backup me bhi, taaki app dobara lagane par login/data khud wapas aa jaye. */
+    public String token() { return prefs().getString("accountToken", ""); }
+    public void setToken(String t) { prefs().edit().putString("accountToken", t == null ? "" : t.trim()).apply(); }
+    public String googleEmail() { return prefs().getString("googleEmail", ""); }
+    public void setGoogleEmail(String e) { prefs().edit().putString("googleEmail", e == null ? "" : e.trim()).apply(); }
+    public String ensureToken() {
+        String t = token();
+        if (t.length() >= 32) return t;
+        byte[] b = new byte[32];
+        new java.security.SecureRandom().nextBytes(b);
+        StringBuilder sb = new StringBuilder();
+        for (byte x : b) sb.append(String.format("%02x", x));
+        t = sb.toString();
+        setToken(t);
+        return t;
+    }
 
     private HttpURLConnection open(String path, String method) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(BASE + path).openConnection();
         c.setRequestMethod(method);
         c.setConnectTimeout(20000);
         c.setReadTimeout(90000);
-        String k = accessKey();
-        if (!k.isEmpty()) c.setRequestProperty("x-access-key", k);
+        String k = token();
+        if (!k.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + k);
         c.setRequestProperty("Accept", "application/json");
         return c;
     }
@@ -87,7 +102,7 @@ public class Api {
         try (InputStream in = c.getInputStream()) { return readAll(in); }
     }
 
-    /** Server jaag raha hai ya nahi — bina PIN ke health check. */
+    /** Server jaag raha hai ya nahi — health check. */
     public boolean healthOk() {
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(BASE + "/api/health").openConnection();

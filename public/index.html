@@ -116,11 +116,13 @@ h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
 let tab='home', course=null, docs=[], profile={}, folder=null, subject=null, slipSemester=null, watch=null, flow=null;
-const KEY=()=>localStorage.getItem('accessKey')||'';
-const api=async(p,o={})=>{o.headers={...(o.headers||{}),'x-access-key':KEY()};
+// PIN nahi hai: browser ka apna account token (Google login app se judta hai)
+const TOKEN=()=>{let t=localStorage.getItem('accountToken')||'';
+  if(t.length<32){t=[...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    localStorage.setItem('accountToken',t)}return t};
+const api=async(p,o={})=>{o.headers={...(o.headers||{}),'Authorization':'Bearer '+TOKEN()};
   if(o.body&&typeof o.body==='object'){o.headers['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
   const r=await fetch(p,o);
-  if(r.status===401){const k=prompt('Access key daalo (Render dashboard me APP_ACCESS_KEY)');if(k){localStorage.setItem('accessKey',k);return api(p,o)}}
   if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.detail||j.error||r.status)}
   return r.json()};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -158,7 +160,7 @@ async function restoreFromPhone(){
         const nd=await api('/api/documents',{method:'POST',body:{...meta,dataUrl}});
         docs.unshift(nd);serverIds.add(d.clientId)}catch{}}
     for(const d of docs){ const cid=d.clientId||d.id; if(localIds.has(cid))continue;
-      try{const r=await fetch('/api/documents/'+d.id+'/file',{headers:{'x-access-key':KEY()}});
+      try{const r=await fetch('/api/documents/'+d.id+'/file',{headers:{'Authorization':'Bearer '+TOKEN()}});
         if(!r.ok)continue;const dataUrl=await blobToDataUrl(await r.blob());
         if(dataUrl)await idbPut({...d,clientId:cid,dataUrl})}catch{}}
     docs.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -166,7 +168,7 @@ async function restoreFromPhone(){
   try{ // form-flow: server reset ho gaya ho to phone wala status wapas lagao
     const lf=JSON.parse(localStorage.getItem('jpuFlow')||'null');
     if(lf&&lf.status&&lf.status!=='not_started'&&(!flow||flow.status==='not_started')){
-      try{flow=await api('/api/form-flow/restore',{method:'POST',body:{pin:KEY(),flow:lf}})}
+      try{flow=await api('/api/form-flow/restore',{method:'POST',body:{flow:lf}})}
       catch{flow=lf}}
     saveFlowLocal();
   }catch{}
@@ -477,7 +479,7 @@ async function viewDoc(id){
    <button class="btn ghost" style="color:#dc2626;border-color:#dc2626" onclick="delDoc('${id}')">🗑️ Hatao</button>
    <button class="btn" onclick="closeSheet()">Band karen</button></p>`);
   window._zoom=1;
-  try{const r=await fetch(url,{headers:{'x-access-key':KEY()}});const b=await r.blob();const u=URL.createObjectURL(b);
+  try{const r=await fetch(url,{headers:{'Authorization':'Bearer '+TOKEN()}});const b=await r.blob();const u=URL.createObjectURL(b);
     if(!r.ok)throw new Error('server-file-gayab');
     $('#vw').innerHTML=d.mime==='application/pdf'
       ?`<iframe src="${u}" style="width:100%;height:60vh;border:0"></iframe>`
@@ -491,7 +493,7 @@ async function viewDoc(id){
 function zoomDoc(dir){window._zoom=Math.min(4,Math.max(1,(window._zoom||1)+dir*0.5));
   const i=$('#vwImg');if(i)i.style.transform=`scale(${window._zoom})`}
 async function downloadDoc(id){const d=docs.find(x=>x.id===id);
-  const r=await fetch(`/api/documents/${id}/file`,{headers:{'x-access-key':KEY()}});
+  const r=await fetch(`/api/documents/${id}/file`,{headers:{'Authorization':'Bearer '+TOKEN()}});
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());
   a.download=(d.title||'document')+(d.mime==='application/pdf'?'.pdf':'.jpg');a.click()}
 async function delDoc(id){if(!confirm('Ye document hata dein?'))return;
@@ -714,9 +716,9 @@ function formPrep(){
   ${['payment_confirmed','submitted','document_added','completed'].includes(st)?'<p class="mut">✓ Paisa mil gaya, confirm ho gaya.</p>':''}`}
 
   <h2 class="sec">3. Company confirm</h2>
-  <p class="mut">Ye company/admin ke liye hai — paisa milne par PIN se confirm hoga, tabhi aage badhega.</p>
-  <button class="btn ghost" onclick="flowConfirm()">PIN se paisa confirm karen (company)</button>
-  <button class="btn ghost" onclick="flowFee()">PIN se fee bharen (company)</button>
+  <p class="mut">Ye company/admin ke liye hai — paisa milne par yahan se confirm hoga, tabhi aage badhega.</p>
+  <button class="btn ghost" onclick="flowConfirm()">Paisa confirm karen (company)</button>
+  <button class="btn ghost" onclick="flowFee()">Fee bharen (company)</button>
 
   <h2 class="sec">4. Payment + Submit</h2>
   <div class="banner">Sach ye hai: asli JPU form site (<b>jpv.bihar-ums.com</b>) par <b>login OTP / captcha aapka lagega</b> — wo bypass nahi hoga. Backend me Chrome khulkar details pehle se bhari jayengi; OTP/captcha aaye to aapko popup aayega, aap sirf wo daloge. Payment company ki taraf se hoga.</div>
@@ -740,7 +742,7 @@ function formPrep(){
   ${(flow?.shops||[]).length?flow.shops.map(s=>`<div class="row"><div style="flex:1"><h3>🖨️ ${esc(s.name)}</h3><p>${esc(s.area||'')}${s.phone?' · '+esc(s.phone):''}</p></div></div>`).join(''):''}
   <p style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="flowPrint(true)">Haan, print chahiye</button>
   <button class="btn ghost" style="flex:1" onclick="flowPrint(false)">Nahi chahiye</button></p>
-  <button class="btn ghost" onclick="flowAddShop()">PIN se print shop add karen (baad ke liye jagah)</button>
+  <button class="btn ghost" onclick="flowAddShop()">Print shop add karen (baad ke liye jagah)</button>
   <p><button class="btn ghost" onclick="closeSheet()">Band karen</button></p>`);
 }
 async function flowCall(path,body,okMsg){
@@ -763,14 +765,12 @@ async function flowPaid(){
     'Theek hai ✓ Paisa confirm ho raha hai.');
 }
 async function flowConfirm(){
-  const pin=prompt('Company PIN dalen');if(!pin)return;
-  await flowCall('/api/form-flow/confirm-payment',{pin},'Paisa confirm ho gaya ✓ Ab payment + submit hoga.');
+  await flowCall('/api/form-flow/confirm-payment',{},'Paisa confirm ho gaya ✓ Ab payment + submit hoga.');
 }
 async function flowFee(){
-  const pin=prompt('Company PIN dalen');if(!pin)return;
   const examFee=prompt('Exam fee (₹) — khaali chhodo to confirm nahi hogi','');
   const serviceCharge=prompt('Service charge (₹)','');
-  await flowCall('/api/form-flow/fee',{pin,examFee,serviceCharge},'Fee save ho gayi ✓');
+  await flowCall('/api/form-flow/fee',{examFee,serviceCharge},'Fee save ho gayi ✓');
 }
 async function flowSubmit(){
   const receiptDataUrl=await fileToDataUrl($('#receiptFile'));
@@ -785,11 +785,10 @@ async function flowPrint(wanted){
     wanted?'Print request save ho gayi ✓ College ke paas wali shop par mil jayega.':'Theek hai, print nahi chahiye.');
 }
 async function flowAddShop(){
-  const pin=prompt('Company PIN dalen');if(!pin)return;
   const name=prompt('Shop ka naam');if(!name)return;
   const area=prompt('Shop kahan hai (college ke paas ki jagah)','')||'';
   const phone=prompt('Shop ka number (ho to)','')||'';
-  await flowCall('/api/shops',{pin,name,area,phone},'Shop add ho gayi ✓');
+  await flowCall('/api/shops',{name,area,phone},'Shop add ho gayi ✓');
 }
 
 /* ---------- Exam Form Helper ---------- */
@@ -812,7 +811,7 @@ function examHelper(){
   <button class="btn ghost" onclick="saveProfile()">Detail save karen</button>
   <h2 class="sec">Form bharna</h2>
   <p class="mut">Browser suraksha ke kaaran app dusri website ke andar khud type nahi kar sakta.
-  Isiliye: official site khulegi, yahan se ek-tap copy karke detail bharen. Captcha aur payment hamesha aap khud karenge — PIN kisi ko na dein.</p>
+  Isiliye: official site khulegi, yahan se ek-tap copy karke detail bharen. Captcha aur payment hamesha aap khud karenge — apna password/OTP kisi ko na dein.</p>
   <button class="btn" onclick="consentForm()">Form bharen</button>
   <h2 class="sec">Payment ke baad</h2>
   <p class="mut">Payment slip / form PDF us semester ke folder me save karen, wahan se printout nikalega.</p>

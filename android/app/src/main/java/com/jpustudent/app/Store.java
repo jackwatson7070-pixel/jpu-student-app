@@ -111,10 +111,13 @@ public class Store {
     private void exportToDownloads(JSONObject doc, byte[] bytes) {
         if (Build.VERSION.SDK_INT < 29) return; // purane phone par app-folder backup hi rahega
         try {
-            String title = doc.optString("title", "document").replaceAll("[^A-Za-z0-9 _-]", "_");
+            // File ka naam clientId se: uninstall ke baad bhi pehchani ja sake
+            String cid = doc.optString("clientId", doc.optString("id"));
+            if (cid.isEmpty()) return;
             String ext = "application/pdf".equals(doc.optString("mime")) ? ".pdf" : ".jpg";
+            deleteDownload(cid + ext);
             ContentValues cv = new ContentValues();
-            cv.put(MediaStore.Downloads.DISPLAY_NAME, title + ext);
+            cv.put(MediaStore.Downloads.DISPLAY_NAME, cid + ext);
             cv.put(MediaStore.Downloads.MIME_TYPE, doc.optString("mime", "image/jpeg"));
             cv.put(MediaStore.Downloads.RELATIVE_PATH,
                     Environment.DIRECTORY_DOWNLOADS + "/JPU Student Backup");
@@ -125,6 +128,81 @@ public class Store {
                 }
             }
         } catch (Exception ignored) {}
+    }
+
+    private void deleteDownload(String name) {
+        try {
+            ctx.getContentResolver().delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + " LIKE ?",
+                    new String[]{name, "%JPU Student Backup%"});
+        } catch (Exception ignored) {}
+    }
+
+    /**
+     * Poora backup Downloads/JPU Student Backup/jpu-backup.json me:
+     * account token + profile + form-flow + documents ki jaankari.
+     * App uninstall ho jaye tab bhi ye file phone par rehti hai, isliye
+     * naya app lagte hi login aur data khud wapas aa jata hai — PIN nahi,
+     * dobara upload nahi.
+     */
+    public void writeManifest(JSONObject manifest) {
+        if (Build.VERSION.SDK_INT < 29) return;
+        try {
+            deleteDownload("jpu-backup.json");
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Downloads.DISPLAY_NAME, "jpu-backup.json");
+            cv.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+            cv.put(MediaStore.Downloads.RELATIVE_PATH,
+                    Environment.DIRECTORY_DOWNLOADS + "/JPU Student Backup");
+            Uri uri = ctx.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (uri != null) {
+                try (OutputStream os = ctx.getContentResolver().openOutputStream(uri)) {
+                    if (os != null) os.write(manifest.toString().getBytes(StandardCharsets.UTF_8));
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public JSONObject readManifest() {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        try (android.database.Cursor c = ctx.getContentResolver().query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Downloads._ID},
+                MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + " LIKE ?",
+                new String[]{"jpu-backup.json", "%JPU Student Backup%"}, null)) {
+            if (c == null || !c.moveToFirst()) return null;
+            Uri uri = android.content.ContentUris.withAppendedId(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0));
+            try (java.io.InputStream in = ctx.getContentResolver().openInputStream(uri)) {
+                if (in == null) return null;
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+            }
+        } catch (Exception e) { return null; }
+    }
+
+    /** Downloads backup folder se document file padhen (uninstall ke baad restore). */
+    public byte[] downloadBytes(String clientId, String mime) {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        String name = clientId + ("application/pdf".equals(mime) ? ".pdf" : ".jpg");
+        try (android.database.Cursor c = ctx.getContentResolver().query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Downloads._ID},
+                MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + " LIKE ?",
+                new String[]{name, "%JPU Student Backup%"}, null)) {
+            if (c == null || !c.moveToFirst()) return null;
+            Uri uri = android.content.ContentUris.withAppendedId(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0));
+            try (java.io.InputStream in = ctx.getContentResolver().openInputStream(uri)) {
+                if (in == null) return null;
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                return out.toByteArray();
+            }
+        } catch (Exception e) { return null; }
     }
 
     /** File ko Downloads me save karen (user ke Download button ke liye). */

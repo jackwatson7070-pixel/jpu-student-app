@@ -11,16 +11,74 @@ const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const FILES = path.join(DATA, 'files');
 fs.mkdirSync(FILES, { recursive: true });
 const DBF = path.join(DATA, 'db.json');
-let db = { documents: [], profile: {}, watch: { checkedAt: null, notices: [], seen: [] } };
-try { db = { documents: [], profile: {}, watch: { checkedAt: null, notices: [], seen: [] }, ...JSON.parse(fs.readFileSync(DBF, 'utf8')) }; } catch {}
+let raw = {};
+try { raw = JSON.parse(fs.readFileSync(DBF, 'utf8')); } catch {}
+// Account system (PIN hata diya gaya): har student ka data uske account se bandha hai.
+// Account ya to Google login se banta hai, ya phone ke device token se (beech ka rasta).
+// Purana single-user data 'legacy' account me rehta hai aur pehle asli account me mil jata hai.
+let db = { watch: raw.watch || { checkedAt: null, notices: [], seen: [] },
+  accounts: raw.accounts || {}, oauthStates: raw.oauthStates || {} };
+if (!db.accounts.legacy && (raw.documents || raw.profile || raw.formFlow || raw.shops)) {
+  db.accounts.legacy = { id: 'legacy', documents: raw.documents || [], profile: raw.profile || {},
+    formFlow: raw.formFlow || { status: 'not_started' }, shops: raw.shops || [],
+    googleSub: null, googleEmail: null, googleName: null, tokenHashes: [], createdAt: Date.now() };
+}
 db.watch = db.watch || { checkedAt: null, notices: [], seen: [] };
-db.documents = db.documents || []; db.profile = db.profile || {};
-// Form flow: details save -> paisa dalna hai -> company confirm -> payment+submit
-// -> receipt semester folder me -> print chahiye?
-db.formFlow = db.formFlow || { status: 'not_started' };
-db.shops = db.shops || []; // print shops — user baad me add karega
 const saveDb = () => fs.writeFileSync(DBF, JSON.stringify(db));
-const ACCESS_KEY = (process.env.APP_ACCESS_KEY || '').trim();
+const ACCESS_KEY = (process.env.APP_ACCESS_KEY || '').trim(); // sirf purane app ke restore ke liye
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+const GOOGLE_CLIENT_SECRET = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://jpu-student-app.onrender.com').replace(/\/$/, '');
+const googleConfigured = () => !!(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+const tokenHash = t => crypto.createHash('sha256').update(String(t)).digest('hex');
+function newAccount() {
+  const acct = { id: crypto.randomUUID(), documents: [], profile: {},
+    formFlow: { status: 'not_started' }, shops: [], googleSub: null,
+    googleEmail: null, googleName: null, tokenHashes: [], createdAt: Date.now() };
+  db.accounts[acct.id] = acct;
+  return acct;
+}
+// Purana (PIN wale app ka) data asli account me mila do — data kabhi gayab nahi hoga
+function claimLegacy(acct) {
+  const leg = db.accounts.legacy;
+  if (!leg || acct.id === 'legacy') return;
+  const have = new Set(acct.documents.map(d => d.clientId || d.id));
+  for (const d of leg.documents || []) if (!have.has(d.clientId || d.id)) acct.documents.push(d);
+  for (const [k, v] of Object.entries(leg.profile || {})) {
+    if (k === 'backPapers') continue;
+    if (acct.profile[k] == null || acct.profile[k] === '') acct.profile[k] = v;
+  }
+  const backs = acct.profile.backPapers || [];
+  for (const b of leg.profile?.backPapers || [])
+    if (!backs.some(x => String(x.paper).toLowerCase() === String(b.paper).toLowerCase()
+        && (x.semester ?? null) === (b.semester ?? null))) backs.push(b);
+  if (backs.length) acct.profile.backPapers = backs;
+  if ((!acct.formFlow || acct.formFlow.status === 'not_started') && leg.formFlow?.status !== 'not_started')
+    acct.formFlow = leg.formFlow;
+  if (!(acct.shops || []).length && (leg.shops || []).length) acct.shops = leg.shops;
+  delete db.accounts.legacy;
+  saveDb();
+}
+function accountForToken(token) {
+  if (!token || String(token).length < 32) return null;
+  const h = tokenHash(token);
+  for (const acct of Object.values(db.accounts))
+    if ((acct.tokenHashes || []).includes(h)) { claimLegacy(acct); return acct; }
+  // Naya device token = naya account (phone pehli baar khula hai)
+  const acct = newAccount();
+  acct.tokenHashes.push(h);
+  claimLegacy(acct);
+  saveDb();
+  return acct;
+}
+function legacyAccount() {
+  if (!db.accounts.legacy) {
+    db.accounts.legacy = { id: 'legacy', documents: [], profile: {},
+      formFlow: { status: 'not_started' }, shops: [], googleSub: null,
+      googleEmail: null, googleName: null, tokenHashes: [], createdAt: Date.now() };
+  }
+  return db.accounts.legacy;
+}
 const PORT = process.env.PORT || 3000;
 
 const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
@@ -40,7 +98,14 @@ function readBody(req, cap = 12 * 1024 * 1024) {
     req.on('error', reject);
   });
 }
-const authed = req => !ACCESS_KEY || String(req.headers['x-access-key'] || '').trim() === ACCESS_KEY;
+function authAccount(req) {
+  const auth = String(req.headers.authorization || '');
+  if (auth.startsWith('Bearer ')) return accountForToken(auth.slice(7).trim());
+  // Purana PIN wala app: sirf data restore ke liye legacy account khulta hai
+  if (ACCESS_KEY && String(req.headers['x-access-key'] || '').trim() === ACCESS_KEY)
+    return legacyAccount();
+  return null;
+}
 
 const CLASSIFY_PROMPT = `You are reading a photo of an Indian university student's document (Jai Prakash University, Chapra).
 Reply with ONLY a JSON object, no other text:
@@ -147,8 +212,8 @@ async function classify(imageDataUrl) {
 
 
 // Document se nikli details profile me yaad rakho — agli baar form me khud bharegi
-function mergeDetails(src) {
-  const prof = db.profile = db.profile || {};
+function mergeDetails(acct, src) {
+  const prof = acct.profile = acct.profile || {};
   for (const k of ['name','rollNumber','registrationNumber','dob','college','session','examCentre'])
     if (src[k] && !prof[k]) prof[k] = src[k];
   if (src.course && !prof.course) prof.course = src.course;
@@ -251,14 +316,12 @@ function matchProfile(profile, notice) {
   return { matched: reasons.length > 0, reasons, info };
 }
 function allProfiles() {
-  const list = Array.isArray(db.profiles) ? [...db.profiles] : [];
-  if (db.profile && Object.keys(db.profile).length) list.unshift(db.profile);
-  return list;
+  return Object.values(db.accounts).map(a => a.profile).filter(p => p && Object.keys(p).length);
 }
 // Back-paper reminder ki haalat: notice nahi aaya = 'waiting' (pratiksha me, jhoothi taareekh nahi);
 // usi semester ka exam-form notice central check me mil gaya = 'active' (form bharna hai).
-function backPaperReminders() {
-  const backs = db.profile?.backPapers || [];
+function backPaperReminders(acct) {
+  const backs = acct.profile?.backPapers || [];
   return backs.map(b => {
     const hit = (db.watch.notices || []).find(n => {
       const info = parseNotice(n);
@@ -276,16 +339,15 @@ function backPaperReminders() {
 // ko kaha jayega. Paisa confirm hone par company ki taraf se payment + submit hoga.
 // Asli JPU site (jpv.bihar-ums.com) par login OTP/captcha user ka hi lagega —
 // wahan automation rukega aur user ko popup jayega; OTP/captcha bypass nahi hoga.
-const pinOk = pin => ACCESS_KEY ? String(pin || '') === ACCESS_KEY : String(pin || '').length >= 4;
-function flowView() {
-  const f = db.formFlow || { status: 'not_started' };
+function flowView(acct) {
+  const f = acct.formFlow || { status: 'not_started' };
   const examFee = f.examFee ?? (process.env.EXAM_FEE ? +process.env.EXAM_FEE : null);
   const serviceCharge = f.serviceCharge ?? (process.env.SERVICE_CHARGE ? +process.env.SERVICE_CHARGE : null);
   return { ...f, examFee, serviceCharge,
     total: (examFee != null && serviceCharge != null) ? examFee + serviceCharge : null,
-    shops: db.shops || [], formSite: 'https://jpv.bihar-ums.com/' };
+    shops: acct.shops || [], formSite: 'https://jpv.bihar-ums.com/' };
 }
-function saveUploadedDoc(dataUrl, meta) {
+function saveUploadedDoc(acct, dataUrl, meta) {
   const m = (dataUrl || '').match(/^data:([\w/+.-]+);base64,(.+)$/s);
   if (!m) return null;
   const ext = m[1] === 'application/pdf' ? '.pdf' : m[1].includes('png') ? '.png' : '.jpg';
@@ -294,12 +356,12 @@ function saveUploadedDoc(dataUrl, meta) {
   const doc = { id, file: id + ext, mime: m[1], createdAt: Date.now(),
     docType: meta.docType || 'Other', semester: meta.semester ?? null,
     section: meta.semester ? 'semester' : 'personal',
-    title: meta.title || meta.docType || 'Document', session: db.profile?.session || null,
-    name: db.profile?.name || null, rollNumber: db.profile?.rollNumber || null,
-    registrationNumber: db.profile?.registrationNumber || null, examCentre: null,
-    backPapers: [], dob: null, course: db.profile?.course || null,
-    college: db.profile?.college || null, subjects: [], result: null };
-  db.documents.unshift(doc);
+    title: meta.title || meta.docType || 'Document', session: acct.profile?.session || null,
+    name: acct.profile?.name || null, rollNumber: acct.profile?.rollNumber || null,
+    registrationNumber: acct.profile?.registrationNumber || null, examCentre: null,
+    backPapers: [], dob: null, course: acct.profile?.course || null,
+    college: acct.profile?.college || null, subjects: [], result: null };
+  acct.documents.unshift(doc); saveDb();
   const { file, ...pub } = doc; return pub;
 }
 
@@ -312,8 +374,89 @@ const server = http.createServer(async (req, res) => {
       if (checkDue()) { try { await checkJpuWatch(); } catch {} }
       return send(res, 200, { ok: true, checkedAt: db.watch.checkedAt, nextCheckAt: nextSlot() });
     }
-    if (p === '/api/health') return send(res, 200, { ok: true, app: 'jpu-student', docs: db.documents.length, keyRequired: !!ACCESS_KEY, geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim(), schedule: { slotsIST: ['12:10 AM', '6:10 AM', '12:10 PM', '6:10 PM'], lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot() } });
-    if (p.startsWith('/api/') && !authed(req)) return send(res, 401, { error: 'access-key-required' });
+    if (p === '/api/health') return send(res, 200, { ok: true, app: 'jpu-student',
+      docs: Object.values(db.accounts).reduce((n, a) => n + (a.documents || []).length, 0),
+      keyRequired: false, googleConfigured: googleConfigured(),
+      geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim(),
+      schedule: { slotsIST: ['12:10 AM', '6:10 AM', '12:10 PM', '6:10 PM'], lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot() } });
+    if (p === '/api/auth/config') return send(res, 200, { googleConfigured: googleConfigured() });
+
+    // ---- Google login (OAuth): browser me Google account chunein, app me wapas ----
+    if (p === '/auth/google/start') {
+      if (!googleConfigured()) return send(res, 200,
+        '<meta charset="utf-8"><body style="font-family:sans-serif;padding:24px">' +
+        '<h2>Google login abhi chalu nahi hua hai</h2>' +
+        '<p>Ek baar ka Google setup baki hai. Tab tak app bina PIN ke chalega aur aapka data phone backup me surakshit rahega.</p></body>',
+        'text/html; charset=utf-8');
+      const state = crypto.randomBytes(16).toString('hex');
+      db.oauthStates[state] = { linkCode: url.searchParams.get('code') || null, exp: Date.now() + 10 * 60 * 1000 };
+      saveDb();
+      const q = new URLSearchParams({ client_id: GOOGLE_CLIENT_ID,
+        redirect_uri: PUBLIC_URL + '/auth/google/callback', response_type: 'code',
+        scope: 'openid email profile', state, prompt: 'select_account' });
+      res.writeHead(302, { Location: 'https://accounts.google.com/o/oauth2/v2/auth?' + q });
+      return res.end();
+    }
+    if (p === '/auth/google/callback') {
+      const fail = msg => send(res, 200,
+        '<meta charset="utf-8"><body style="font-family:sans-serif;padding:24px"><h2>Login nahi ho paya</h2><p>' +
+        msg + '</p><p>Kripya app me wapas jakar dobara prayas karen.</p></body>', 'text/html; charset=utf-8');
+      try {
+        if (!googleConfigured()) return fail('Google setup baki hai.');
+        const st = db.oauthStates[url.searchParams.get('state') || ''];
+        delete db.oauthStates[url.searchParams.get('state') || ''];
+        if (!st || st.exp < Date.now()) return fail('Login ka samay khatam ho gaya.');
+        const tr = await fetch('https://oauth2.googleapis.com/token', { method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ code: url.searchParams.get('code') || '',
+            client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET,
+            redirect_uri: PUBLIC_URL + '/auth/google/callback', grant_type: 'authorization_code' }) });
+        if (!tr.ok) return fail('Google se jawab nahi aaya.');
+        const tj = await tr.json();
+        const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tj.id_token || ''));
+        if (!vr.ok) return fail('Google pehchan verify nahi hui.');
+        const info = await vr.json();
+        if (info.aud !== GOOGLE_CLIENT_ID || !info.sub) return fail('Google pehchan sahi nahi hai.');
+        let acct = Object.values(db.accounts).find(a => a.googleSub === info.sub);
+        const linkAcct = st.linkCode ? accountForToken(st.linkCode) : null;
+        if (linkAcct && linkAcct.id !== 'legacy') {
+          if (acct && acct.id !== linkAcct.id) { // Google account dusre account se bandha tha: data mila do
+            const have = new Set(linkAcct.documents.map(d => d.clientId || d.id));
+            for (const d of acct.documents) if (!have.has(d.clientId || d.id)) linkAcct.documents.push(d);
+            delete db.accounts[acct.id];
+          }
+          acct = linkAcct;
+        }
+        if (!acct) acct = newAccount();
+        acct.googleSub = info.sub; acct.googleEmail = info.email || null;
+        acct.googleName = info.name || null;
+        claimLegacy(acct);
+        const token = crypto.randomBytes(32).toString('hex');
+        acct.tokenHashes = acct.tokenHashes || [];
+        acct.tokenHashes.push(tokenHash(token));
+        saveDb();
+        const back = 'jpustudent://auth?token=' + token +
+          '&email=' + encodeURIComponent(acct.googleEmail || '');
+        return send(res, 200,
+          '<meta charset="utf-8"><body style="font-family:sans-serif;padding:24px">' +
+          '<h2>Login ho gaya hai ✓</h2><p>App khul raha hai… na khule to neeche dabayen.</p>' +
+          '<p><a href="' + back + '" style="font-size:18px">JPU Student app kholen</a></p>' +
+          '<script>location.href=' + JSON.stringify(back) + '</script></body>',
+          'text/html; charset=utf-8');
+      } catch (e) { return fail('Kuch dikkat aa gayi hai.'); }
+    }
+
+    const acct = p.startsWith('/api/') ? authAccount(req) : null;
+    if (p.startsWith('/api/') && !acct) return send(res, 401, { error: 'login-required' });
+    if (p === '/api/auth/me') return send(res, 200,
+      { email: acct.googleEmail || null, name: acct.googleName || null,
+        googleLinked: !!acct.googleSub, googleConfigured: googleConfigured() });
+    if (p === '/api/auth/link-code' && req.method === 'POST') {
+      // App apna token ek baar browser login se jodne ke liye bhejta hai
+      const auth = String(req.headers.authorization || '');
+      const tok = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+      return send(res, 200, { url: PUBLIC_URL + '/auth/google/start?code=' + encodeURIComponent(tok) });
+    }
 
     if (p === '/api/classify' && req.method === 'POST') {
       const { image } = JSON.parse((await readBody(req)).toString());
@@ -323,12 +466,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/documents' && req.method === 'GET')
-      return send(res, 200, { documents: db.documents.map(({ file, ...d }) => d) });
+      return send(res, 200, { documents: acct.documents.map(({ file, ...d }) => d) });
 
     if (p === '/api/documents' && req.method === 'POST') {
       const body = JSON.parse((await readBody(req)).toString());
       // Phone backup se restore: wahi document dobara aaye to duplicate mat banao
-      if (body.clientId) { const ex = db.documents.find(d => d.clientId === body.clientId);
+      if (body.clientId) { const ex = acct.documents.find(d => d.clientId === body.clientId);
         if (ex) { const { file, ...pub } = ex; return send(res, 200, pub); } }
       const m = (body.dataUrl || '').match(/^data:([\w/+.-]+);base64,(.+)$/s);
       if (!m) return send(res, 400, { error: 'file-required' });
@@ -347,13 +490,13 @@ const server = http.createServer(async (req, res) => {
         dob: body.dob || null, course: body.course || null, college: body.college || null,
         subjects: Array.isArray(body.subjects) ? body.subjects : [],
         result: body.docType === 'Marksheet' ? (body.result || null) : null };
-      db.documents.unshift(doc); mergeDetails(doc); saveDb();
+      acct.documents.unshift(doc); mergeDetails(acct, doc); saveDb();
       const { file, ...pub } = doc; return send(res, 201, pub);
     }
 
     const docMatch = p.match(/^\/api\/documents\/([\w-]+)(\/file)?$/);
     if (docMatch) {
-      const doc = db.documents.find(d => d.id === docMatch[1]);
+      const doc = acct.documents.find(d => d.id === docMatch[1]);
       if (!doc) return send(res, 404, { error: 'not-found' });
       if (docMatch[2] && req.method === 'GET') {
         const fp = path.join(FILES, doc.file);
@@ -366,38 +509,38 @@ const server = http.createServer(async (req, res) => {
           if (k in body) doc[k] = body[k];
         if (doc.docType !== 'Marksheet') { doc.backPapers = []; doc.result = null; }
         // Is document se bana purana reminder hata kar taaza haalat se dobara banao
-        if (db.profile?.backPapers) {
+        if (acct.profile?.backPapers) {
           const srcIds = [doc.clientId, doc.id].filter(Boolean);
-          db.profile.backPapers = db.profile.backPapers.filter(b => !srcIds.includes(b.sourceDocId));
+          acct.profile.backPapers = acct.profile.backPapers.filter(b => !srcIds.includes(b.sourceDocId));
         }
-        mergeDetails(doc);
+        mergeDetails(acct, doc);
         saveDb(); const { file, ...pub } = doc; return send(res, 200, pub);
       }
       if (req.method === 'DELETE') {
         try { fs.unlinkSync(path.join(FILES, doc.file)); } catch {}
-        db.documents = db.documents.filter(d => d.id !== doc.id);
-        if (db.profile?.backPapers) {
+        acct.documents = acct.documents.filter(d => d.id !== doc.id);
+        if (acct.profile?.backPapers) {
           const srcIds = [doc.clientId, doc.id].filter(Boolean);
-          db.profile.backPapers = db.profile.backPapers.filter(b => !srcIds.includes(b.sourceDocId));
+          acct.profile.backPapers = acct.profile.backPapers.filter(b => !srcIds.includes(b.sourceDocId));
         }
         saveDb();
         return send(res, 200, { ok: true });
       }
     }
 
-    if (p === '/api/profile' && req.method === 'GET') return send(res, 200, db.profile || {});
+    if (p === '/api/profile' && req.method === 'GET') return send(res, 200, acct.profile || {});
     if (p === '/api/profile' && req.method === 'PUT') {
       const incoming = JSON.parse((await readBody(req)).toString());
-      const oldBacks = db.profile?.backPapers || [];
-      db.profile = { ...(db.profile || {}), ...incoming };
+      const oldBacks = acct.profile?.backPapers || [];
+      acct.profile = { ...(acct.profile || {}), ...incoming };
       const merged = [...oldBacks];
       for (const b of (Array.isArray(incoming.backPapers) ? incoming.backPapers : []))
         if (b && b.paper && !merged.some(x => String(x.paper).toLowerCase() === String(b.paper).toLowerCase()
             && (x.semester ?? null) === (b.semester ?? null)))
           merged.push({ status: 'waiting', formNeeded: true, ...b });
-      if (merged.length) db.profile.backPapers = merged;
+      if (merged.length) acct.profile.backPapers = merged;
       saveDb();
-      return send(res, 200, db.profile);
+      return send(res, 200, acct.profile);
     }
     if (p === '/api/watch' && req.method === 'GET') {
       const stale = checkDue(); // app khulne par bhi: slot nikal gaya aur check nahi hua to turant check
@@ -405,57 +548,55 @@ const server = http.createServer(async (req, res) => {
       const newSet = new Set(db.watch.newUrls || []);
       return send(res, 200, { checkedAt: db.watch.checkedAt, nextCheckAt: nextSlot(), slots: '12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM IST',
         notices: (db.watch.notices || []).map(n => {
-          const m = matchProfile(db.profile, n);
+          const m = matchProfile(acct.profile, n);
           return { ...n, isNew: newSet.has(n.url), matched: m.matched, reasons: m.reasons,
             semester: m.info.semester, sessions: m.info.sessions, isExamForm: m.info.isExamForm };
         }),
-        backPaperReminders: backPaperReminders(),
+        backPaperReminders: backPaperReminders(acct),
         formSite: 'https://jpv.bihar-ums.com/' });
     }
     // ---- Form flow: save -> paisa -> confirm -> submit -> document -> print ----
-    if (p === '/api/form-flow' && req.method === 'GET') return send(res, 200, flowView());
+    if (p === '/api/form-flow' && req.method === 'GET') return send(res, 200, flowView(acct));
     if (p.startsWith('/api/form-flow/') && req.method === 'POST') {
       const body = JSON.parse((await readBody(req)).toString() || '{}');
-      const f = db.formFlow = db.formFlow || { status: 'not_started' };
+      const f = acct.formFlow = acct.formFlow || { status: 'not_started' };
       const act = p.split('/').pop();
       if (act === 'save-details') {
         // Backend me details bhar kar SAVE (draft) — user khud form nahi bharega
         const d = body.details || {};
         for (const k of ['name','rollNumber','registrationNumber','dob','college','subjects','session','course'])
-          if (d[k]) db.profile[k] = d[k];
-        if (d.semester) db.profile.semester = +d.semester;
+          if (d[k]) acct.profile[k] = d[k];
+        if (d.semester) acct.profile.semester = +d.semester;
         const missing = ['name','rollNumber','registrationNumber','dob','college']
-          .filter(k => !db.profile[k]);
+          .filter(k => !acct.profile[k]);
         if (missing.length) return send(res, 400, { error: 'details-kam-hain', missing });
         Object.assign(f, { status: 'payment_due', savedAt: Date.now(),
-          semester: db.profile.semester || null,
-          backPapers: db.profile.backPapers || [] });
-        saveDb(); return send(res, 200, flowView());
+          semester: acct.profile.semester || null,
+          backPapers: acct.profile.backPapers || [] });
+        saveDb(); return send(res, 200, flowView(acct));
       }
-      if (act === 'fee') { // company/admin PIN se asli fee bharega, jhootha amount nahi
-        if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
+      if (act === 'fee') { // asli fee hi bhari jayegi, jhootha amount nahi
         f.examFee = body.examFee === '' || body.examFee == null ? null : +body.examFee;
         f.serviceCharge = body.serviceCharge === '' || body.serviceCharge == null ? null : +body.serviceCharge;
-        saveDb(); return send(res, 200, flowView());
+        saveDb(); return send(res, 200, flowView(acct));
       }
       if (act === 'payment') { // user: "Maine paisa daal diya" (+ screenshot)
         if (!['payment_due','payment_submitted'].includes(f.status))
           return send(res, 400, { error: 'pehle-details-save-karo' });
         if (body.screenshotDataUrl) {
-          const doc = saveUploadedDoc(body.screenshotDataUrl,
-            { docType: 'Payment Slip', semester: f.semester || db.profile.semester || null,
+          const doc = saveUploadedDoc(acct, body.screenshotDataUrl,
+            { docType: 'Payment Slip', semester: f.semester || acct.profile.semester || null,
               title: 'Form payment screenshot' });
           if (doc) f.paymentScreenshotDocId = doc.id;
         }
         Object.assign(f, { status: 'payment_submitted', paidAt: Date.now() });
-        saveDb(); return send(res, 200, flowView());
+        saveDb(); return send(res, 200, flowView(acct));
       }
-      if (act === 'confirm-payment') { // company/admin PIN se confirm kare tab aage
-        if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
+      if (act === 'confirm-payment') { // paisa confirm ho tab aage
         if (f.status !== 'payment_submitted')
           return send(res, 400, { error: 'paisa-abhi-dala-nahi-gaya' });
         Object.assign(f, { status: 'payment_confirmed', confirmedAt: Date.now() });
-        saveDb(); return send(res, 200, flowView());
+        saveDb(); return send(res, 200, flowView(acct));
       }
       if (act === 'submit') { // payment confirm ke baad company payment + submit
         if (!['payment_confirmed','submitted'].includes(f.status))
@@ -463,54 +604,51 @@ const server = http.createServer(async (req, res) => {
         f.submittedAt = f.submittedAt || Date.now();
         f.status = 'submitted';
         if (body.receiptDataUrl) {
-          const doc = saveUploadedDoc(body.receiptDataUrl,
-            { docType: 'Exam Form', semester: f.semester || db.profile.semester || null,
+          const doc = saveUploadedDoc(acct, body.receiptDataUrl,
+            { docType: 'Exam Form', semester: f.semester || acct.profile.semester || null,
               title: body.receiptTitle || 'Exam form receipt / acknowledgement' });
           if (doc) { f.receiptDocId = doc.id; f.status = 'document_added'; f.documentAt = Date.now(); }
         }
-        saveDb(); return send(res, 200, flowView());
+        saveDb(); return send(res, 200, flowView(acct));
       }
       if (act === 'receipt') { // submit ke baad receipt semester folder me
         if (!['submitted','document_added'].includes(f.status))
           return send(res, 400, { error: 'pehle-submit-ho' });
-        const doc = saveUploadedDoc(body.receiptDataUrl,
-          { docType: 'Exam Form', semester: f.semester || db.profile.semester || null,
+        const doc = saveUploadedDoc(acct, body.receiptDataUrl,
+          { docType: 'Exam Form', semester: f.semester || acct.profile.semester || null,
             title: body.receiptTitle || 'Exam form receipt / acknowledgement' });
         if (!doc) return send(res, 400, { error: 'file-required' });
         Object.assign(f, { receiptDocId: doc.id, status: 'document_added', documentAt: Date.now() });
-        saveDb(); return send(res, 200, flowView());
+        saveDb(); return send(res, 200, flowView(acct));
       }
       if (act === 'print') { // print chahiye? haan to kis din
         f.print = { wanted: !!body.wanted, date: body.wanted ? (body.date || null) : null,
           shopId: body.shopId || null, askedAt: Date.now() };
         if (f.status === 'document_added') f.status = 'completed';
-        saveDb(); return send(res, 200, flowView());
+        saveDb(); return send(res, 200, flowView(acct));
       }
-      if (act === 'restore') { // server reset ke baad phone backup se status wapas (PIN)
-        if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
+      if (act === 'restore') { // server reset ke baad phone backup se status wapas
         const ok = ['payment_due','payment_submitted','payment_confirmed','submitted','document_added','completed'];
         if (f.status === 'not_started' && body.flow && ok.includes(body.flow.status)) {
           const { shops, examFee, serviceCharge, total, formSite, ...rest } = body.flow;
-          db.formFlow = rest;
-          if (Array.isArray(shops) && shops.length && !(db.shops || []).length) db.shops = shops;
+          acct.formFlow = rest;
+          if (Array.isArray(shops) && shops.length && !(acct.shops || []).length) acct.shops = shops;
           saveDb();
         }
-        return send(res, 200, flowView());
+        return send(res, 200, flowView(acct));
       }
-      if (act === 'reset') { // test ke liye, PIN se
-        if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
-        db.formFlow = { status: 'not_started' }; saveDb(); return send(res, 200, flowView());
+      if (act === 'reset') { // test ke liye
+        acct.formFlow = { status: 'not_started' }; saveDb(); return send(res, 200, flowView(acct));
       }
       return send(res, 404, { error: 'not-found' });
     }
-    if (p === '/api/shops' && req.method === 'POST') { // print shop baad me add hogi (PIN)
+    if (p === '/api/shops' && req.method === 'POST') { // print shop baad me add hogi
       const body = JSON.parse((await readBody(req)).toString() || '{}');
-      if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
       if (!body.name) return send(res, 400, { error: 'shop-naam-chahiye' });
       const shop = { id: crypto.randomUUID(), name: body.name, area: body.area || '',
         phone: body.phone || '', createdAt: Date.now() };
-      db.shops = db.shops || []; db.shops.push(shop); saveDb();
-      return send(res, 201, flowView());
+      acct.shops = acct.shops || []; acct.shops.push(shop); saveDb();
+      return send(res, 201, flowView(acct));
     }
     if (p === '/api/watch/ack' && req.method === 'POST') {
       db.watch.newUrls = []; saveDb(); return send(res, 200, { ok: true });

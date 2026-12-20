@@ -48,7 +48,7 @@ public class Notify {
 
     static void checkAndNotify(Context ctx) {
         Api api = new Api(ctx);
-        if (api.accessKey().isEmpty()) return;
+        if (api.token().isEmpty()) return;
         SharedPreferences p = api.prefs();
         try {
             JSONObject watch = api.get("/api/watch");
