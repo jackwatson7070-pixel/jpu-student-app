@@ -271,12 +271,15 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/documents' && req.method === 'POST') {
       const body = JSON.parse((await readBody(req)).toString());
+      // Phone backup se restore: wahi document dobara aaye to duplicate mat banao
+      if (body.clientId) { const ex = db.documents.find(d => d.clientId === body.clientId);
+        if (ex) { const { file, ...pub } = ex; return send(res, 200, pub); } }
       const m = (body.dataUrl || '').match(/^data:([\w/+.-]+);base64,(.+)$/s);
       if (!m) return send(res, 400, { error: 'file-required' });
       const ext = m[1] === 'application/pdf' ? '.pdf' : m[1].includes('png') ? '.png' : '.jpg';
       const id = crypto.randomUUID();
       fs.writeFileSync(path.join(FILES, id + ext), Buffer.from(m[2], 'base64'));
-      const doc = { id, file: id + ext, mime: m[1], createdAt: Date.now(),
+      const doc = { id, clientId: body.clientId || null, file: id + ext, mime: m[1], createdAt: body.createdAt || Date.now(),
         docType: body.docType || 'Other', semester: body.semester ?? null,
         section: body.section || (body.semester ? 'semester' : 'personal'),
         title: body.title || body.docType || 'Document', session: body.session || null,
@@ -300,7 +303,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'PUT') {
         const body = JSON.parse((await readBody(req)).toString());
-        for (const k of ['docType','semester','section','title','session','name','rollNumber','registrationNumber','examCentre','backPapers'])
+        for (const k of ['docType','semester','section','title','session','name','rollNumber','registrationNumber','examCentre','backPapers','clientId'])
           if (k in body) doc[k] = body[k];
         saveDb(); const { file, ...pub } = doc; return send(res, 200, pub);
       }
@@ -401,6 +404,17 @@ const server = http.createServer(async (req, res) => {
           shopId: body.shopId || null, askedAt: Date.now() };
         if (f.status === 'document_added') f.status = 'completed';
         saveDb(); return send(res, 200, flowView());
+      }
+      if (act === 'restore') { // server reset ke baad phone backup se status wapas (PIN)
+        if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });
+        const ok = ['payment_due','payment_submitted','payment_confirmed','submitted','document_added','completed'];
+        if (f.status === 'not_started' && body.flow && ok.includes(body.flow.status)) {
+          const { shops, examFee, serviceCharge, total, formSite, ...rest } = body.flow;
+          db.formFlow = rest;
+          if (Array.isArray(shops) && shops.length && !(db.shops || []).length) db.shops = shops;
+          saveDb();
+        }
+        return send(res, 200, flowView());
       }
       if (act === 'reset') { // test ke liye, PIN se
         if (!pinOk(body.pin)) return send(res, 403, { error: 'pin-galat' });

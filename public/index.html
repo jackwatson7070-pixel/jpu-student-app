@@ -126,6 +126,51 @@ const api=async(p,o={})=>{o.headers={...(o.headers||{}),'x-access-key':KEY()};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDur=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const prog=()=>JSON.parse(localStorage.getItem('lecProg')||'{}');
+/* ---- Phone backup (pakka ilaaj): Render free disk temporary hai, deploy par
+   server ke documents mit jate hain. Isliye har document phone ke IndexedDB me
+   bhi save hota hai; app khulne par server par jo document gayab ho, wo phone
+   se khud wapas upload ho jata hai. Profile + form-flow bhi phone par backup. */
+const idbOpen=()=>new Promise((res,rej)=>{const r=indexedDB.open('jpu-student',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'clientId'});
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function idbTx(mode,fn){const db=await idbOpen();return new Promise((res,rej)=>{
+  const tx=db.transaction('docs',mode),st=tx.objectStore('docs');let out;
+  const rq=fn(st);if(rq)rq.onsuccess=()=>out=rq.result;
+  tx.oncomplete=()=>res(out);tx.onerror=()=>rej(tx.error)})}
+const idbAll=()=>idbTx('readonly',st=>st.getAll()).catch(()=>[]);
+const idbPut=d=>idbTx('readwrite',st=>st.put(d)).catch(()=>{});
+const idbDel=id=>idbTx('readwrite',st=>st.delete(id)).catch(()=>{});
+const blobToDataUrl=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r(null);fr.readAsDataURL(b)});
+function saveFlowLocal(){try{if(flow&&flow.status)localStorage.setItem('jpuFlow',JSON.stringify(flow))}catch{}}
+async function restoreFromPhone(){
+  try{ // profile: server reset ho to phone wali details wapas bhejo
+    const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');
+    const missing=Object.keys(lp).filter(k=>lp[k]!=null&&lp[k]!==''&&profile[k]==null);
+    if(missing.length){profile={...lp,...profile};
+      try{profile=await api('/api/profile',{method:'PUT',body:profile});
+        localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}}
+  }catch{}
+  try{ // documents: phone backup se gayab document wapas, server wale ka backup banao
+    const local=await idbAll(), localIds=new Set(local.map(d=>d.clientId));
+    const serverIds=new Set(docs.map(d=>d.clientId||d.id));
+    for(const d of local){ if(serverIds.has(d.clientId))continue;
+      try{const {dataUrl,...meta}=d;
+        const nd=await api('/api/documents',{method:'POST',body:{...meta,dataUrl}});
+        docs.unshift(nd);serverIds.add(d.clientId)}catch{}}
+    for(const d of docs){ const cid=d.clientId||d.id; if(localIds.has(cid))continue;
+      try{const r=await fetch('/api/documents/'+d.id+'/file',{headers:{'x-access-key':KEY()}});
+        if(!r.ok)continue;const dataUrl=await blobToDataUrl(await r.blob());
+        if(dataUrl)await idbPut({...d,clientId:cid,dataUrl})}catch{}}
+    docs.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  }catch{}
+  try{ // form-flow: server reset ho gaya ho to phone wala status wapas lagao
+    const lf=JSON.parse(localStorage.getItem('jpuFlow')||'null');
+    if(lf&&lf.status&&lf.status!=='not_started'&&(!flow||flow.status==='not_started')){
+      try{flow=await api('/api/form-flow/restore',{method:'POST',body:{pin:KEY(),flow:lf}})}
+      catch{flow=lf}}
+    saveFlowLocal();
+  }catch{}
+}
 function openSheet(html){$('#sheet').innerHTML=html;$('#modal').classList.add('open')}
 function closeSheet(){$('#modal').classList.remove('open')}
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeSheet()};
@@ -216,6 +261,7 @@ async function load(){
   try{profile=await api('/api/profile')}catch{profile={}}
   try{const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');profile={...lp,...profile}}catch{}
   try{flow=await api('/api/form-flow')}catch{flow=null}
+  await restoreFromPhone();
   render();
   if(!profileDone())startOnboard(false);
   loadWatch();
@@ -422,9 +468,15 @@ async function viewDoc(id){
    <button class="btn" onclick="closeSheet()">Band karo</button></p>`);
   window._zoom=1;
   try{const r=await fetch(url,{headers:{'x-access-key':KEY()}});const b=await r.blob();const u=URL.createObjectURL(b);
+    if(!r.ok)throw new Error('server-file-gayab');
     $('#vw').innerHTML=d.mime==='application/pdf'
       ?`<iframe src="${u}" style="width:100%;height:60vh;border:0"></iframe>`
-      :`<img id="vwImg" src="${u}">`;}catch{$('#vw').innerHTML='<p class="mut">File nahi khuli</p>'}
+      :`<img id="vwImg" src="${u}">`;
+  }catch{const bak=(await idbAll()).find(x=>x.clientId===(d.clientId||d.id));
+    if(bak&&bak.dataUrl)$('#vw').innerHTML=d.mime==='application/pdf'
+      ?`<iframe src="${bak.dataUrl}" style="width:100%;height:60vh;border:0"></iframe>`
+      :`<img id="vwImg" src="${bak.dataUrl}">`;
+    else $('#vw').innerHTML='<p class="mut">File nahi khuli</p>'}
 }
 function zoomDoc(dir){window._zoom=Math.min(4,Math.max(1,(window._zoom||1)+dir*0.5));
   const i=$('#vwImg');if(i)i.style.transform=`scale(${window._zoom})`}
@@ -433,7 +485,10 @@ async function downloadDoc(id){const d=docs.find(x=>x.id===id);
   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());
   a.download=(d.title||'document')+(d.mime==='application/pdf'?'.pdf':'.jpg');a.click()}
 async function delDoc(id){if(!confirm('Ye document hata dein?'))return;
-  await api('/api/documents/'+id,{method:'DELETE'});docs=docs.filter(d=>d.id!==id);closeSheet();render()}
+  const d=docs.find(x=>x.id===id);
+  await api('/api/documents/'+id,{method:'DELETE'});
+  await idbDel(d?.clientId||id);
+  docs=docs.filter(x=>x.id!==id);closeSheet();render()}
 function editDoc(id){const d=docs.find(x=>x.id===id);
   openSheet(`<h2 class="sec">Document badlo</h2>
   <label>Title</label><input id="eTitle" value="${esc(d.title)}">
@@ -446,7 +501,10 @@ async function saveEdit(id){const sem=$('#eSem').value?+$('#eSem').value:null;
   const d=await api('/api/documents/'+id,{method:'PUT',body:{title:$('#eTitle').value,docType:$('#eType').value,
     semester:sem,section:sem?'semester':'personal',
     backPapers:$('#eBack').value.split(',').map(s=>s.trim()).filter(Boolean)}});
-  docs=docs.map(x=>x.id===id?d:x);closeSheet();render()}
+  docs=docs.map(x=>x.id===id?d:x);
+  try{const bak=(await idbAll()).find(x=>x.clientId===(d.clientId||d.id));
+    if(bak)await idbPut({...bak,...d,clientId:bak.clientId})}catch{}
+  closeSheet();render()}
 
 /* ---------- Upload: bounded decode, crop, blur check, classify ---------- */
 let pending=null; // {dataUrl, meta}
@@ -565,7 +623,8 @@ async function savePending(){
   const btn=$('#saveBtn');btn.disabled=true;btn.textContent='Save ho raha hai…';
   const sem=$('#cSem').value?+$('#cSem').value:null;
   try{
-    const d=await api('/api/documents',{method:'POST',body:{dataUrl:pending.dataUrl,
+    const clientId=(crypto.randomUUID?crypto.randomUUID():'c'+Date.now()+Math.random().toString(36).slice(2));
+    const d=await api('/api/documents',{method:'POST',body:{clientId,dataUrl:pending.dataUrl,
       docType:$('#cType').value,semester:sem,section:sem?'semester':'personal',
       title:$('#cTitle').value||$('#cType').value,session:$('#cSession').value||null,
       rollNumber:$('#cRoll').value||null,registrationNumber:$('#cReg').value||null,
@@ -576,6 +635,7 @@ async function savePending(){
       subjects:$('#cSubjects').value.split(',').map(s=>s.trim()).filter(Boolean),
       backPapers:$('#cBack').value.split(',').map(s=>s.trim()).filter(Boolean)}});
     try{profile=await api('/api/profile');localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}
+    await idbPut({...d,clientId:d.clientId||clientId,dataUrl:pending.dataUrl});
     docs.unshift(d);pending=null;closeSheet();tab='docs';folder=sem??'personal';render();
   }catch(e){btn.disabled=false;btn.textContent='✓ Save karo';alert('Save nahi hua: '+e.message)}
 }
@@ -603,7 +663,7 @@ async function saveMeriDetails(){
 /* ---------- Form flow: save -> paisa -> confirm -> submit -> document -> print ---------- */
 const FLOW_STEPS=['Details save ho gayi','Paisa dalna hai','Paisa mil gaya, confirm karo','Payment + Submit','Document semester folder me add ho gaya','Print chahiye?'];
 function flowStepNo(){return {not_started:1,payment_due:2,payment_submitted:3,payment_confirmed:4,submitted:5,document_added:6,completed:7}[flow?.status||'not_started']||1}
-async function refreshFlow(){try{flow=await api('/api/form-flow')}catch{}updateBell()}
+async function refreshFlow(){try{flow=await api('/api/form-flow');saveFlowLocal()}catch{}updateBell()}
 function fileToDataUrl(input){return new Promise(r=>{const f=input?.files?.[0];if(!f)return r(null);
   const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r(null);fr.readAsDataURL(f)})}
 function formPrep(){
@@ -668,8 +728,8 @@ function formPrep(){
   <p><button class="btn ghost" onclick="closeSheet()">Band karo</button></p>`);
 }
 async function flowCall(path,body,okMsg){
-  try{flow=await api(path,{method:'POST',body});updateBell();
-    try{docs=(await api('/api/documents')).documents}catch{}
+  try{flow=await api(path,{method:'POST',body});saveFlowLocal();updateBell();
+    try{docs=(await api('/api/documents')).documents;await restoreFromPhone()}catch{}
     formPrep();if(okMsg)alert(okMsg);render();formPrep();}
   catch(e){alert('Nahi hua: '+e.message)}
 }

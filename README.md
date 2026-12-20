@@ -21,9 +21,14 @@ aur document wallet (Semester 1–8 + Personal Details), ek hi app me.
 - `APP_ACCESS_KEY` Render blueprint khud bana dega. App pehli baar key maangega —
   Render dashboard → jpu-student-app → Environment se dekh kar daalo.
 - Documents server par save hote hain. **Render free plan par disk temporary hai** —
-  server restart/redeploy par documents mit sakte hain. Isiliye important document
-  ka Download karke phone me bhi rakho. Pakka storage ke liye baad me
-  Cloudflare R2 / Supabase jodna hoga.
+  server restart/redeploy par server ke documents mit jate hain (yahi "baar baar
+  fail/gayab" ki asal wajah thi). **Pakka ilaaj (bina paise, bina naya account):**
+  har document phone ke IndexedDB me bhi backup hota hai, profile + form-flow
+  localStorage me. App khulne par server par jo document gayab ho, wo phone se
+  khud wapas upload ho jata hai (`clientId` se duplicate nahi banta). Dhyaan:
+  app uninstall / app-data clear karne par phone backup bhi jayega, isliye bahut
+  important document ka Download karke gallery/files me bhi rakhna achha hai.
+  Aage kai students aayein to Cloudflare R2 / Supabase free storage jodna hoga.
 - Payment/captcha hamesha user khud official site par karega. PIN kabhi nahi.
 
 ## Form flow (save → paisa → confirm → submit → document → print)
