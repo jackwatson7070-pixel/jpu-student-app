@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: jpu-student-app
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: echo "no build needed"
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ACCESS_KEY
+        generateValue: true
+      # Optional, free: Gemini API key for faster/more reliable photo recognition.
+      # Create at aistudio.google.com, paste ONLY in Render dashboard env vars.
+      - key: GEMINI_API_KEY
+        sync: false

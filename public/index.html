@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JPU Student</title>
+<style>
+:root{--blue:#1d4ed8;--blue2:#2563eb;--bg:#f4f7ff;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#dbe4f5;--ok:#16a34a;--warn:#d97706}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:76px}
+header{background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff;padding:16px;display:flex;gap:12px;align-items:center;position:sticky;top:0;z-index:5}
+header .logo{width:44px;height:44px;background:#fff;border-radius:12px;display:grid;place-items:center;font-size:24px}
+header h1{font-size:19px;margin:0}header p{margin:2px 0 0;font-size:12px;opacity:.9}
+main{padding:14px;max-width:720px;margin:auto}
+.bigcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer;box-shadow:0 2px 10px rgba(29,78,216,.06)}
+.bigcard .ic{font-size:34px}.bigcard h2{margin:0 0 4px;font-size:18px}.bigcard p{margin:0;color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.folder{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer}
+.folder .ic{font-size:28px}.folder h3{margin:8px 0 2px;font-size:15px}.folder p{margin:0;color:var(--mut);font-size:12px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:5}
+nav button{flex:1;background:none;border:0;padding:10px 0 12px;font-size:12px;color:var(--mut);cursor:pointer}
+nav button.on{color:var(--blue);font-weight:700}nav .nic{display:block;font-size:20px}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+.btn:disabled{opacity:.5}
+.fab{position:fixed;right:18px;bottom:92px;width:60px;height:60px;border-radius:50%;background:var(--blue);color:#fff;font-size:30px;border:0;box-shadow:0 6px 18px rgba(29,78,216,.4);cursor:pointer;z-index:6}
+.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;display:flex;gap:12px;align-items:center;cursor:pointer}
+.row img{width:52px;height:52px;object-fit:cover;border-radius:10px;background:#e8eefc}
+.row h3{margin:0 0 2px;font-size:15px}.row p{margin:0;color:var(--mut);font-size:12px}
+.tag{display:inline-block;background:#e0eaff;color:var(--blue);border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
+.tag.done{background:#dcfce7;color:var(--ok)}.tag.back{background:#fef3c7;color:var(--warn)}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:15px;margin:6px 0 12px;background:#fff}
+label{font-size:13px;font-weight:600;color:var(--mut)}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;place-items:end center;z-index:20}
+.modal.open{display:grid}.sheet{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px}
+.banner{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:14px;padding:12px;margin:12px 0;font-size:14px}
+video{width:100%;border-radius:14px;background:#000}
+.progress{height:8px;background:#e2e8f0;border-radius:8px;overflow:hidden}.progress i{display:block;height:100%;background:var(--blue)}
+.mut{color:var(--mut);font-size:13px}.hidden{display:none}
+.viewer img{width:100%;border-radius:12px;transition:transform .2s}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv b{text-align:right;word-break:break-all}
+.copyrow{display:flex;gap:8px;align-items:center}.copyrow input{margin:6px 0}
+h2.sec{font-size:17px;margin:18px 0 6px}
+</style></head><body>
+<header><div class="logo">🎓</div><div><h1>JPU Student</h1><p>Course + Mere Documents · B.Sc. Botany</p></div></header>
+<main id="app"></main>
+<button class="fab hidden" id="fab" title="Document upload karo">+</button>
+<nav>
+ <button data-tab="home" class="on"><span class="nic">🏠</span>Home</button>
+ <button data-tab="course"><span class="nic">📚</span>Course</button>
+ <button data-tab="docs"><span class="nic">🗂️</span>Documents</button>
+</nav>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<input type="file" id="filePick" accept="image/*,application/pdf" class="hidden">
+<input type="file" id="slipPick" accept="image/*,application/pdf" class="hidden">
+
+<script>
+const $=s=>document.querySelector(s), app=$('#app');
+let tab='home', course=null, docs=[], profile={}, folder=null, subject=null, slipSemester=null;
+const KEY=()=>localStorage.getItem('accessKey')||'';
+const api=async(p,o={})=>{o.headers={...(o.headers||{}),'x-access-key':KEY()};
+  if(o.body&&typeof o.body==='object'){o.headers['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
+  const r=await fetch(p,o);
+  if(r.status===401){const k=prompt('Access key daalo (Render dashboard me APP_ACCESS_KEY)');if(k){localStorage.setItem('accessKey',k);return api(p,o)}}
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status);
+  return r.json()};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDur=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const prog=()=>JSON.parse(localStorage.getItem('lecProg')||'{}');
+function openSheet(html){$('#sheet').innerHTML=html;$('#modal').classList.add('open')}
+function closeSheet(){$('#modal').classList.remove('open')}
+$('#modal').onclick=e=>{if(e.target.id==='modal')closeSheet()};
+
+async function load(){
+  course=await (await fetch('/course.json')).json();
+  try{docs=(await api('/api/documents')).documents}catch{docs=[]}
+  try{profile=await api('/api/profile')}catch{profile={}}
+  render();
+}
+function backPapers(){const out=[];docs.forEach(d=>(d.backPapers||[]).forEach(b=>out.push({sem:d.semester,paper:b})));return out}
+
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  $('#fab').classList.toggle('hidden',tab!=='docs');
+  if(tab==='home')return home(); if(tab==='course')return courseView(); docsView();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;folder=null;subject=null;render()});
+$('#fab').onclick=()=>$('#filePick').click();
+
+function home(){
+  const p=prog(), done=course.lectures.filter(l=>p[l.id]?.done).length;
+  const backs=backPapers();
+  app.innerHTML=`
+  ${backs.length?`<div class="banner">⚠️ <b>Back paper dhyaan do:</b> ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}.
+  Jab us semester ka exam form aaye to ye form bharna hoga. Documents me jaakar Exam Form Helper kholo.</div>`:''}
+  <div class="bigcard" onclick="tab='course';render()"><div class="ic">📚</div><div>
+    <h2>Course</h2><p>Botany MJC-1 · Physics MIC-1 — ${done}/${course.lectures.length} lectures complete</p></div></div>
+  <div class="bigcard" onclick="tab='docs';render()"><div class="ic">🗂️</div><div>
+    <h2>Mere Documents</h2><p>Semester 1–8 + Personal Details — kul ${docs.length} document</p></div></div>
+  <div class="bigcard" onclick="examHelper()"><div class="ic">📝</div><div>
+    <h2>Exam Form Helper</h2><p>Saved detail se form bharna aasan — captcha aur payment tum khud karoge</p></div></div>`;
+}
+
+function courseView(){
+  const p=prog();
+  if(!subject){
+    app.innerHTML='<h2 class="sec">Semester 1 · Subject chuno</h2>'+course.subjects.map(s=>{
+      const ls=course.lectures.filter(l=>l.subject===s), d=ls.filter(l=>p[l.id]?.done).length;
+      return `<div class="bigcard" onclick="subject='${s}';render()"><div class="ic">${s.startsWith('Botany')?'🌿':'⚛️'}</div>
+      <div style="flex:1"><h2>${s}</h2><p>${d}/${ls.length} lectures complete</p>
+      <div class="progress"><i style="width:${ls.length?d/ls.length*100:0}%"></i></div></div></div>`}).join('');
+    return;
+  }
+  const ls=course.lectures.filter(l=>l.subject===subject);
+  let lastUnit='';
+  app.innerHTML=`<button class="btn ghost" onclick="subject=null;render()">← Subject</button>
+   <h2 class="sec">${subject}</h2>`+ls.map(l=>{
+    const head=l.unit!==lastUnit?`<h2 class="sec">${l.unit}</h2>`:'';lastUnit=l.unit;
+    return head+`<div class="row" onclick="playLecture('${l.id}')"><div style="font-size:26px">${p[l.id]?.done?'✅':'▶️'}</div>
+    <div style="flex:1"><h3>Lecture ${l.n}: ${esc(l.title)}</h3><p>${fmtDur(l.durationSec)} min</p></div>
+    ${p[l.id]?.done?'<span class="tag done">Complete</span>':''}</div>`}).join('');
+}
+function playLecture(id){
+  const l=course.lectures.find(x=>x.id===id), p=prog();
+  app.innerHTML=`<button class="btn ghost" onclick="render()">← Lectures</button>
+  <h2 class="sec">Lecture ${l.n}: ${esc(l.title)}</h2>
+  <video id="vid" controls playsinline src="${l.video}"></video>
+  <p class="mut">${l.subject} · ${l.unit} · ${fmtDur(l.durationSec)} min</p>
+  <a href="${l.notes}" download><button class="btn ghost">📄 Notes PDF download karo</button></a>`;
+  const v=$('#vid');
+  if(p[id]?.t)v.addEventListener('loadedmetadata',()=>v.currentTime=p[id].t,{once:true});
+  v.ontimeupdate=()=>{const q=prog();q[id]={t:v.currentTime,done:q[id]?.done||(v.duration&&v.currentTime/v.duration>=0.95)};
+    localStorage.setItem('lecProg',JSON.stringify(q))};
+}
+
+function docsView(){
+  if(folder===null){
+    const count=s=>docs.filter(d=>s==='personal'?d.section==='personal':d.semester===s).length;
+    app.innerHTML=`<input id="q" placeholder="🔍 Document search karo (admit, marksheet, roll no...)">
+    <div id="searchOut"></div>
+    <h2 class="sec">Semester folder</h2><div class="grid">
+    ${[1,2,3,4,5,6,7,8].map(s=>`<div class="folder" onclick="folder=${s};render()"><div class="ic">📁</div>
+      <h3>Semester ${s}</h3><p>${count(s)} document</p></div>`).join('')}</div>
+    <h2 class="sec">Personal</h2>
+    <div class="folder" onclick="folder='personal';render()"><div class="ic">🪪</div>
+      <h3>Personal Details</h3><p>Aadhaar · PAN · Voter ID · Janm Praman Patra — ${count('personal')} document</p></div>
+    <div class="bigcard" onclick="examHelper()"><div class="ic">📝</div><div><h2>Exam Form Helper</h2>
+      <p>Form bharo, payment slip semester me save karo</p></div></div>`;
+    $('#q').oninput=e=>{const q=e.target.value.trim().toLowerCase();
+      $('#searchOut').innerHTML=q?docs.filter(d=>JSON.stringify(d).toLowerCase().includes(q)).map(docRow).join('')||'<p class="mut">Kuch nahi mila</p>':''};
+    return;
+  }
+  const list=docs.filter(d=>folder==='personal'?d.section==='personal':d.semester===folder);
+  app.innerHTML=`<button class="btn ghost" onclick="folder=null;render()">← Folders</button>
+  <h2 class="sec">${folder==='personal'?'Personal Details':'Semester '+folder}</h2>
+  ${list.length?list.map(docRow).join(''):'<p class="mut">Abhi koi document nahi. Neeche + dabakar photo upload karo.</p>'}`;
+}
+const docRow=d=>`<div class="row" onclick="viewDoc('${d.id}')">
+  ${d.mime?.startsWith('image')?`<img loading="lazy" src="/api/documents/${d.id}/file?k=${encodeURIComponent(KEY())}" onerror="this.outerHTML='<div style=font-size:30px>🖼️</div>'">`:'<div style="font-size:30px">📄</div>'}
+  <div style="flex:1"><h3>${esc(d.title)}</h3><p>${esc(d.docType)}${d.session?' · '+esc(d.session):''}${d.rollNumber?' · Roll '+esc(d.rollNumber):''}</p></div>
+  ${(d.backPapers||[]).length?'<span class="tag back">Back paper</span>':''}</div>`;
+
+async function viewDoc(id){
+  const d=docs.find(x=>x.id===id); if(!d)return;
+  const url=`/api/documents/${id}/file`;
+  let media='<p class="mut">Loading…</p>';
+  openSheet(`<h2 class="sec">${esc(d.title)}</h2><div class="viewer" id="vw">${media}</div>
+   ${[['Type',d.docType],['Semester',d.semester],['Session',d.session],['Naam',d.name],['Roll Number',d.rollNumber],
+      ['Registration',d.registrationNumber],['Exam Centre',d.examCentre],
+      ['Back Papers',(d.backPapers||[]).join(', ')||null]].filter(([,v])=>v)
+      .map(([k,v])=>`<div class="kv"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}
+   <p style="display:flex;gap:8px;flex-wrap:wrap">
+   <button class="btn ghost" onclick="zoomDoc(1)">＋ Zoom</button>
+   <button class="btn ghost" onclick="zoomDoc(-1)">－ Zoom</button>
+   <button class="btn ghost" onclick="downloadDoc('${id}')">⬇️ Download</button>
+   <button class="btn ghost" onclick="editDoc('${id}')">✏️ Badlo</button>
+   <button class="btn ghost" style="color:#dc2626;border-color:#dc2626" onclick="delDoc('${id}')">🗑️ Hatao</button>
+   <button class="btn" onclick="closeSheet()">Band karo</button></p>`);
+  window._zoom=1;
+  try{const r=await fetch(url,{headers:{'x-access-key':KEY()}});const b=await r.blob();const u=URL.createObjectURL(b);
+    $('#vw').innerHTML=d.mime==='application/pdf'
+      ?`<iframe src="${u}" style="width:100%;height:60vh;border:0"></iframe>`
+      :`<img id="vwImg" src="${u}">`;}catch{$('#vw').innerHTML='<p class="mut">File nahi khuli</p>'}
+}
+function zoomDoc(dir){window._zoom=Math.min(4,Math.max(1,(window._zoom||1)+dir*0.5));
+  const i=$('#vwImg');if(i)i.style.transform=`scale(${window._zoom})`}
+async function downloadDoc(id){const d=docs.find(x=>x.id===id);
+  const r=await fetch(`/api/documents/${id}/file`,{headers:{'x-access-key':KEY()}});
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());
+  a.download=(d.title||'document')+(d.mime==='application/pdf'?'.pdf':'.jpg');a.click()}
+async function delDoc(id){if(!confirm('Ye document hata dein?'))return;
+  await api('/api/documents/'+id,{method:'DELETE'});docs=docs.filter(d=>d.id!==id);closeSheet();render()}
+function editDoc(id){const d=docs.find(x=>x.id===id);
+  openSheet(`<h2 class="sec">Document badlo</h2>
+  <label>Title</label><input id="eTitle" value="${esc(d.title)}">
+  <label>Type</label><input id="eType" value="${esc(d.docType)}">
+  <label>Semester (1-8, personal ke liye khaali)</label><input id="eSem" type="number" min="1" max="8" value="${d.semester??''}">
+  <label>Back papers (comma se alag)</label><input id="eBack" value="${esc((d.backPapers||[]).join(', '))}">
+  <button class="btn" onclick="saveEdit('${id}')">Save karo</button>
+  <button class="btn ghost" onclick="closeSheet()">Cancel</button>`)}
+async function saveEdit(id){const sem=$('#eSem').value?+$('#eSem').value:null;
+  const d=await api('/api/documents/'+id,{method:'PUT',body:{title:$('#eTitle').value,docType:$('#eType').value,
+    semester:sem,section:sem?'semester':'personal',
+    backPapers:$('#eBack').value.split(',').map(s=>s.trim()).filter(Boolean)}});
+  docs=docs.map(x=>x.id===id?d:x);closeSheet();render()}
+
+/* ---------- Upload: bounded decode, crop, blur check, classify ---------- */
+let pending=null; // {dataUrl, meta}
+$('#filePick').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)handleFile(f)};
+$('#slipPick').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)handleFile(f,slipSemester)};
+
+async function handleFile(file, forceSemester=null){
+  if(file.type==='application/pdf'){
+    const dataUrl=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file)});
+    pending={dataUrl,meta:{docType:forceSemester?'Payment Slip':'Other',semester:forceSemester,
+      section:forceSemester?'semester':'personal',title:file.name.replace(/\.pdf$/i,'')}};
+    return confirmSheet({});
+  }
+  openSheet('<h2 class="sec">Photo taiyaar ho raha hai…</h2><p class="mut">Paper cut + saaf karke pehchan shuru hogi.</p>');
+  try{
+    const bmp=await createImageBitmap(file,{resizeWidth:1280,resizeQuality:'high'}).catch(()=>createImageBitmap(file));
+    const scale=Math.min(1,1280/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');
+    c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);
+    const ctx=c.getContext('2d');ctx.drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
+    const cropped=autoCrop(c);           // paper ke bahar ka hissa cut (pakka ho tabhi)
+    const blur=blurScore(cropped);       // kam = zyada blur
+    enhance(cropped,blur);
+    const dataUrl=cropped.toDataURL('image/jpeg',0.82);
+    const small=resizeDataUrl(cropped,768,0.7);
+    pending={dataUrl,meta:{semester:forceSemester,section:forceSemester?'semester':'personal'}};
+    if(blur<18){ // bahut blur — galat detail padhne se achha retake
+      openSheet(`<h2 class="sec">Photo saaf nahi aaya</h2>
+      <img src="${dataUrl}" style="width:100%;border-radius:12px">
+      <p>Photo bahut blur hai — galat detail padh sakta hai. Roshni me, paper seedha rakhkar dobara kheecho.</p>
+      <button class="btn" onclick="closeSheet();document.querySelector('#filePick').click()">Dobara photo lo</button>
+      <button class="btn ghost" onclick="confirmSheet({})">Phir bhi aage badho</button>`);
+      return;
+    }
+    classifyFlow(small,forceSemester);
+  }catch(err){openSheet('<h2 class="sec">Photo nahi khula</h2><p class="mut">'+esc(err.message)+'</p><button class="btn" onclick="closeSheet()">Band karo</button>')}
+}
+function resizeDataUrl(src,maxW,q){const s=Math.min(1,maxW/src.width);
+  const c=document.createElement('canvas');c.width=Math.round(src.width*s);c.height=Math.round(src.height*s);
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+function autoCrop(src){
+  try{
+    const W=160,H=Math.max(1,Math.round(160*src.height/src.width));
+    const t=document.createElement('canvas');t.width=W;t.height=H;
+    const tc=t.getContext('2d');tc.drawImage(src,0,0,W,H);
+    const d=tc.getImageData(0,0,W,H).data, lum=(x,y)=>{const i=(y*W+x)*4;return (d[i]+d[i+1]+d[i+2])/3};
+    // paper = bright region; find bounding box of bright pixels
+    let x0=W,x1=0,y0=H,y1=0,n=0;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(lum(x,y)>170){n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+    const frac=n/(W*H), bw=(x1-x0)/W, bh=(y1-y0)/H;
+    if(frac<0.25||bw>0.96&&bh>0.96||bw<0.4||bh<0.4)return src; // pakka nahi to cut nahi
+    const pad=0.01, sx=Math.max(0,(x0/W-pad))*src.width, sy=Math.max(0,(y0/H-pad))*src.height;
+    const sw=Math.min(src.width-sx,(bw+2*pad)*src.width), sh=Math.min(src.height-sy,(bh+2*pad)*src.height);
+    const out=document.createElement('canvas');out.width=Math.round(sw);out.height=Math.round(sh);
+    out.getContext('2d').drawImage(src,sx,sy,sw,sh,0,0,out.width,out.height);return out;
+  }catch{return src}
+}
+function blurScore(src){
+  try{const W=256,H=Math.max(1,Math.round(256*src.height/src.width));
+    const t=document.createElement('canvas');t.width=W;t.height=H;
+    const tc=t.getContext('2d');tc.drawImage(src,0,0,W,H);
+    const d=tc.getImageData(0,0,W,H).data,g=new Float32Array(W*H);
+    for(let i=0;i<W*H;i++)g[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;
+    let s=0,n=0;for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;
+      const lap=g[i-1]+g[i+1]+g[i-W]+g[i+W]-4*g[i];s+=lap*lap;n++}
+    return Math.sqrt(s/n);
+  }catch{return 100}
+}
+function enhance(c,blur){ // halka contrast/sharpen — detail kabhi nahi badalta
+  const ctx=c.getContext('2d');
+  ctx.filter=blur<45?'contrast(1.12) brightness(1.03) saturate(1.05)':'contrast(1.05)';
+  ctx.drawImage(c,0,0);ctx.filter='none';
+}
+async function classifyFlow(small,forceSemester){
+  const t0=Date.now();let done=false;
+  openSheet(`<h2 class="sec">Pehchan ho rahi hai… <span id="sec">0</span>s</h2>
+   <img src="${pending.dataUrl}" style="width:100%;border-radius:12px">
+   <p class="mut">5 second ke andar pehchan aani chahiye. Der ho to khud bharne ka option khul jayega.</p>`);
+  const timer=setInterval(()=>{const el=$('#sec');if(el)el.textContent=Math.floor((Date.now()-t0)/1000);
+    if(Date.now()-t0>=5000&&!done){done=true;clearInterval(timer);confirmSheet({},true)}},250);
+  try{
+    const meta=await api('/api/classify',{method:'POST',body:{image:small}});
+    clearInterval(timer);
+    if(forceSemester){meta.semester=forceSemester;meta.section='semester'}
+    if(!done){done=true;confirmSheet(meta)}
+    else if(!window._edited){confirmSheet(meta)} // late answer: user ne khud nahi bhara to bhar do
+  }catch(e){clearInterval(timer);if(!done){done=true;confirmSheet({},true,'Pehchan nahi hui — khud bhar do')}}
+}
+function confirmSheet(meta,manual=false,note=''){
+  window._edited=false;
+  const m={...pending.meta,...meta};
+  const personal=['Aadhaar Card','PAN Card','Voter ID','Birth Certificate'].includes(m.docType);
+  openSheet(`<h2 class="sec">${manual?'Document ki detail bharo':'Pehchana gaya ✓'}</h2>
+  ${note?`<p class="banner">${esc(note)}</p>`:''}
+  <img src="${pending.dataUrl.startsWith('data:image')?pending.dataUrl:''}" style="width:100%;border-radius:12px" onerror="this.remove()">
+  <label>Document type</label><select id="cType" onchange="window._edited=true">
+    ${['Admit Card','Marksheet','Registration Slip','Fee Receipt','Exam Form','Payment Slip','Aadhaar Card','PAN Card','Voter ID','Birth Certificate','Other']
+      .map(t=>`<option ${t===m.docType?'selected':''}>${t}</option>`).join('')}</select>
+  <label>Semester (1-8; personal document ke liye khaali)</label>
+  <input id="cSem" type="number" min="1" max="8" value="${personal?'':(m.semester??'')}" oninput="window._edited=true">
+  <label>Title</label><input id="cTitle" value="${esc(m.title||m.docType||'')}" oninput="window._edited=true">
+  <label>Session</label><input id="cSession" value="${esc(m.session||'')}">
+  <label>Roll Number</label><input id="cRoll" value="${esc(m.rollNumber||'')}">
+  <label>Registration Number</label><input id="cReg" value="${esc(m.registrationNumber||'')}">
+  <label>Exam Centre</label><input id="cCentre" value="${esc(m.examCentre||'')}">
+  <label>Back papers (marksheet me fail ho to, comma se)</label>
+  <input id="cBack" value="${esc((m.backPapers||[]).join(', '))}">
+  <button class="btn" id="saveBtn" onclick="savePending()">✓ Save karo</button>
+  <button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
+}
+async function savePending(){
+  const btn=$('#saveBtn');btn.disabled=true;btn.textContent='Save ho raha hai…';
+  const sem=$('#cSem').value?+$('#cSem').value:null;
+  try{
+    const d=await api('/api/documents',{method:'POST',body:{dataUrl:pending.dataUrl,
+      docType:$('#cType').value,semester:sem,section:sem?'semester':'personal',
+      title:$('#cTitle').value||$('#cType').value,session:$('#cSession').value||null,
+      rollNumber:$('#cRoll').value||null,registrationNumber:$('#cReg').value||null,
+      examCentre:$('#cCentre').value||null,
+      backPapers:$('#cBack').value.split(',').map(s=>s.trim()).filter(Boolean)}});
+    docs.unshift(d);pending=null;closeSheet();tab='docs';folder=sem??'personal';render();
+  }catch(e){btn.disabled=false;btn.textContent='✓ Save karo';alert('Save nahi hua: '+e.message)}
+}
+
+/* ---------- Exam Form Helper ---------- */
+function examHelper(){
+  const backs=backPapers();
+  openSheet(`<h2 class="sec">📝 Exam Form Helper</h2>
+  ${backs.length?`<div class="banner">⚠️ Back paper: ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}.
+   Us semester ka form aane par ye bharna hoga.</div>`:''}
+  <label>Naam</label><input id="pName" value="${esc(profile.name||'')}">
+  <label>Roll Number</label><input id="pRoll" value="${esc(profile.rollNumber||'')}">
+  <label>Registration Number</label><input id="pReg" value="${esc(profile.registrationNumber||'')}">
+  <label>Date of Birth (DDMMYYYY — UMS login ke liye)</label><input id="pDob" value="${esc(profile.dob||'')}">
+  <label>Semester</label><input id="pSem" type="number" min="1" max="8" value="${profile.semester??''}">
+  <label>Subjects</label><input id="pSub" value="${esc(profile.subjects||'')}">
+  <button class="btn ghost" onclick="saveProfile()">Detail save karo</button>
+  <h2 class="sec">Form bharna</h2>
+  <p class="mut">Browser suraksha ke kaaran app dusri website ke andar khud type nahi kar sakta.
+  Isiliye: official site khulegi, yahan se ek-tap copy karke detail bharo. Captcha aur payment hamesha tum khud karoge — PIN kisi ko mat do.</p>
+  <button class="btn" onclick="consentForm()">Form bharo</button>
+  <h2 class="sec">Payment ke baad</h2>
+  <p class="mut">Payment slip / form PDF us semester ke folder me save karo, wahan se printout nikalega.</p>
+  <label>Semester</label><input id="slipSem" type="number" min="1" max="8" value="${profile.semester??''}">
+  <button class="btn ghost" onclick="slipSemester=+document.querySelector('#slipSem').value||null;document.querySelector('#slipPick').click()">Slip / PDF upload karo</button>
+  <p><button class="btn ghost" onclick="closeSheet()">Band karo</button></p>`);
+}
+async function saveProfile(){
+  profile={name:$('#pName').value,rollNumber:$('#pRoll').value,registrationNumber:$('#pReg').value,
+    dob:$('#pDob').value,semester:$('#pSem').value?+$('#pSem').value:null,subjects:$('#pSub').value};
+  await api('/api/profile',{method:'PUT',body:profile});alert('Detail save ho gayi ✓');
+}
+function consentForm(){
+  openSheet(`<h2 class="sec">Anumati (Consent)</h2>
+  <p>Official JPU / Bihar-UMS site khulegi. Tumhari saved detail yahan se copy karke bharni hogi.
+  Captcha aaye to tum bharoge, payment par app rukega — payment tum khud karoge.</p>
+  ${[['Naam',profile.name],['Roll Number',profile.rollNumber],['Registration',profile.registrationNumber],
+     ['DOB (DDMMYYYY)',profile.dob],['Semester',profile.semester],['Subjects',profile.subjects]]
+     .filter(([,v])=>v).map(([k,v])=>`<div class="copyrow"><input readonly value="${esc(v)}" id="cp-${k}">
+     <button class="btn ghost" onclick="navigator.clipboard.writeText(document.querySelector('#cp-${k}').value);this.textContent='Copy ✓'">${k} copy</button></div>`).join('')}
+  <p style="display:flex;flex-direction:column;gap:8px">
+  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn" style="width:100%">UMS Exam Form site kholo</button></a>
+  <a href="https://www.jpv.ac.in/exam-results" target="_blank"><button class="btn ghost" style="width:100%">Result dekho (roll number se)</button></a>
+  <a href="https://www.jpv.ac.in/" target="_blank"><button class="btn ghost" style="width:100%">JPU official site / notices</button></a>
+  <button class="btn ghost" onclick="closeSheet()">Band karo</button></p>
+  <p class="mut">Note: UMS se sirf result milta hai. Admit card / marksheet college se milti hai — app me photo upload karke rakho.</p>`);
+}
+load();
+</script></body></html>
