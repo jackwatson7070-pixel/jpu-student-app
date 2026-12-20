@@ -98,7 +98,7 @@ h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
 
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
-let tab='home', course=null, docs=[], profile={}, folder=null, subject=null, slipSemester=null;
+let tab='home', course=null, docs=[], profile={}, folder=null, subject=null, slipSemester=null, watch=null;
 const KEY=()=>localStorage.getItem('accessKey')||'';
 const api=async(p,o={})=>{o.headers={...(o.headers||{}),'x-access-key':KEY()};
   if(o.body&&typeof o.body==='object'){o.headers['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
@@ -197,8 +197,26 @@ async function load(){
   try{const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');profile={...lp,...profile}}catch{}
   render();
   if(!profileDone())startOnboard(false);
+  loadWatch();
 }
-function backPapers(){const out=[];docs.forEach(d=>(d.backPapers||[]).forEach(b=>out.push({sem:d.semester,paper:b})));return out}
+function backPapers(){const out=[];docs.forEach(d=>(d.backPapers||[]).forEach(b=>out.push({sem:d.semester,paper:b})));
+  (profile.backPapers||[]).forEach(b=>{if(!out.some(o=>o.paper===b.paper&&o.sem===b.semester))out.push({sem:b.semester,paper:b.paper})});return out}
+async function loadWatch(){
+  try{watch=await api('/api/watch')}catch{watch=null}
+  if(tab==='home')render();
+  const fresh=(watch?.notices||[]).filter(n=>n.isNew);
+  if(fresh.length&&profileDone()){
+    const backs=backPapers();
+    openSheet(`<h2 class="sec">📢 Exam form ka naya notice aaya hai</h2>
+    ${fresh.map(n=>`<p>• ${esc(n.title)}<br><a href="${n.url}" target="_blank">Notice kholo</a></p>`).join('')}
+    <p>${backs.length?`Aapka back paper hai (<b>${backs.map(b=>esc(b.paper)).join(', ')}</b>) — ye form aapko bharna hoga. Bharna hai?`:'Kya aapko ye form bharna hai?'}</p>
+    <p style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="ackWatch();formPrep()">Haan, bharna hai</button>
+    <button class="btn ghost" style="flex:1" onclick="ackWatch();closeSheet()">Nahi</button></p>`);
+  }
+}
+async function ackWatch(){try{await api('/api/watch/ack',{method:'POST',body:{}})}catch{}
+  if(watch)watch.notices.forEach(n=>n.isNew=false);render()}
+function fmtTime(t){return t?new Date(t).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'abhi nahi'}
 
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
@@ -207,7 +225,7 @@ function render(){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;folder=null;subject=null;render()});
 $('#fab').onclick=uploadChoice;
-function uploadChoice(){openSheet(`<h2 class="sec">Document dalo</h2><p class="mut">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega. Pehchan na ho to khud bharne ka option aayega.</p><div class="upbar"><button class="cam" onclick="closeSheet();document.querySelector('#camPick').click()">📷 Photo khincho</button><button class="gal" onclick="closeSheet();document.querySelector('#filePick').click()">🖼️ Gallery se chuno</button></div><button class="btn ghost" onclick="closeSheet()">Band karo</button>`)}
+function uploadChoice(){openSheet(`<h2 class="sec">Document dalo</h2><p class="mut">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega. Pehchan na ho to sirf kam detail maangi jayegi.</p><div class="upbar"><button class="cam" onclick="closeSheet();document.querySelector('#camPick').click()">📷 Photo khincho</button><button class="gal" onclick="closeSheet();document.querySelector('#filePick').click()">🖼️ Gallery se chuno</button></div><button class="btn ghost" onclick="closeSheet()">Band karo</button>`)}
 $('#camPick').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)handleFile(f)};
 
 function home(){
@@ -221,8 +239,12 @@ function home(){
   ${profileDone()?`<div class="row" onclick="window._obEdit=true;startOnboard(true)"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:24px">🎓</div>
     <div style="flex:1"><h3>${esc(profile.course)} • Semester ${profile.semester}</h3><p>${esc(profile.college)}</p></div>
     <span class="tag">Badlo ✏️</span></div>`:''}
-  ${backs.length?`<div class="banner">⚠️ <b>Back paper dhyaan do:</b> ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}.
-  Jab us semester ka exam form aaye to ye form bharna hoga. Documents me jaakar Exam Form Helper kholo.</div>`:''}
+  ${backs.length?`<div class="banner" onclick="formPrep()" style="cursor:pointer">📝 <b>Aapko back paper ka form bharna hai</b> — ${backs.map(b=>`Semester ${b.sem??'?'}: ${esc(b.paper)}`).join(', ')}.
+  Link khulte hi app batayega. Taiyaari dekhne ke liye yahan dabao — details pehle se bhari milengi.</div>`:''}
+  <div class="row" onclick="examHelper()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#fff4e0;display:grid;place-items:center;font-size:24px">🔔</div>
+    <div style="flex:1"><h3>JPU Exam Form Watch</h3><p>${watch?`Aakhri check: ${fmtTime(watch.checkedAt)} · ${watch.notices.length} exam notice mile`:'JPU website check ho rahi hai…'}</p></div><div class="chev">›</div></div>
+  <div class="row" onclick="meriDetails()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7f6ec;display:grid;place-items:center;font-size:24px">🪪</div>
+    <div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+(esc(profile.rollNumber||'—')):'Document dalo, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
   <div class="bigcard dark" onclick="tab='course';render()"><div class="ic">📖</div><div>
     <h2>Course</h2><p>Botany MJC-1, Physics MIC-1 lectures</p>
     <span class="pill">▶ ${course.lectures.length} Lectures Available</span></div><div class="chev">›</div></div>
@@ -435,20 +457,20 @@ async function classifyFlow(small,forceSemester){
    <img src="${pending.dataUrl}" style="width:100%;border-radius:12px">
    <p class="mut">Pehchan me 10-20 second lag sakte hain, rukho. Na ho paye to wajah likhkar aayegi.</p>`);
   const timer=setInterval(()=>{const el=$('#sec');if(el)el.textContent=Math.floor((Date.now()-t0)/1000);
-    if(Date.now()-t0>=45000&&!done){done=true;clearInterval(timer);confirmSheet({},true,'Bahut der ho gayi — server jaag raha hoga, khud bhar do ya dobara try karo')}},250);
+    if(Date.now()-t0>=45000&&!done){done=true;clearInterval(timer);confirmSheet({},true,'Bahut der ho gayi — server jaag raha hoga. Jo detail kam hai sirf wahi bharo, ya dobara try karo')}},250);
   try{
     const meta=await api('/api/classify',{method:'POST',body:{image:small}});
     clearInterval(timer);
     if(forceSemester){meta.semester=forceSemester;meta.section='semester'}
     if(!done){done=true;confirmSheet(meta)}
     else if(!window._edited){confirmSheet(meta)} // late answer: user ne khud nahi bhara to bhar do
-  }catch(e){clearInterval(timer);if(!done){done=true;confirmSheet({},true,'Pehchan nahi hui: '+(e.message||e)+' — khud bhar do')}}
+  }catch(e){clearInterval(timer);if(!done){done=true;confirmSheet({},true,'Pehchan nahi hui: '+(e.message||e)+' — jo detail kam hai sirf wahi bharo')}}
 }
 function confirmSheet(meta,manual=false,note=''){
   window._edited=false;
-  const m={...pending.meta,...meta};
+  const m={...pending.meta,...meta};pending.extracted=m;
   const personal=['Aadhaar Card','PAN Card','Voter ID','Birth Certificate'].includes(m.docType);
-  openSheet(`<h2 class="sec">${manual?'Document ki detail bharo':'Pehchana gaya ✓'}</h2>
+  openSheet(`<h2 class="sec">${manual?'Jo detail kam hai, sirf wahi bharo':'Pehchana gaya ✓ — details yaad rakh li jayengi'}</h2>
   ${note?`<p class="banner">${esc(note)}</p>`:''}
   <img src="${pending.dataUrl.startsWith('data:image')?pending.dataUrl:''}" style="width:100%;border-radius:12px" onerror="this.remove()">
   <label>Document type</label><select id="cType" onchange="window._edited=true">
@@ -461,8 +483,12 @@ function confirmSheet(meta,manual=false,note=''){
   <label>Roll Number</label><input id="cRoll" value="${esc(m.rollNumber||'')}">
   <label>Registration Number</label><input id="cReg" value="${esc(m.registrationNumber||'')}">
   <label>Exam Centre</label><input id="cCentre" value="${esc(m.examCentre||'')}">
+  <label>Naam (document se)</label><input id="cName" value="${esc(m.name||profile.name||'')}">
+  <label>College</label><input id="cCollege" value="${esc(m.college||profile.college||'')}">
+  <label>Subjects</label><input id="cSubjects" value="${esc(Array.isArray(m.subjects)?m.subjects.join(', '):(m.subjects||''))}">
   <label>Back papers (marksheet me fail ho to, comma se)</label>
   <input id="cBack" value="${esc((m.backPapers||[]).join(', '))}">
+  ${(m.backPapers||[]).length?'<p class="banner">📝 Back paper pehchana gaya — app yaad rakhega ki iska exam form bharna hai, link khulte hi batayega.</p>':''}
   <button class="btn" id="saveBtn" onclick="savePending()">✓ Save karo</button>
   <button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
 }
@@ -475,9 +501,60 @@ async function savePending(){
       title:$('#cTitle').value||$('#cType').value,session:$('#cSession').value||null,
       rollNumber:$('#cRoll').value||null,registrationNumber:$('#cReg').value||null,
       examCentre:$('#cCentre').value||null,
+      name:$('#cName').value||null,college:$('#cCollege').value||null,
+      dob:pending.extracted?.dob||null,course:pending.extracted?.course||null,
+      result:pending.extracted?.result||null,
+      subjects:$('#cSubjects').value.split(',').map(s=>s.trim()).filter(Boolean),
       backPapers:$('#cBack').value.split(',').map(s=>s.trim()).filter(Boolean)}});
+    try{profile=await api('/api/profile');localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}
     docs.unshift(d);pending=null;closeSheet();tab='docs';folder=sem??'personal';render();
   }catch(e){btn.disabled=false;btn.textContent='✓ Save karo';alert('Save nahi hua: '+e.message)}
+}
+
+/* ---------- Meri Details (document se khud save) ---------- */
+function meriDetails(){
+  const F=[['name','Naam'],['rollNumber','Roll Number'],['registrationNumber','Registration Number'],
+    ['dob','Date of Birth (DDMMYYYY)'],['course','Course'],['semester','Semester'],['college','College'],
+    ['session','Session'],['subjects','Subjects'],['examCentre','Exam Centre']];
+  openSheet(`<h2 class="sec">🪪 Meri Details</h2>
+  <p class="mut">Ye details aapke documents se khud save hui hain. Form bharte time app yahi bharega, dobara nahi maangega. Galat ho to yahan sudhaar lo.</p>
+  ${F.map(([k,l])=>`<label>${l}</label><input id="md-${k}" value="${esc(profile[k]??'')}">`).join('')}
+  ${(profile.backPapers||[]).length?`<div class="banner">📝 Back paper form bharna hai: ${profile.backPapers.map(b=>`Semester ${b.semester??'?'} — ${esc(b.paper)}`).join(', ')}</div>`:''}
+  <button class="btn" onclick="saveMeriDetails()">Save karo</button>
+  <button class="btn ghost" onclick="closeSheet()">Band karo</button>`);
+}
+async function saveMeriDetails(){
+  for(const k of ['name','rollNumber','registrationNumber','dob','course','college','session','subjects','examCentre'])
+    profile[k]=$('#md-'+k).value||null;
+  profile.semester=$('#md-semester').value?+$('#md-semester').value:profile.semester;
+  localStorage.setItem('jpuProfile',JSON.stringify(profile));
+  await api('/api/profile',{method:'PUT',body:profile});closeSheet();render();alert('Details save ho gayi ✓');
+}
+
+/* ---------- Form bharne ki taiyaari ---------- */
+function formPrep(){
+  const backs=backPapers();
+  const need=[['name','Naam'],['rollNumber','Roll Number'],['registrationNumber','Registration Number'],
+    ['dob','Date of Birth (DDMMYYYY)'],['college','College'],['subjects','Subjects']];
+  const missing=need.filter(([k])=>!profile[k]);
+  openSheet(`<h2 class="sec">📝 Form bharne ki taiyaari</h2>
+  ${backs.length?`<div class="banner">Aapko <b>back paper</b> ka form bharna hai: ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}</div>`:''}
+  <p class="mut">Neeche details aapke documents se pehle se bhari hain. ${missing.length?'Sirf jo kam hai wahi bharo.':'Sab details taiyaar hain.'}</p>
+  ${need.map(([k,l])=>`<label>${l}${profile[k]?'':' — ye kam hai, bharo'}</label><input id="fp-${k}" value="${esc(profile[k]||'')}" ${profile[k]?'':'style="border-color:var(--warn)"'}>`).join('')}
+  <button class="btn ghost" onclick="saveFormPrep()">Details save karo</button>
+  <h2 class="sec">Asal form site</h2>
+  <p class="mut">Sach ye hai: app abhi JPU site ke andar khud form submit nahi karta. Site khulegi, wahan <b>login aur payment OTP aapka lagega</b> — captcha/payment hamesha aap khud karoge, PIN/OTP kisi ko mat do. Details yahan se ek-tap copy karke bharo.</p>
+  ${need.filter(([k])=>profile[k]).map(([k,l])=>`<div class="copyrow"><input readonly value="${esc(profile[k])}"><button class="btn ghost" onclick="navigator.clipboard.writeText('${esc(profile[k]).replace(/'/g,"\\'")}');this.textContent='Copy ✓'">${l} copy</button></div>`).join('')}
+  <p style="display:flex;flex-direction:column;gap:8px">
+  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn" style="width:100%">JPU Exam Form site kholo</button></a>
+  <a href="https://www.jpv.ac.in/notification/categories/examination" target="_blank"><button class="btn ghost" style="width:100%">JPU exam notices dekho</button></a>
+  <button class="btn ghost" onclick="closeSheet()">Band karo</button></p>`);
+}
+async function saveFormPrep(){
+  for(const k of ['name','rollNumber','registrationNumber','dob','college','subjects'])
+    profile[k]=$('#fp-'+k).value||null;
+  localStorage.setItem('jpuProfile',JSON.stringify(profile));
+  await api('/api/profile',{method:'PUT',body:profile});formPrep();alert('Details save ho gayi ✓');
 }
 
 /* ---------- Exam Form Helper ---------- */
@@ -486,6 +563,9 @@ function examHelper(){
   openSheet(`<h2 class="sec">📝 Exam Form Helper</h2>
   ${backs.length?`<div class="banner">⚠️ Back paper: ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}.
    Us semester ka form aane par ye bharna hoga.</div>`:''}
+  <div class="banner">🔔 <b>JPU website watch:</b> ${watch?`aakhri check ${fmtTime(watch.checkedAt)}, ${watch.notices.length} exam notice mile. Naya exam-form notice aate hi app khulne par popup aayega.`:'check ho rahi hai…'}
+  <br><button class="btn ghost" style="margin-top:8px" onclick="loadWatch().then(()=>examHelper())">Abhi dobara check karo</button></div>
+  <button class="btn" onclick="formPrep()">📝 Form bharne ki taiyaari (details bhari hui)</button>
   <label>Naam</label><input id="pName" value="${esc(profile.name||'')}">
   <label>Roll Number</label><input id="pRoll" value="${esc(profile.rollNumber||'')}">
   <label>Registration Number</label><input id="pReg" value="${esc(profile.registrationNumber||'')}">

@@ -11,8 +11,9 @@ const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const FILES = path.join(DATA, 'files');
 fs.mkdirSync(FILES, { recursive: true });
 const DBF = path.join(DATA, 'db.json');
-let db = { documents: [], profile: {} };
-try { db = JSON.parse(fs.readFileSync(DBF, 'utf8')); } catch {}
+let db = { documents: [], profile: {}, watch: { checkedAt: null, notices: [], seen: [] } };
+try { db = { documents: [], profile: {}, watch: { checkedAt: null, notices: [], seen: [] }, ...JSON.parse(fs.readFileSync(DBF, 'utf8')) }; } catch {}
+db.watch = db.watch || { checkedAt: null, notices: [], seen: [] };
 const saveDb = () => fs.writeFileSync(DBF, JSON.stringify(db));
 const ACCESS_KEY = process.env.APP_ACCESS_KEY || '';
 const PORT = process.env.PORT || 3000;
@@ -41,6 +42,8 @@ Reply with ONLY a JSON object, no other text:
 {"docType":"Admit Card|Marksheet|Registration Slip|Fee Receipt|Exam Form|Payment Slip|Aadhaar Card|PAN Card|Voter ID|Birth Certificate|Other",
 "semester": <1-8 or null>, "session":"e.g. 2025-29 or null", "title":"short title",
 "name":null,"rollNumber":null,"registrationNumber":null,"examCentre":null,"dob":null,
+"course":"B.Sc/B.A/B.Com or null","college":null,"subjects":["subject names printed on document"],
+"result":"PASS/FAIL or null",
 "backPapers":["subject names failed/back, empty if none or not a marksheet"],
 "confidence":0.0-1.0, "readable":true}
 Rules: personal ID cards (Aadhaar/PAN/Voter ID/Birth Certificate) have semester null.
@@ -109,6 +112,49 @@ async function classify(imageDataUrl) {
   throw new Error(geminiErr || ('Pehchan nahi hui (' + lastErr + ') — photo saaf karke dobara try karo'));
 }
 
+
+// Document se nikli details profile me yaad rakho — agli baar form me khud bharegi
+function mergeDetails(src) {
+  const prof = db.profile = db.profile || {};
+  for (const k of ['name','rollNumber','registrationNumber','dob','college','session','examCentre'])
+    if (src[k] && !prof[k]) prof[k] = src[k];
+  if (src.course && !prof.course) prof.course = src.course;
+  if (Array.isArray(src.subjects) && src.subjects.length && !prof.subjects)
+    prof.subjects = src.subjects.join(', ');
+  if (Array.isArray(src.backPapers) && src.backPapers.length) {
+    prof.backPapers = prof.backPapers || [];
+    for (const paper of src.backPapers)
+      if (!prof.backPapers.some(b => b.paper === paper && b.semester === (src.semester ?? null)))
+        prof.backPapers.push({ semester: src.semester ?? null, paper, formNeeded: true });
+  }
+  if (src.result) prof.lastResult = src.result;
+}
+
+// ---- JPU website watch: exam form notice/link khula ya nahi ----
+const WATCH_URLS = ['https://www.jpv.ac.in/notification/categories/examination', 'https://www.jpv.ac.in/'];
+async function checkJpuWatch() {
+  const found = new Map();
+  for (const u of WATCH_URLS) {
+    try {
+      const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(25000) });
+      if (!r.ok) continue;
+      const html = await r.text();
+      for (const m of html.matchAll(/href="(https:\/\/www\.jpv\.ac\.in\/post\/[a-z0-9-]+)"/gi)) {
+        const slug = m[1].split('/post/')[1];
+        if (/exam|form/.test(slug)) found.set(m[1], slug.replace(/-/g, ' '));
+      }
+    } catch (e) { console.error('JPU watch fetch failed', u, String(e.message || e)); }
+  }
+  const notices = [...found].map(([url, title]) => ({ url, title }));
+  const seen = new Set(db.watch.seen || []);
+  const fresh = notices.filter(n => !seen.has(n.url));
+  db.watch = { checkedAt: Date.now(), notices, seen: [...seen, ...fresh.map(n => n.url)],
+    newUrls: fresh.map(n => n.url) };
+  saveDb();
+  return db.watch;
+}
+setInterval(() => { checkJpuWatch().catch(() => {}); }, 6 * 60 * 60 * 1000);
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
@@ -140,8 +186,10 @@ const server = http.createServer(async (req, res) => {
         title: body.title || body.docType || 'Document', session: body.session || null,
         name: body.name || null, rollNumber: body.rollNumber || null,
         registrationNumber: body.registrationNumber || null, examCentre: body.examCentre || null,
-        backPapers: Array.isArray(body.backPapers) ? body.backPapers : [] };
-      db.documents.unshift(doc); saveDb();
+        backPapers: Array.isArray(body.backPapers) ? body.backPapers : [],
+        dob: body.dob || null, course: body.course || null, college: body.college || null,
+        subjects: Array.isArray(body.subjects) ? body.subjects : [], result: body.result || null };
+      db.documents.unshift(doc); mergeDetails(doc); saveDb();
       const { file, ...pub } = doc; return send(res, 201, pub);
     }
 
@@ -169,8 +217,19 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/profile' && req.method === 'GET') return send(res, 200, db.profile || {});
     if (p === '/api/profile' && req.method === 'PUT') {
-      db.profile = JSON.parse((await readBody(req)).toString()); saveDb();
+      db.profile = { ...(db.profile || {}), ...JSON.parse((await readBody(req)).toString()) }; saveDb();
       return send(res, 200, db.profile);
+    }
+    if (p === '/api/watch' && req.method === 'GET') {
+      const stale = !db.watch.checkedAt || Date.now() - db.watch.checkedAt > 6 * 60 * 60 * 1000;
+      if (stale || url.searchParams.get('force')) { try { await checkJpuWatch(); } catch {} }
+      const newSet = new Set(db.watch.newUrls || []);
+      return send(res, 200, { checkedAt: db.watch.checkedAt,
+        notices: (db.watch.notices || []).map(n => ({ ...n, isNew: newSet.has(n.url) })),
+        formSite: 'https://jpv.bihar-ums.com/' });
+    }
+    if (p === '/api/watch/ack' && req.method === 'POST') {
+      db.watch.newUrls = []; saveDb(); return send(res, 200, { ok: true });
     }
     if (p.startsWith('/api/')) return send(res, 404, { error: 'not-found' });
 
