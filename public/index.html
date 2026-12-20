@@ -3,44 +3,74 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JPU Student</title>
 <style>
-:root{--blue:#1d4ed8;--blue2:#2563eb;--bg:#f4f7ff;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#dbe4f5;--ok:#16a34a;--warn:#d97706}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:76px}
-header{background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff;padding:16px;display:flex;gap:12px;align-items:center;position:sticky;top:0;z-index:5}
-header .logo{width:44px;height:44px;background:#fff;border-radius:12px;display:grid;place-items:center;font-size:24px}
-header h1{font-size:19px;margin:0}header p{margin:2px 0 0;font-size:12px;opacity:.9}
-main{padding:14px;max-width:720px;margin:auto}
-.bigcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer;box-shadow:0 2px 10px rgba(29,78,216,.06)}
-.bigcard .ic{font-size:34px}.bigcard h2{margin:0 0 4px;font-size:18px}.bigcard p{margin:0;color:var(--mut);font-size:13px}
+:root{--blue:#0b3fa8;--blue2:#1559d6;--navy:#0a2472;--bg:#f3f6fd;--card:#fff;--ink:#0d1b3e;--mut:#5b6b8c;--line:#e2e9f7;--ok:#16a34a;--warn:#d97706;--green:#22a35a}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+header{background:transparent;color:var(--ink);padding:18px 16px 6px;display:flex;gap:12px;align-items:center;max-width:720px;margin:auto}
+header .logo{width:52px;height:52px;background:linear-gradient(145deg,var(--navy),var(--blue2));color:#fff;border-radius:50%;display:grid;place-items:center;font-size:24px;box-shadow:0 4px 14px rgba(11,63,168,.35);flex:none}
+header h1{font-size:21px;margin:0;color:var(--navy)}header p{margin:1px 0 0;font-size:12px;color:var(--mut)}
+main{padding:8px 16px 16px;max-width:720px;margin:auto}
+.hello{font-size:15px;color:var(--blue);font-weight:600;margin:14px 0 2px}
+.bigq{font-size:27px;font-weight:800;color:var(--navy);margin:0 0 4px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.bigcard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer;box-shadow:0 3px 14px rgba(13,27,62,.06)}
+.bigcard.dark{background:linear-gradient(135deg,var(--navy),var(--blue2));color:#fff;border:0}
+.bigcard .ic{width:56px;height:56px;border-radius:16px;background:#e7eefc;display:grid;place-items:center;font-size:28px;flex:none}
+.bigcard.dark .ic{background:#fff}
+.bigcard h2{margin:0 0 3px;font-size:19px}.bigcard p{margin:0;color:var(--mut);font-size:13px}
+.bigcard.dark p{color:#c9d9fb}
+.pill{display:inline-block;margin-top:10px;background:rgba(255,255,255,.18);color:#fff;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600}
+.pill.light{background:#e7eefc;color:var(--blue)}
+.chev{margin-left:auto;width:32px;height:32px;border-radius:50%;background:#eef3fd;color:var(--blue);display:grid;place-items:center;font-weight:800;flex:none}
+.bigcard.dark .chev{background:rgba(255,255,255,.2);color:#fff}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.folder{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer}
-.folder .ic{font-size:28px}.folder h3{margin:8px 0 2px;font-size:15px}.folder p{margin:0;color:var(--mut);font-size:12px}
-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:5}
-nav button{flex:1;background:none;border:0;padding:10px 0 12px;font-size:12px;color:var(--mut);cursor:pointer}
-nav button.on{color:var(--blue);font-weight:700}nav .nic{display:block;font-size:20px}
-.btn{background:var(--blue);color:#fff;border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.folder{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;cursor:pointer;box-shadow:0 3px 12px rgba(13,27,62,.05)}
+.folder .ic{font-size:40px;line-height:1}.folder h3{margin:8px 0 2px;font-size:16px;color:var(--navy)}.folder p{margin:0;color:var(--mut);font-size:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
+.chip{flex:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer}
+.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.subj{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:12px 0;box-shadow:0 3px 14px rgba(13,27,62,.06)}
+.subj .top{display:flex;gap:14px;align-items:center}
+.subj .ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:28px;color:#fff;flex:none}
+.subj h2{margin:0;font-size:19px;color:var(--navy)}.subj p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.code{font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px;vertical-align:2px}
+.ring{margin-left:auto;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--navy);flex:none}
+.ring i{width:46px;height:46px;background:#fff;border-radius:50%;display:grid;place-items:center;font-style:normal}
+.progress{height:8px;background:#e6ecf8;border-radius:8px;overflow:hidden;margin:14px 0 10px}.progress i{display:block;height:100%;background:var(--blue);border-radius:8px}
+.subj .foot{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px}
+.cont{margin-left:auto;background:var(--blue);color:#fff;border:0;border-radius:20px;padding:9px 20px;font-size:14px;font-weight:700;cursor:pointer}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;padding:9px 0 11px;font-size:12px;color:var(--mut);cursor:pointer}
+nav button.on{color:var(--blue);font-weight:700}nav .nic{display:block;font-size:21px}
+nav button.on .nic{filter:none}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:14px;padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer}
 .btn.ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}
 .btn:disabled{opacity:.5}
-.fab{position:fixed;right:18px;bottom:92px;width:60px;height:60px;border-radius:50%;background:var(--blue);color:#fff;font-size:30px;border:0;box-shadow:0 6px 18px rgba(29,78,216,.4);cursor:pointer;z-index:6}
-.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;display:flex;gap:12px;align-items:center;cursor:pointer}
+.fab{position:fixed;right:18px;bottom:100px;width:60px;height:60px;border-radius:50%;background:var(--blue);color:#fff;font-size:30px;border:0;box-shadow:0 8px 20px rgba(11,63,168,.45);cursor:pointer;z-index:6}
+.upbar{display:flex;gap:12px;margin:14px 0}
+.upbar button{flex:1;border:0;border-radius:16px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(13,27,62,.12)}
+.upbar .cam{background:var(--blue);color:#fff}.upbar .gal{background:var(--navy);color:#fff}
+.row{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px;margin:10px 0;display:flex;gap:12px;align-items:center;cursor:pointer;box-shadow:0 2px 10px rgba(13,27,62,.04)}
 .row img{width:52px;height:52px;object-fit:cover;border-radius:10px;background:#e8eefc}
-.row h3{margin:0 0 2px;font-size:15px}.row p{margin:0;color:var(--mut);font-size:12px}
+.row h3{margin:0 0 2px;font-size:15px;color:var(--navy)}.row p{margin:0;color:var(--mut);font-size:12px}
+.play{width:46px;height:46px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:17px;flex:none}
+.play.done{background:var(--green)}
 .tag{display:inline-block;background:#e0eaff;color:var(--blue);border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
 .tag.done{background:#dcfce7;color:var(--ok)}.tag.back{background:#fef3c7;color:var(--warn)}
-input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:15px;margin:6px 0 12px;background:#fff}
+input,select,textarea{width:100%;padding:13px;border:1px solid var(--line);border-radius:14px;font-size:15px;margin:6px 0 12px;background:#fff;color:var(--ink)}
 label{font-size:13px;font-weight:600;color:var(--mut)}
-.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;place-items:end center;z-index:20}
-.modal.open{display:grid}.sheet{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px}
-.banner{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:14px;padding:12px;margin:12px 0;font-size:14px}
-video{width:100%;border-radius:14px;background:#000}
-.progress{height:8px;background:#e2e8f0;border-radius:8px;overflow:hidden}.progress i{display:block;height:100%;background:var(--blue)}
+.modal{position:fixed;inset:0;background:rgba(10,20,50,.55);display:none;place-items:end center;z-index:20}
+.modal.open{display:grid}.sheet{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px}
+.banner{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:16px;padding:13px;margin:12px 0;font-size:14px}
+video{width:100%;border-radius:16px;background:#000}
 .mut{color:var(--mut);font-size:13px}.hidden{display:none}
 .viewer img{width:100%;border-radius:12px;transition:transform .2s}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .kv b{text-align:right;word-break:break-all}
 .copyrow{display:flex;gap:8px;align-items:center}.copyrow input{margin:6px 0}
-h2.sec{font-size:17px;margin:18px 0 6px}
+h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
+.pagetitle{font-size:26px;font-weight:800;color:var(--navy);margin:10px 0 2px}
 </style></head><body>
-<header><div class="logo">🎓</div><div><h1>JPU Student</h1><p>Course + Mere Documents · B.Sc. Botany</p></div></header>
+<header><div class="logo">🎓</div><div><h1>JPU Student</h1><p>Jai Prakash University<br>Padhai · Course · Documents</p></div></header>
 <main id="app"></main>
 <button class="fab hidden" id="fab" title="Document upload karo">+</button>
 <nav>
@@ -50,6 +80,7 @@ h2.sec{font-size:17px;margin:18px 0 6px}
 </nav>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <input type="file" id="filePick" accept="image/*,application/pdf" class="hidden">
+<input type="file" id="camPick" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="slipPick" accept="image/*,application/pdf" class="hidden">
 
 <script>
@@ -83,30 +114,54 @@ function render(){
   if(tab==='home')return home(); if(tab==='course')return courseView(); docsView();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;folder=null;subject=null;render()});
-$('#fab').onclick=()=>$('#filePick').click();
+$('#fab').onclick=uploadChoice;
+function uploadChoice(){openSheet(`<h2 class="sec">Document dalo</h2><p class="mut">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega. Pehchan na ho to khud bharne ka option aayega.</p><div class="upbar"><button class="cam" onclick="closeSheet();document.querySelector('#camPick').click()">📷 Photo khincho</button><button class="gal" onclick="closeSheet();document.querySelector('#filePick').click()">🖼️ Gallery se chuno</button></div><button class="btn ghost" onclick="closeSheet()">Band karo</button>`)}
+$('#camPick').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)handleFile(f)};
 
 function home(){
   const p=prog(), done=course.lectures.filter(l=>p[l.id]?.done).length;
   const backs=backPapers();
+  const next=course.lectures.find(l=>!p[l.id]?.done);
   app.innerHTML=`
+  <p class="hello">Namaste, Student 👋</p>
+  <h2 class="bigq">Kya padhna hai aaj?</h2>
+  <p class="sub">Course aur saare documents ek jagah.</p>
   ${backs.length?`<div class="banner">⚠️ <b>Back paper dhyaan do:</b> ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}.
   Jab us semester ka exam form aaye to ye form bharna hoga. Documents me jaakar Exam Form Helper kholo.</div>`:''}
-  <div class="bigcard" onclick="tab='course';render()"><div class="ic">📚</div><div>
-    <h2>Course</h2><p>Botany MJC-1 · Physics MIC-1 — ${done}/${course.lectures.length} lectures complete</p></div></div>
+  <div class="bigcard dark" onclick="tab='course';render()"><div class="ic">📖</div><div>
+    <h2>Course</h2><p>Botany MJC-1, Physics MIC-1 lectures</p>
+    <span class="pill">▶ ${course.lectures.length} Lectures Available</span></div><div class="chev">›</div></div>
   <div class="bigcard" onclick="tab='docs';render()"><div class="ic">🗂️</div><div>
-    <h2>Mere Documents</h2><p>Semester 1–8 + Personal Details — kul ${docs.length} document</p></div></div>
-  <div class="bigcard" onclick="examHelper()"><div class="ic">📝</div><div>
-    <h2>Exam Form Helper</h2><p>Saved detail se form bharna aasan — captcha aur payment tum khud karoge</p></div></div>`;
+    <h2>Mere Documents</h2><p>Semester 1–8 documents</p>
+    <span class="pill light">📁 ${docs.length} Files</span></div><div class="chev">›</div></div>
+  <h2 class="sec">Aaj ki Class</h2>
+  ${next?`<div class="row" onclick="tab='course';subject='${next.subject}';playLecture('${next.id}')">
+    <div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7f6ec;display:grid;place-items:center;font-size:24px">${next.subject.startsWith('Botany')?'🌿':'⚛️'}</div>
+    <div style="flex:1"><h3>${next.subject}</h3><p>Lecture ${next.n}: ${esc(next.title)} · ${fmtDur(next.durationSec)} min</p></div>
+    <button class="btn" style="border-radius:20px">Padho ›</button></div>`
+  :'<div class="row"><div style="flex:1"><h3>Sab lectures complete 🎉</h3><p>Revision ke liye Course kholo</p></div></div>'}
+  <div class="row" onclick="examHelper()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:24px">🎓</div>
+    <div style="flex:1"><h3>Semester 1 Active</h3><p>${done}/${course.lectures.length} lectures complete · Exam Form Helper</p>
+    <div class="progress"><i style="width:${course.lectures.length?done/course.lectures.length*100:0}%"></i></div></div><div class="chev">›</div></div>`;
 }
 
 function courseView(){
   const p=prog();
   if(!subject){
-    app.innerHTML='<h2 class="sec">Semester 1 · Subject chuno</h2>'+course.subjects.map(s=>{
+    app.innerHTML=`<h2 class="pagetitle">Course</h2><p class="sub">Botany + Physics · Semester 1</p>
+    <div class="chips">${[1,2,3,4,5,6,7,8].map(n=>`<button class="chip ${n===1?'on':''}" ${n>1?'onclick="alert(\'Semester '+n+' ka course baad me aayega\')"':''}>Semester ${n}</button>`).join('')}</div>`
+    +course.subjects.map(s=>{
       const ls=course.lectures.filter(l=>l.subject===s), d=ls.filter(l=>p[l.id]?.done).length;
-      return `<div class="bigcard" onclick="subject='${s}';render()"><div class="ic">${s.startsWith('Botany')?'🌿':'⚛️'}</div>
-      <div style="flex:1"><h2>${s}</h2><p>${d}/${ls.length} lectures complete</p>
-      <div class="progress"><i style="width:${ls.length?d/ls.length*100:0}%"></i></div></div></div>`}).join('');
+      const pct=ls.length?Math.round(d/ls.length*100):0, bot=s.startsWith('Botany');
+      const col=bot?'var(--green)':'var(--blue)';
+      return `<div class="subj"><div class="top">
+      <div class="ic" style="background:${bot?'linear-gradient(145deg,#1e9e52,#34c46e)':'linear-gradient(145deg,var(--blue),var(--blue2))'}">${bot?'🌿':'⚛️'}</div>
+      <div><h2>${s.split(' ')[0]} <span class="code" style="background:${bot?'#dcf5e3':'#e0eaff'};color:${bot?'#177245':'var(--blue)'}">${s.split(' ').slice(1).join(' ')}</span></h2>
+      <p>${bot?'Major Core Course':'Minor Core Course'} · Semester 1</p></div>
+      <div class="ring" style="background:conic-gradient(${col} ${pct*3.6}deg,#e6ecf8 0)"><i>${pct}%</i></div></div>
+      <div class="progress"><i style="width:${pct}%;background:${col}"></i></div>
+      <div class="foot"><span>${d} of ${ls.length} Lectures Complete</span>
+      <button class="cont" onclick="subject='${s}';render()">Continue ›</button></div></div>`}).join('');
     return;
   }
   const ls=course.lectures.filter(l=>l.subject===subject);
@@ -114,7 +169,7 @@ function courseView(){
   app.innerHTML=`<button class="btn ghost" onclick="subject=null;render()">← Subject</button>
    <h2 class="sec">${subject}</h2>`+ls.map(l=>{
     const head=l.unit!==lastUnit?`<h2 class="sec">${l.unit}</h2>`:'';lastUnit=l.unit;
-    return head+`<div class="row" onclick="playLecture('${l.id}')"><div style="font-size:26px">${p[l.id]?.done?'✅':'▶️'}</div>
+    return head+`<div class="row" onclick="playLecture('${l.id}')"><div class="play ${p[l.id]?.done?'done':''}">${p[l.id]?.done?'✓':'▶'}</div>
     <div style="flex:1"><h3>Lecture ${l.n}: ${esc(l.title)}</h3><p>${fmtDur(l.durationSec)} min</p></div>
     ${p[l.id]?.done?'<span class="tag done">Complete</span>':''}</div>`}).join('');
 }
@@ -134,16 +189,20 @@ function playLecture(id){
 function docsView(){
   if(folder===null){
     const count=s=>docs.filter(d=>s==='personal'?d.section==='personal':d.semester===s).length;
-    app.innerHTML=`<input id="q" placeholder="🔍 Document search karo (admit, marksheet, roll no...)">
+    const FOLD=['🟨','🟦','🟩','🟪','🟧','🟦','🟩','🟨'];
+    app.innerHTML=`<h2 class="pagetitle">Mere Documents</h2><p class="sub">Semester-wise saare files yahan</p>
+    <input id="q" placeholder="🔍 Search documents...">
     <div id="searchOut"></div>
-    <h2 class="sec">Semester folder</h2><div class="grid">
+    <div class="upbar"><button class="cam" onclick="document.querySelector('#camPick').click()">📷 Photo khincho</button>
+    <button class="gal" onclick="document.querySelector('#filePick').click()">⬆️ Upload karo</button></div>
+    <p class="mut" style="margin-top:-6px">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega.</p>
+    <div class="grid" style="margin-top:14px">
     ${[1,2,3,4,5,6,7,8].map(s=>`<div class="folder" onclick="folder=${s};render()"><div class="ic">📁</div>
-      <h3>Semester ${s}</h3><p>${count(s)} document</p></div>`).join('')}</div>
-    <h2 class="sec">Personal</h2>
-    <div class="folder" onclick="folder='personal';render()"><div class="ic">🪪</div>
-      <h3>Personal Details</h3><p>Aadhaar · PAN · Voter ID · Janm Praman Patra — ${count('personal')} document</p></div>
+      <h3>Semester ${s}</h3><p>${count(s)} Files</p></div>`).join('')}</div>
+    <div class="bigcard" onclick="folder='personal';render()"><div class="ic">🪪</div><div>
+      <h2>Personal Details</h2><p>Aadhaar, PAN, Voter ID aur more — ${count('personal')} Files</p></div><div class="chev">›</div></div>
     <div class="bigcard" onclick="examHelper()"><div class="ic">📝</div><div><h2>Exam Form Helper</h2>
-      <p>Form bharo, payment slip semester me save karo</p></div></div>`;
+      <p>Form bharo, payment slip semester me save karo</p></div><div class="chev">›</div></div>`;
     $('#q').oninput=e=>{const q=e.target.value.trim().toLowerCase();
       $('#searchOut').innerHTML=q?docs.filter(d=>JSON.stringify(d).toLowerCase().includes(q)).map(docRow).join('')||'<p class="mut">Kuch nahi mila</p>':''};
     return;
