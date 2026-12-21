@@ -890,7 +890,7 @@ public class MainActivity extends Activity {
         content.addView(Ui.spacer(this, 18));
         addScannerBox(content, total);
         content.addView(Ui.spacer(this, 10));
-        if (payshotName != null)
+        if (payShotBytes != null)
             content.addView(Ui.text(this, "✓ Payment screenshot chuna gaya hai",
                     14, Ui.GREEN, true));
         Button shot = Ui.button(this, "📷 Payment screenshot lagayen", false);
@@ -905,12 +905,11 @@ public class MainActivity extends Activity {
         paid.setOnClickListener(v -> {
             JSONObject body = new JSONObject();
             try {
-                if (payshotBytes != null) {
-                    body.put("screenshot", dataUrl(payshotMime, payshotBytes));
-                    body.put("screenshotName", payshotName == null ? "payment.jpg" : payshotName);
+                if (payShotBytes != null) {
+                    body.put("screenshotDataUrl", Store.dataUrl(payShotMime, payShotBytes));
                 }
             } catch (Exception ignored) {}
-            flowCall("/api/form-flow/payment", body);
+            flowCall("/api/form-flow/payment", body, "Dhanyavaad Sir ✓ Paisa confirm ho raha hai. Admin confirm karega, tab form bhara jayega.");
         });
         content.addView(paid);
         content.addView(Ui.text(this,
