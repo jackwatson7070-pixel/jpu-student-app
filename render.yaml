@@ -18,3 +18,9 @@ services:
       # khulega. Value ONLY Render dashboard env vars me dalen, code me nahi.
       - key: ADMIN_EMAIL
         sync: false
+      # Supabase permanent data (01trader wala account): project URL +
+      # service key ONLY Render dashboard env vars me dalen, code me nahi.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false

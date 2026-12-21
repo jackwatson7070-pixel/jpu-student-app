@@ -31,14 +31,94 @@ let db = { watch: raw.watch || { checkedAt: null, notices: [], seen: [] },
   // Admin setting: owner ki ek hi UPI ID (admin panel se badalti hai)
   admin: raw.admin || { upiId: null, upiName: null, updatedAt: null },
   // Checking ke logs (user ke personal logs nahi, sirf system/checking)
-  watchLog: Array.isArray(raw.watchLog) ? raw.watchLog.slice(-200) : [] };
+  watchLog: Array.isArray(raw.watchLog) ? raw.watchLog.slice(-200) : [],
+  // Document files ke bytes (base64): server disk temporary hai, isliye
+  // file bhi db ke saath Supabase par jati hai — deploy/reset se nahi mitti.
+  files: (raw.files && typeof raw.files === 'object') ? raw.files : {} };
 if (!db.accounts.legacy && (raw.documents || raw.profile || raw.formFlow || raw.shops)) {
   db.accounts.legacy = { id: 'legacy', documents: raw.documents || [], profile: raw.profile || {},
     formFlow: raw.formFlow || { status: 'not_started' }, shops: raw.shops || [],
     googleSub: null, googleEmail: null, googleName: null, tokenHashes: [], createdAt: Date.now() };
 }
 db.watch = db.watch || { checkedAt: null, notices: [], seen: [] };
-const saveDb = () => { fs.writeFileSync(DBF, JSON.stringify(db)); scheduleDriveSync(); };
+/* ---------- Supabase: asal permanent jagah ----------
+   Saara data (profile, documents+files, reminder, form status, orders,
+   admin UPI, checking logs) Supabase ki jpu_state table me save hota hai.
+   Render disk temporary hai — deploy/reset par local db mit sakta hai,
+   par server khulte hi Supabase se data wapas aa jata hai.
+   Keys sirf Render env me: SUPABASE_URL + SUPABASE_SERVICE_KEY.
+   Service key server par hi rehti hai, app/browser ko kabhi nahi jati. */
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+const SUPABASE_KEY = (process.env.SUPABASE_SERVICE_KEY
+  || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const supabaseConfigured = () => !!(SUPABASE_URL && SUPABASE_KEY);
+const supaState = { ok: null, lastSavedAt: null, lastLoadedAt: null, error: null };
+async function supaFetch(pathQ, opts = {}) {
+  const r = await fetch(SUPABASE_URL + '/rest/v1/' + pathQ, {
+    ...opts,
+    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY,
+      'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  if (!r.ok) throw new Error('supabase-' + r.status);
+  return r;
+}
+let supaTimer = null, supaSaving = false, supaDirty = false;
+async function supaSaveNow() {
+  if (!supabaseConfigured()) return;
+  if (supaSaving) { supaDirty = true; return; }
+  supaSaving = true;
+  try {
+    await supaFetch('jpu_state', { method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ id: 'main', data: db,
+        updated_at: new Date().toISOString() }) });
+    supaState.ok = true; supaState.error = null;
+    supaState.lastSavedAt = Date.now();
+  } catch (e) {
+    supaState.ok = false; supaState.error = String(e.message || e);
+    console.error('Supabase save fail:', supaState.error);
+  } finally {
+    supaSaving = false;
+    if (supaDirty) { supaDirty = false; scheduleSupaSave(); }
+  }
+}
+function scheduleSupaSave() {
+  if (!supabaseConfigured()) return;
+  if (supaTimer) clearTimeout(supaTimer);
+  supaTimer = setTimeout(() => { supaTimer = null; supaSaveNow(); }, 1200);
+}
+/* Server khulte hi: Supabase me data hai to wahi asal hai (local disk
+   reset ho chuka ho sakta hai). Supabase khaali hai to local/Drive/phone
+   se aaya purana data pehli baar Supabase me chala jata hai (migration). */
+async function supaLoad() {
+  if (!supabaseConfigured()) return;
+  try {
+    const r = await supaFetch('jpu_state?id=eq.main&select=data');
+    const rows = await r.json();
+    if (rows && rows[0] && rows[0].data && rows[0].data.accounts) {
+      const remote = rows[0].data;
+      db = { watch: remote.watch || db.watch, accounts: remote.accounts || {},
+        oauthStates: remote.oauthStates || {},
+        admin: remote.admin || db.admin,
+        watchLog: Array.isArray(remote.watchLog) ? remote.watchLog.slice(-200) : [],
+        files: (remote.files && typeof remote.files === 'object') ? remote.files : {} };
+      supaState.ok = true; supaState.error = null;
+      supaState.lastLoadedAt = Date.now();
+      try { fs.writeFileSync(DBF, JSON.stringify(db)); } catch {}
+      console.log('Supabase se data load ho gaya');
+    } else {
+      console.log('Supabase khaali hai — purana data migration me ja raha hai');
+      await supaSaveNow();
+    }
+  } catch (e) {
+    supaState.ok = false; supaState.error = String(e.message || e);
+    console.error('Supabase load fail, local data se chalenge:', supaState.error);
+  }
+}
+const saveDb = () => {
+  try { fs.writeFileSync(DBF, JSON.stringify(db)); } catch {}
+  scheduleSupaSave();
+  scheduleDriveSync();
+};
 const ACCESS_KEY = (process.env.APP_ACCESS_KEY || '').trim(); // sirf purane app ke restore ke liye
 // Admin kaun hai: sirf Render env ADMIN_EMAIL me likha email. Code/repo me
 // email hardcode nahi hota. Server par check hota hai — app me chhupana
@@ -843,6 +923,8 @@ function saveUploadedDoc(acct, dataUrl, meta) {
   const ext = m[1] === 'application/pdf' ? '.pdf' : m[1].includes('png') ? '.png' : '.jpg';
   const id = crypto.randomUUID();
   fs.writeFileSync(path.join(FILES, id + ext), Buffer.from(m[2], 'base64'));
+  db.files = db.files || {};
+  db.files[id + ext] = m[2]; // Supabase ke saath jayega, reset se nahi mitega
   const doc = { id, file: id + ext, mime: m[1], createdAt: Date.now(),
     docType: meta.docType || 'Other', semester: meta.semester ?? null,
     section: meta.semester ? 'semester' : 'personal',
@@ -869,6 +951,8 @@ const server = http.createServer(async (req, res) => {
       keyRequired: false, googleConfigured: googleConfigured(),
       geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim(),
       adminConfigured: adminConfigured(), upiConfigured: !!db.admin?.upiId,
+      supabaseConfigured: supabaseConfigured(), supabaseOk: supaState.ok,
+      supabaseLastSavedAt: supaState.lastSavedAt,
       schedule: { everyHours: 2, lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot(),
         sources: WATCH_SOURCES.map(s => s.source) } });
     if (p === '/api/auth/config') return send(res, 200, { googleConfigured: googleConfigured(),
@@ -1064,6 +1148,9 @@ const server = http.createServer(async (req, res) => {
             .find(d => d.id === target.formFlow?.paymentScreenshotDocId);
           if (!doc) return send(res, 404, { error: 'Screenshot nahi mila.' });
           const fp = path.join(FILES, doc.file);
+          if (!fs.existsSync(fp) && db.files && db.files[doc.file]) {
+            try { fs.writeFileSync(fp, Buffer.from(db.files[doc.file], 'base64')); } catch {}
+          }
           if (!fs.existsSync(fp)) return send(res, 404, { error: 'Screenshot file nahi mili.' });
           return send(res, 200, fs.readFileSync(fp), doc.mime || 'image/jpeg');
         }
@@ -1100,6 +1187,7 @@ const server = http.createServer(async (req, res) => {
       const ext = m[1] === 'application/pdf' ? '.pdf' : m[1].includes('png') ? '.png' : '.jpg';
       const id = crypto.randomUUID();
       fs.writeFileSync(path.join(FILES, id + ext), Buffer.from(m[2], 'base64'));
+      db.files = db.files || {}; db.files[id + ext] = m[2];
       const doc = { id, clientId: body.clientId || null, file: id + ext, mime: m[1], createdAt: body.createdAt || Date.now(),
         docType: body.docType || 'Other', semester: body.semester ?? null,
         section: body.section || (body.semester ? 'semester' : 'personal'),
@@ -1123,6 +1211,9 @@ const server = http.createServer(async (req, res) => {
       if (!doc) return send(res, 404, { error: 'not-found' });
       if (docMatch[2] && req.method === 'GET') {
         const fp = path.join(FILES, doc.file);
+        if (!fs.existsSync(fp) && db.files && db.files[doc.file]) {
+          try { fs.writeFileSync(fp, Buffer.from(db.files[doc.file], 'base64')); } catch {}
+        }
         if (!fs.existsSync(fp)) return send(res, 404, { error: 'file-missing' });
         return send(res, 200, fs.readFileSync(fp), doc.mime);
       }
@@ -1141,6 +1232,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'DELETE') {
         try { fs.unlinkSync(path.join(FILES, doc.file)); } catch {}
+        if (db.files) delete db.files[doc.file];
         acct.documents = acct.documents.filter(d => d.id !== doc.id);
         if (acct.profile?.backPapers) {
           const srcIds = [doc.clientId, doc.id].filter(Boolean);
@@ -1377,4 +1469,8 @@ const server = http.createServer(async (req, res) => {
     send(res, e.message === 'too-large' ? 413 : 500, { error: String(e.message || e) });
   }
 });
-server.listen(PORT, () => console.log('JPU Student server on', PORT));
+process.on('SIGTERM', async () => { try { await supaSaveNow(); } catch {} process.exit(0); });
+supaLoad().finally(() => {
+  server.listen(PORT, () => console.log('JPU Student server on', PORT,
+    supabaseConfigured() ? '(Supabase permanent data)' : '(local data)'));
+});
