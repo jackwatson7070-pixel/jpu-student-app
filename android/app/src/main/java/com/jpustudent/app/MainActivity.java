@@ -72,12 +72,12 @@ import java.util.concurrent.Executors;
  * JPU Student — poori native app (WebView nahi).
  * Home / Course / Documents, calendar reminder, onboarding,
  * document photo pehchan, form-flow, Meri Details.
- * Backend wahi server hai; JPU website check server par roz
- * 12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM IST par apne-aap hota hai.
+ * Backend wahi server hai; JPU website check backend me har 2 ghante
+ * apne-aap hota hai (check ke time app me nahi dikhaye jate).
  */
 public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 201, REQ_GALLERY = 202, REQ_SLIP = 203,
-            REQ_PAYSHOT = 204, REQ_RECEIPT = 205;
+            REQ_PAYSHOT = 204, REQ_RECEIPT = 205, REQ_SCANNER = 206;
 
     private Api api;
     private Store store;
@@ -116,6 +116,8 @@ public class MainActivity extends Activity {
     private byte[] payShotBytes; private String payShotMime = "image/jpeg";
     private byte[] receiptBytes; private String receiptMime = "image/jpeg";
     private Uri cameraUri;
+    private File cameraFile;
+    private boolean cameraHandled = true;
     private boolean pendingCropped = false;
 
     private interface BgTask { void run() throws Exception; }
@@ -162,6 +164,24 @@ public class MainActivity extends Activity {
         store = new Store(this);
         String savedCam = api.prefs().getString("cameraUri", "");
         if (!savedCam.isEmpty()) cameraUri = Uri.parse(savedCam);
+        String savedFile = api.prefs().getString("cameraFile", "");
+        if (!savedFile.isEmpty()) cameraFile = new File(savedFile);
+        // Camera khule rehne par kam RAM me app band ho gaya ho to photo file
+        // me pada hoga. Result na aaya ho to wahi photo utha lo — photo
+        // document me aana hi chahiye, gayab nahi hona chahiye.
+        if (cameraFile != null && cameraFile.exists() && cameraFile.length() > 8192) {
+            cameraHandled = false;
+            ui.postDelayed(() -> {
+                if (!cameraHandled && cameraFile != null && cameraFile.exists()
+                        && cameraFile.length() > 8192) {
+                    cameraHandled = true;
+                    Uri u = PhotoProvider.uriFor(cameraFile);
+                    cameraFile = null; cameraUri = null;
+                    api.prefs().edit().remove("cameraUri").remove("cameraFile").apply();
+                    handlePicked(u, null);
+                }
+            }, 2500);
+        }
         Notify.schedule(this);
         if (Build.VERSION.SDK_INT >= 33) {
             try { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 301); }
@@ -486,6 +506,144 @@ public class MainActivity extends Activity {
         async(this::syncManifest, null);
         render();
         if (!profileDone()) startOnboard(false);
+        else maybeLinkPopup(false);
+    }
+
+    // ---------- Formal popup: fail reminder permission / link aaya ----------
+    private void showFailPopup(List<String> labels, Integer sem) {
+        String list = String.join(", ", labels);
+        new AlertDialog.Builder(this)
+                .setTitle("Sir, ek zaroori baat")
+                .setMessage("Sir, aap " + list + " me fail hain. Aapko iska exam form "
+                        + "dobara bharna padega.\n\nKya aap mujhe permission dete hain ki jab "
+                        + "exam form ka link aaye, main aapko reminder kar dun?")
+                .setCancelable(false)
+                .setPositiveButton("Yes", (dlg, w) -> failConsent(true, labels, sem))
+                .setNegativeButton("No", (dlg, w) -> failConsent(false, labels, sem))
+                .show();
+    }
+
+    private void failConsent(boolean granted, List<String> labels, Integer sem) {
+        async(() -> {
+            JSONObject body = new JSONObject();
+            body.put("granted", granted);
+            JSONArray papers = new JSONArray();
+            for (String label : labels) {
+                JSONObject o = new JSONObject();
+                o.put("paper", label);
+                if (sem != null) o.put("semester", sem.intValue());
+                papers.put(o);
+            }
+            body.put("papers", papers);
+            JSONObject r = api.post("/api/reminder-consent", body);
+            if (r.has("backPapers")) profile.put("backPapers", r.optJSONArray("backPapers"));
+            saveProfileLocal();
+            ui.post(() -> {
+                updateBadge();
+                toast(granted
+                        ? "Dhanyavaad Sir ✓ Reminder save ho gaya hai. Link aate hi main aapko suchna dunga."
+                        : "Theek hai Sir, reminder save nahi kiya gaya hai.");
+            });
+        }, null, e -> toast("Reminder save nahi hua: " + friendly(e)));
+    }
+
+    private void maybeLinkPopup(boolean force) {
+        try {
+            JSONArray notices = watch == null ? null : watch.optJSONArray("notices");
+            if (notices == null) return;
+            java.util.Set<String> seen = new HashSet<>(
+                    api.prefs().getStringSet("linkPopupSeen", new HashSet<>()));
+            for (int i = 0; i < notices.length(); i++) {
+                JSONObject n = notices.optJSONObject(i);
+                if (n == null || !n.optBoolean("isNew") || !n.optBoolean("matched")) continue;
+                String url = n.optString("url");
+                if (!force && seen.contains(url)) continue;
+                seen.add(url);
+                api.prefs().edit().putStringSet("linkPopupSeen", seen).apply();
+                linkPopup(n);
+                return;
+            }
+            if (force) showFormFlow();
+        } catch (Exception ignored) {}
+    }
+
+    private void linkPopup(JSONObject n) {
+        new AlertDialog.Builder(this)
+                .setTitle("Sir, aapka link aa chuka hai")
+                .setMessage(n.optString("title") + "\n\nForm main bhar dun ya aap bharenge?"
+                        + "\n\nMain bharun to aapki saved details se form bhara jayega. "
+                        + "Login OTP / captcha aaye to wo aapka lagega — wo bypass nahi hoga.")
+                .setCancelable(false)
+                .setPositiveButton("Aap bhar dijiye", (dlg, w) -> linkChoice("company", n))
+                .setNegativeButton("Main khud bharunga", (dlg, w) -> linkChoice("self", n))
+                .show();
+    }
+
+    private void linkChoice(String choice, JSONObject n) {
+        ackWatch();
+        async(() -> {
+            JSONObject body = new JSONObject();
+            body.put("choice", choice);
+            body.put("noticeUrl", n.optString("url"));
+            flow = api.post("/api/form-flow/choice", body);
+            saveFlowLocal();
+            ui.post(() -> {
+                updateBadge();
+                if ("company".equals(choice)) paymentDialog();
+                else {
+                    toast("Theek hai Sir, aap khud bhar lijiye. Details app me save hain.");
+                    showHelper();
+                }
+            });
+        }, null, e -> toast(friendly(e)));
+    }
+
+    /** Payment screen: fee + fee ka 30% service charge, scanner ke saath. */
+    private void paymentDialog() {
+        int fee = flow == null ? 600 : flow.optInt("examFee", 600);
+        int svc = flow == null ? 180 : flow.optInt("serviceCharge", Math.round(fee * 0.30f));
+        int total = flow == null ? fee + svc : flow.optInt("total", fee + svc);
+        LinearLayout box = Ui.col(this);
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 4));
+        box.addView(Ui.text(this, "Form main bhar dunga. Pehle kul paisa scanner par bhej dijiye:", 14, Ui.INK, false));
+        box.addView(feeRow("Exam fee (university)", "₹" + fee));
+        box.addView(feeRow("Service charge (fee ka 30%)", "₹" + svc));
+        box.addView(feeRow("Kul dalna hai", "₹" + total));
+        String scanner = flow == null ? "" : flow.optString("scannerDataUrl");
+        if (!scanner.isEmpty() && scanner.contains(",")) {
+            try {
+                byte[] img = android.util.Base64.decode(
+                        scanner.substring(scanner.indexOf(',') + 1), android.util.Base64.DEFAULT);
+                Bitmap bmp = BitmapFactory.decodeByteArray(img, 0, img.length);
+                if (bmp != null) {
+                    ImageView iv = new ImageView(this);
+                    iv.setImageBitmap(bmp);
+                    iv.setAdjustViewBounds(true);
+                    box.addView(iv);
+                    box.addView(Ui.text(this, "Scanner scan karke ₹" + total + " bhej dijiye", 13, Ui.MUT, false));
+                }
+            } catch (Exception ignored) {}
+        } else {
+            box.addView(Ui.text(this, "▦  Scanner jald lagega", 17, Ui.NAVY, true));
+            box.addView(Ui.text(this,
+                    "Sir, apni QR photo bhej dijiye — scanner yahin lag jayega. "
+                            + "Tab tak paisa mat dalen, jhootha scanner nahi dikhaya jayega.",
+                    13, Ui.MUT, false));
+        }
+        Button up = Ui.button(this, "Scanner ki QR photo lagayen (admin)", false);
+        up.setOnClickListener(v -> openGallery(REQ_SCANNER));
+        box.addView(up);
+        box.addView(Ui.text(this,
+                "Paisa confirm hote hi aapki saved details se form bhara jayega. "
+                        + "Login OTP / captcha aaye to wo aapka lagega.", 12, Ui.MUT, false));
+        new AlertDialog.Builder(this)
+                .setTitle("Sir, paisa dalna hai")
+                .setView(box)
+                .setPositiveButton("✓ Maine paisa daal diya hai", (dlg, w) ->
+                        flowCall("/api/form-flow/payment", new JSONObject(),
+                                "Dhanyavaad Sir ✓ Paisa confirm ho raha hai."))
+                .setNegativeButton("Baad me", null)
+                .show();
     }
 
     private boolean profileDone() {
@@ -586,7 +744,13 @@ public class MainActivity extends Activity {
                 for (int j = 0; j < out.length(); j++) {
                     JSONObject x = out.getJSONObject(j);
                     if (basePaper(x.optString("paper")).equals(basePaper(o.optString("paper")))
-                            && x.optInt("semester", -1) == o.optInt("semester", -1)) dup = true;
+                            && x.optInt("semester", -1) == o.optInt("semester", -1)) {
+                        dup = true;
+                        // Phone backup se reminder permission wapas aaye to rakho
+                        if (o.has("reminderPermission") && !o.isNull("reminderPermission"))
+                            x.put("reminderPermission", o.optBoolean("reminderPermission"));
+                        if (o.has("consentAt")) x.put("consentAt", o.optLong("consentAt"));
+                    }
                 }
                 if (!dup) out.put(o);
             }
@@ -648,52 +812,13 @@ public class MainActivity extends Activity {
 
         List<String[]> backs = backPapers();
         JSONArray notices = watch == null ? null : watch.optJSONArray("notices");
+        // Reminder backend me save hai — baar-baar app me nahi dikhaya jayega.
+        // Sirf jab kaam ka link aa jaye tabhi calendar par naya kaam dikhega.
         if (notices != null) for (int i = 0; i < notices.length(); i++) {
             JSONObject n = notices.optJSONObject(i);
             if (n != null && n.optBoolean("isNew") && n.optBoolean("matched"))
-                items.add(new Rem("📢", Ui.RED_BG, "Exam form ka link khul gaya hai",
-                        n.optString("title") + " — kya aapko ye form bharna hai?", "form", true));
-        }
-        if (!backs.isEmpty()) {
-            // Central check me usi semester ka exam-form notice mil gaya to reminder ACTIVE,
-            // warna PRATIKSHA me — jhoothi taareekh kabhi nahi dikhayenge
-            java.util.Set<Integer> activeSems = new HashSet<>();
-            if (notices != null) for (int i = 0; i < notices.length(); i++) {
-                JSONObject n = notices.optJSONObject(i);
-                if (n != null && n.optBoolean("matched") && n.optBoolean("isExamForm")
-                        && !n.isNull("semester")) activeSems.add(n.optInt("semester"));
-            }
-            JSONArray srvRem = watch == null ? null : watch.optJSONArray("backPaperReminders");
-            if (srvRem != null) for (int i = 0; i < srvRem.length(); i++) {
-                JSONObject r = srvRem.optJSONObject(i);
-                if (r != null && "active".equals(r.optString("status")) && !r.isNull("semester"))
-                    activeSems.add(r.optInt("semester"));
-            }
-            StringBuilder sb = new StringBuilder();
-            boolean anyActive = false;
-            for (String[] b : backs) {
-                sb.append("Semester ").append(b[0] == null ? "?" : b[0])
-                        .append(": ").append(b[1]).append(", ");
-                try { if (b[0] != null && activeSems.contains(Integer.parseInt(b[0]))) anyActive = true; }
-                catch (Exception ignored) {}
-            }
-            if (anyActive) items.add(new Rem("📝", Ui.RED_BG,
-                    "आपका back-paper form भरना है — form खुल गया है",
-                    sb + "कृपया form-flow शुरू करें, details save करके आगे बढ़ें।", "form", true));
-            else items.add(new Rem("📝", Ui.WARN_BG,
-                    "Back-paper reminder — प्रतीक्षा में है",
-                    sb + "अगला form खुलने पर भरना है। Form खुलते ही calendar और notification में बताया जाएगा।",
-                    "form", false));
-        }
-        if (notices != null) {
-            int c = 0;
-            for (int i = 0; i < notices.length() && c < 3; i++) {
-                JSONObject n = notices.optJSONObject(i);
-                if (n != null && n.optBoolean("matched") && !n.optBoolean("isNew")) {
-                    items.add(new Rem("📄", Ui.SOFT, "JPU notice aapke kaam ka hai", n.optString("title"), "helper", false));
-                    c++;
-                }
-            }
+                items.add(new Rem("📢", Ui.RED_BG, "Sir, aapka link aa chuka hai",
+                        n.optString("title"), "link", true));
         }
         String[][] need = {{"name", "Naam"}, {"rollNumber", "Roll Number"},
                 {"registrationNumber", "Registration Number"}, {"dob", "Date of Birth"},
@@ -702,7 +827,7 @@ public class MainActivity extends Activity {
         for (String[] n : need) if (profile.optString(n[0]).isEmpty()) missing.add(n[1]);
         boolean freshAny = false;
         for (Rem r : items) if (r.fresh) freshAny = true;
-        if ((!backs.isEmpty() || freshAny) && !missing.isEmpty())
+        if (freshAny && !missing.isEmpty())
             items.add(new Rem("🪪", Ui.GREEN_BG, "Kuch details kam hain",
                     String.join(", ", missing) + " — kripya bhar dein, form me khud bhar jayega.", "details", false));
         if (!profileDone())
@@ -745,18 +870,14 @@ public class MainActivity extends Activity {
             row.addView(Ui.chevron(this, false));
             card.addView(row);
             card.setOnClickListener(v -> {
-                if ("form".equals(r.act)) { ackWatch(); showFormFlow(); }
+                if ("link".equals(r.act)) { maybeLinkPopup(true); }
+                else if ("form".equals(r.act)) { ackWatch(); showFormFlow(); }
                 else if ("helper".equals(r.act)) showHelper();
                 else if ("details".equals(r.act)) showDetails();
                 else if ("onboard".equals(r.act)) startOnboard(true);
             });
             content.addView(card);
         }
-        String checkInfo = watch == null ? "JPU website check ho rahi hai…"
-                : "JPU website check: aakhri " + fmtTime(watch.optLong("checkedAt"))
-                + " · agla " + fmtTime(watch.optLong("nextCheckAt"))
-                + " (roz 12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM IST par apne-aap)";
-        content.addView(Ui.text(this, checkInfo, 13, Ui.MUT, false));
     }
 
     private void ackWatch() {
@@ -824,10 +945,6 @@ public class MainActivity extends Activity {
                     profile.optString("college") + "  ·  Badalne ke liye dabayen",
                     () -> startOnboard(true)));
         }
-        String watchSub = watch == null ? "JPU website check ho rahi hai…"
-                : "Aakhri check " + fmtTime(watch.optLong("checkedAt"))
-                + " · agla " + fmtTime(watch.optLong("nextCheckAt"));
-        content.addView(rowCard("🕐", Ui.WARN_BG, "JPU Exam Form Watch", watchSub, this::showHelper));
         String detSub = profile.optString("name").isEmpty()
                 ? "Document dalen, aapki details khud save ho jayengi"
                 : profile.optString("name") + " · Roll " + profile.optString("rollNumber", "—");
@@ -1191,33 +1308,34 @@ public class MainActivity extends Activity {
 
     private void openCamera() {
         try {
-            ContentValues cv = new ContentValues();
-            cv.put(MediaStore.Images.Media.DISPLAY_NAME, "jpu-doc-" + System.currentTimeMillis() + ".jpg");
-            cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-            if (Build.VERSION.SDK_INT >= 29) {
-                cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/JPUStudent");
-                cv.put(MediaStore.Images.Media.IS_PENDING, 1);
-            }
-            cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-            // Camera khule rehne par kam RAM me app band ho jaye to bhi photo ka rasta yaad rahe
-            api.prefs().edit().putString("cameraUri",
-                    cameraUri == null ? "" : cameraUri.toString()).apply();
+            // ASLI BUG YAHI THA: photo MediaStore ke IS_PENDING item me
+            // likhwai jati thi. Xiaomi/Redmi camera (khaaskar Document
+            // mode) us pending item me photo likh hi nahi pata tha —
+            // isliye photo document me aata hi nahi tha: na crop, na
+            // save, na pehchan. Ab camera app ke apne cache file me
+            // photo likhta hai (apna PhotoProvider + pakki grant).
+            File dir = PhotoProvider.cameraDir(this);
+            cameraFile = new File(dir, "jpu-doc-" + System.currentTimeMillis() + ".jpg");
+            if (!cameraFile.exists()) cameraFile.createNewFile();
+            cameraUri = PhotoProvider.uriFor(cameraFile);
+            cameraHandled = false;
+            // Camera khule rehne par kam RAM me app band ho jaye to bhi
+            // photo ka rasta yaad rahe (onCreate me recovery hoti hai)
+            api.prefs().edit()
+                    .putString("cameraUri", cameraUri.toString())
+                    .putString("cameraFile", cameraFile.getAbsolutePath())
+                    .apply();
             Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-            if (cameraUri != null) {
-                cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
-                // Asli bug yahi tha: sirf flag lagane se EXTRA_OUTPUT wale Uri ki
-                // permission camera app ko nahi milti — khaaskar Document mode me
-                // camera photo likh hi nahi pata tha aur photo banta hi nahi tha.
-                // ClipData me Uri dene + har camera package ko grant karne se
-                // permission pakki milti hai.
-                cam.setClipData(ClipData.newRawUri("jpu-doc", cameraUri));
-                cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                try {
-                    for (ResolveInfo ri : getPackageManager().queryIntentActivities(cam, 0))
-                        grantUriPermission(ri.activityInfo.packageName, cameraUri,
-                                Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                } catch (Exception ignored) {}
-            }
+            cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+            cam.setClipData(ClipData.newRawUri("jpu-doc", cameraUri));
+            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                for (ResolveInfo ri : getPackageManager().queryIntentActivities(cam, 0))
+                    grantUriPermission(ri.activityInfo.packageName, cameraUri,
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                    | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignored) {}
             startActivityForResult(cam, REQ_CAMERA);
         } catch (Exception e) {
             toast("Camera nahi khula. Kripya gallery se photo chunen.");
@@ -1244,39 +1362,56 @@ public class MainActivity extends Activity {
     }
 
     private void onPicked(int req, int res, Intent data) {
+        if (req == REQ_CAMERA) cameraHandled = true;
+        long camSize = cameraFile != null && cameraFile.exists() ? cameraFile.length() : 0;
         if (res != RESULT_OK) {
             // Kuch camera (Document mode me khaaskar) photo save karke bhi
-            // RESULT_CANCELED bhej dete hain — file me photo hai to use le lo,
-            // photo gayab nahi hoga
-            if (req == REQ_CAMERA && cameraUri != null && uriSize(cameraUri) > 8192) {
+            // RESULT_CANCELED bhej dete hain — file me photo hai to use le
+            // lo, photo gayab nahi hoga
+            if (req == REQ_CAMERA && camSize > 8192) {
                 res = RESULT_OK;
             } else {
-                if (req == REQ_CAMERA && cameraUri != null) {
-                    try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) {}
-                    cameraUri = null;
-                    api.prefs().edit().remove("cameraUri").apply();
+                if (req == REQ_CAMERA) {
+                    if (cameraFile != null) try { cameraFile.delete(); } catch (Exception ignored) {}
+                    cameraFile = null; cameraUri = null;
+                    api.prefs().edit().remove("cameraUri").remove("cameraFile").apply();
                 }
                 return;
             }
         }
         Uri uri = null;
         if (req == REQ_CAMERA) {
-            uri = cameraUri; cameraUri = null;
-            api.prefs().edit().remove("cameraUri").apply();
-            if (uri != null) clearPending(uri);
-            if ((uri == null || uriSize(uri) <= 0) && data != null && data.getExtras() != null
+            if (camSize > 0 && cameraUri != null) uri = cameraUri;
+            // Camera ne hamari file chhodkar apni jagah photo rakhi ho to
+            // result wala Uri le lo — photo document me aana hi chahiye
+            if (uri == null && data != null && data.getData() != null) uri = data.getData();
+            if (uri == null && data != null && data.getExtras() != null
                     && data.getExtras().get("data") instanceof Bitmap) {
-                // Camera ne EXTRA_OUTPUT ignore karke chhoti photo wapas di
                 uri = saveBitmapToMediaStore((Bitmap) data.getExtras().get("data"));
             }
-            if (uri == null && data != null) uri = data.getData();
+            cameraFile = null; cameraUri = null;
+            api.prefs().edit().remove("cameraUri").remove("cameraFile").apply();
         } else if (data != null) uri = data.getData();
         if (uri == null) {
-            toast("Photo nahi mila. Kripya dobara prayas karen.");
+            toast("Photo nahi mila. Kripya dobara photo khinchen, ya gallery se chunen.");
             screen = "main"; tab = "docs"; render();
             return;
         }
         final Uri picked = uri;
+        if (req == REQ_SCANNER) {
+            async(() -> {
+                Bitmap bmp = decodeBounded(picked, 900);
+                if (bmp == null) throw new Exception("Scanner photo nahi khula. Kripya dusri photo chunen.");
+                byte[] bytes = jpegBytes(bmp, 88);
+                bmp.recycle();
+                JSONObject body = new JSONObject();
+                body.put("dataUrl", Store.dataUrl("image/jpeg", bytes));
+                flow = api.post("/api/scanner", body);
+                saveFlowLocal();
+                ui.post(() -> { toast("Scanner lag gaya hai ✓"); paymentDialog(); });
+            }, null, e -> toast(friendly(e)));
+            return;
+        }
         if (req == REQ_PAYSHOT || req == REQ_RECEIPT) {
             async(() -> {
                 String mime = getContentResolver().getType(picked);
@@ -1384,7 +1519,7 @@ public class MainActivity extends Activity {
             // phir preview banane par "recycled source" error aata tha.)
             final Bitmap preview = scaleTo(enhanced, 900);
             if (preview != enhanced) enhanced.recycle();
-            if (blur < 18) {
+            if (blur < 8) {
                 ui.post(() -> blurScreen(preview, small, forceSemester));
                 return;
             }
@@ -1873,19 +2008,29 @@ public class MainActivity extends Activity {
         CheckBox failConfirm = null;
         if (failSeen || resultFail) {
             String q = failSeen
-                    ? "📝 Marksheet me fail dikh raha hai. Kripya har subject ke saamne jaanch len ki fail Theory me hai ya Practical me — galat chuna to galat paper ka form bhar jayega."
+                    ? "📝 Marksheet me fail dikh raha hai. Theory hai ya Practical, ye app ne marksheet ke column padhkar khud pehchana hai — neeche result dekhkar sirf tick karke confirm karen."
                     : "📝 Marksheet me result FAIL dikh raha hai, par fail subject saaf nahi padha gaya. Kripya fail subject upar wale khane me likhen aur neeche Theory/Practical chunen — tabhi reminder save hoga.";
             if (!clearRead) q += " Pehchan thodi dhundhli hai, isliye kripya khud jaanch karke hi confirm karen.";
             content.addView(Ui.banner(this, q, Ui.WARN_BG, Color.parseColor("#9A3412")));
             if (failSeen) {
                 for (String[] e : failEntries) {
-                    String label = e[0] + " — " + ("Unknown".equals(e[1])
-                            ? "Theory hai ya Practical, saaf nahi padha gaya. Kripya aap chunen:"
-                            : e[1] + " me fail dikh raha hai. Sahi ho to wahi rehne den, galat ho to badal den:");
-                    if (!e[2].isEmpty()) label += "\n" + e[2];
-                    content.addView(Ui.text(this, label, 15, Ui.INK, true));
-                    failGroups.add(componentGroup(e[1]));
-                    content.addView(failGroups.get(failGroups.size() - 1));
+                    if ("Unknown".equals(e[1])) {
+                        // Aakhri rasta: photo se saaf pata nahi chala, tabhi choose karna padega
+                        String label = e[0] + " — Theory hai ya Practical, photo se saaf pata nahi chala. "
+                                + "Kripya aap chunen (galat chuna to galat paper ka form bhar jayega):";
+                        if (!e[2].isEmpty()) label += "\n" + e[2];
+                        content.addView(Ui.text(this, label, 15, Ui.INK, true));
+                        failGroups.add(componentGroup(e[1]));
+                        content.addView(failGroups.get(failGroups.size() - 1));
+                    } else {
+                        // AUTOMATIC detect ho gaya (column-by-column padhkar):
+                        // sirf result dikhega, choose nahi karna padega.
+                        String comp = "Both".equals(e[1]) ? "Theory + Practical dono" : e[1];
+                        String label = "✓ " + e[0] + " — " + comp + " me fail hai (app ne khud pehchana hai)";
+                        if (!e[2].isEmpty()) label += "\n" + e[2];
+                        content.addView(Ui.banner(this, label, Ui.GREEN_BG, Ui.INK));
+                        failGroups.add(null); // automatic — chunav ki zaroorat nahi
+                    }
                 }
             } else {
                 content.addView(Ui.text(this, "Fail Theory me hai ya Practical me?", 15, Ui.INK, true));
@@ -1954,8 +2099,11 @@ public class MainActivity extends Activity {
                             // Upar wale khane me subject badla ho to wahi naam lo
                             if (i < typed.size()) subject = typed.get(i)
                                     .replaceAll("(?i)\\s*\\((theory|practical)\\)\\s*$", "").trim();
-                            String comp = chosenComponent(failGroups.get(i));
-                            if (comp == null) {
+                            RadioGroup grp = i < failGroups.size() ? failGroups.get(i) : null;
+                            String comp = grp == null
+                                    ? ("Both".equals(failEntries.get(i)[1]) ? "Dono" : failEntries.get(i)[1])
+                                    : chosenComponent(grp);
+                            if (comp == null || "Unknown".equals(comp)) {
                                 toast("Kripya " + subject + " ke liye Theory hai ya Practical, ye chunen — galat form na bhare, isliye ye zaroori hai.");
                                 return;
                             }
@@ -2031,13 +2179,13 @@ public class MainActivity extends Activity {
                 store.backupDoc(d, fBytes);
                 docs.add(0, d);
                 pendingBytes = null;
+                final List<String> savedLabels = new ArrayList<>(backLabels);
                 ui.post(() -> {
-                    toast(reminderSaved
-                            ? "Document save ho gaya hai ✓ Back-paper reminder calendar me save ho gaya hai."
-                            : "Aapka document save ho gaya hai ✓");
+                    toast("Aapka document save ho gaya hai ✓");
                     screen = "main"; tab = "docs";
                     folder = semVal != null ? String.valueOf(semVal) : "personal";
                     render();
+                    if (!savedLabels.isEmpty()) showFailPopup(savedLabels, semVal);
                 });
             }, null, e -> {
                 toast("Save nahi hua: " + friendly(e) + " Kripya dobara prayas karen.");
@@ -2514,6 +2662,272 @@ public class MainActivity extends Activity {
                     : profile.optString(f[0]);
             inputs.add(field(f[1], val));
         }
+        Button save = Ui.button(this, "Save karen", true);
+        save.setOnClickListener(v -> async(() -> {
+            JSONObject body = new JSONObject();
+            body.put("title", title.getText().toString().trim());
+            body.put("docType", type.getText().toString().trim());
+            String st = sem.getText().toString().trim();
+            if (st.isEmpty()) { body.put("semester", JSONObject.NULL); body.put("section", "personal"); }
+            else { body.put("semester", Integer.parseInt(st)); body.put("section", "semester"); }
+            body.put("backPapers", splitList(backIn.getText().toString()));
+            JSONObject nd = api.put("/api/documents/" + d.optString("id"), body);
+            for (int i = 0; i < docs.size(); i++)
+                if (docs.get(i).optString("id").equals(d.optString("id"))) docs.set(i, nd);
+            try {
+                byte[] bytes = docBytes(nd);
+                JSONObject meta = new JSONObject(nd.toString());
+                meta.put("clientId", nd.optString("clientId", nd.optString("id")));
+                store.backupDoc(meta, bytes);
+            } catch (Exception ignored) {}
+            ui.post(() -> { toast("Document badal diya gaya hai ✓"); viewDoc(nd); });
+        }, null));
+        content.addView(save);
+    }
+
+    // ---------- Onboarding ----------
+    private static final String[] COLLEGES = {
+            "Rajendra College, Chapra", "Ganga Singh College, Chapra", "Prabhunath College, Parsa",
+            "Kamla Rai College, Gopalganj", "D.A.V. PG College, Siwan", "R.B.G.R. College, Maharajganj",
+            "Ram Jaipal College, Chapra", "PC Vigyan College, Chapra", "Hotilal Ramnath College, Amnour",
+            "Mahendra Mahila College, Gopalganj", "Vidya Bhawan Mahila College, Siwan",
+            "Jagdam College, Chapra", "Jaglal Choudhary College, Chapra", "Yadu Nandan College, Dighwara",
+            "Gopeshwar College, Hathwa", "Raja Singh College, Siwan", "Jai Prakash Mahila College, Chapra",
+            "Nand Lal Singh College, Daudpur", "Bhola Prasad Singh College, Bhore",
+            "Narayan College, Goriakothi", "Hari Ram College, Mairwa",
+            "Purvottar Railway College, Sonpur", "Dr. P.N. Singh Degree College, Chapra",
+            "Deshratna Rajendra Degree College, Ziradei", "M.S.P. Degree College, Thawe, Gopalganj",
+            "Z.A. Islamia College, Siwan", "S.M.D Degree College, Jalalpur",
+            "M.R.D.C.R. Degree College, Mairwa, Siwan", "Pandit Ujiwal K.M. College",
+            "Daroga Prasad Rai Degree College, Siwan", "Sri Kant Babu Degree College, Gopalganj",
+            "D.B.S.D. Degree College, Kadna, Saran", "Lok Mahavidyalaya, Hafizpur, Saran",
+            "Mazharul Haq Degree College, Tarwara, Siwan", "B.D.S.M.M. College, Chapra",
+            "Dr. Bhushan Prasaad Yadav Degree College, Garkha, Saran"};
+
+    private void startOnboard(boolean edit) {
+        obEdit = edit;
+        obStep = 0;
+        obData = new JSONObject();
+        try {
+            obData.put("course", profile.optString("course"));
+            obData.put("semester", profile.optInt("semester", 0));
+            obData.put("session", profile.optString("session"));
+            obData.put("university", profile.optString("university").isEmpty()
+                    ? "Jai Prakash University (JPU), Chapra" : profile.optString("university"));
+            obData.put("college", profile.optString("college"));
+        } catch (Exception ignored) {}
+        renderOb();
+    }
+
+    private LinearLayout obOption(String icon, String title, String sub, boolean selected, Runnable action) {
+        LinearLayout card = Ui.card(this);
+        if (selected) card.setBackground(Ui.roundStroke(Color.parseColor("#EAF1FF"), Ui.BLUE, 18, this));
+        LinearLayout row = Ui.row(this);
+        if (icon != null) row.addView(Ui.iconBox(this, icon, Ui.SOFT, 52));
+        LinearLayout mid = Ui.col(this);
+        mid.addView(Ui.text(this, title, 17, Ui.NAVY, true));
+        if (sub != null && !sub.isEmpty()) mid.addView(Ui.text(this, sub, 13, Ui.MUT, false));
+        mid.setLayoutParams(Ui.weight());
+        row.addView(mid);
+        if (selected) row.addView(Ui.text(this, "✓", 20, Ui.BLUE, true));
+        card.addView(row);
+        card.setOnClickListener(v -> action.run());
+        return card;
+    }
+
+    private void renderOb() {
+        screen = "onboard";
+        clearContent();
+        String[] titles = {"Aap kaun-sa course kar rahe hain?", "Kaun-sa semester hai?",
+                "University chunen", "Apna college chunen"};
+        String[] subs = {"B.Sc, B.A, B.Com — jo aap padh rahe hain wo chunen",
+                "Abhi jis semester me hain wo chunen",
+                "JPU pehle se chuna hua hai",
+                "List me khojkar apna college chunen"};
+        content.addView(Ui.text(this, "Pehle thodi jaankari de dein", 14, Ui.MUT, false));
+        LinearLayout prog = Ui.row(this);
+        for (int i = 0; i < 4; i++) {
+            View bar = new View(this);
+            bar.setBackground(Ui.round(i <= obStep ? Ui.BLUE : Color.parseColor("#DBE5F7"), 6, this));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 6), 1f);
+            lp.setMargins(0, Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10));
+            prog.addView(bar, lp);
+        }
+        content.addView(prog);
+        content.addView(Ui.text(this, "Step " + (obStep + 1) + " / 4", 13, Ui.MUT, false));
+        content.addView(Ui.text(this, titles[obStep], 26, Ui.NAVY, true));
+        content.addView(Ui.text(this, subs[obStep], 14, Ui.MUT, false));
+
+        if (obStep == 0) {
+            String[][] courses = {{"B.Sc", "🔬", "Science"}, {"B.A", "📚", "Arts"},
+                    {"B.Com", "💼", "Commerce"}, {"BCA", "💻", "Computer"}, {"BBA", "📈", "Business"}};
+            for (String[] c : courses) {
+                content.addView(obOption(c[1], c[0], c[2],
+                        c[0].equals(obData.optString("course")),
+                        () -> { putOb("course", c[0]); renderOb(); }));
+            }
+        } else if (obStep == 1) {
+            GridLayout grid = new GridLayout(this);
+            grid.setColumnCount(2);
+            for (int n = 1; n <= 8; n++) {
+                final int sem = n;
+                LinearLayout opt = obOption(null, "Semester " + n, "",
+                        obData.optInt("semester") == n,
+                        () -> { putObInt("semester", sem); renderOb(); });
+                GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
+                glp.width = 0;
+                glp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+                glp.setMargins(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+                opt.setLayoutParams(glp);
+                grid.addView(opt);
+            }
+            content.addView(grid);
+            content.addView(Ui.label(this, "Session (admission wala saal)"));
+            LinearLayout chips = Ui.row(this);
+            for (String s : new String[]{"2023-27", "2024-28", "2025-29", "2026-30"}) {
+                Button chip = new Button(this);
+                chip.setText(s);
+                chip.setAllCaps(false);
+                boolean on = s.equals(obData.optString("session"));
+                chip.setTextColor(on ? Color.WHITE : Ui.INK);
+                chip.setBackground(on ? Ui.round(Ui.BLUE, 12, this)
+                        : Ui.roundStroke(Color.WHITE, Ui.LINE, 12, this));
+                chip.setOnClickListener(v -> { putOb("session", s); renderOb(); });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.setMargins(0, Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+                chips.addView(chip, lp);
+            }
+            content.addView(chips);
+            content.addView(Ui.text(this,
+                    "Session se app samjhega ki kaun-sa form aapko bharna hai.", 13, Ui.MUT, false));
+        } else if (obStep == 2) {
+            boolean jpu = obData.optString("university").startsWith("Jai Prakash");
+            content.addView(obOption("🎓", "Jai Prakash University (JPU)", "Chapra, Bihar", jpu,
+                    () -> { putOb("university", "Jai Prakash University (JPU), Chapra"); renderOb(); }));
+            content.addView(obOption("🏫", "Dusri University", "", !jpu,
+                    () -> { putOb("university", ""); renderOb(); }));
+            if (!jpu) {
+                EditText uni = Ui.input(this, "University ka naam likhen", obData.optString("university"));
+                uni.addTextChangedListener(simpleWatcher(s -> putOb("university", s.trim())));
+                content.addView(uni);
+            }
+        } else {
+            EditText search = Ui.input(this, "🔍 College khojen — jaise Ganga Singh", "");
+            content.addView(search);
+            LinearLayout listBox = Ui.col(this);
+            content.addView(listBox);
+            Runnable fillList = () -> {
+                listBox.removeAllViews();
+                String q = search.getText().toString().trim().toLowerCase(Locale.US);
+                int shown = 0;
+                for (String c : COLLEGES) {
+                    if (!q.isEmpty() && !c.toLowerCase(Locale.US).contains(q)) continue;
+                    contentCollegeRow(listBox, c);
+                    shown++;
+                }
+                if (shown == 0) listBox.addView(Ui.text(this,
+                        "Is naam ka college list me nahi mila — neeche naam likh dein.", 13, Ui.MUT, false));
+            };
+            search.addTextChangedListener(simpleWatcher(s -> fillList.run()));
+            fillList.run();
+            boolean inList = false;
+            for (String c : COLLEGES) if (c.equals(obData.optString("college"))) inList = true;
+            EditText other = Ui.input(this, "List me nahi hai? College ka naam yahan likhen",
+                    inList ? "" : obData.optString("college"));
+            other.addTextChangedListener(simpleWatcher(s -> putOb("college", s.trim())));
+            content.addView(other);
+        }
+
+        LinearLayout navRow = Ui.row(this);
+        if (obStep > 0) {
+            Button back = Ui.button(this, "← Peeche", false);
+            back.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            back.setOnClickListener(v -> { obStep--; renderOb(); });
+            navRow.addView(back);
+        }
+        Button next = Ui.button(this, obStep == 3 ? "Save karen ✓" : "Aage →", true);
+        next.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        next.setOnClickListener(v -> obNext());
+        navRow.addView(next);
+        content.addView(navRow);
+        if (obEdit) {
+            Button close = Ui.button(this, "Band karen", false);
+            close.setOnClickListener(v -> { screen = "main"; render(); });
+            content.addView(close);
+        }
+    }
+
+    private void contentCollegeRow(LinearLayout box, String college) {
+        boolean sel = college.equals(obData.optString("college"));
+        box.addView(obOption(null, college, "", sel,
+                () -> { putOb("college", college); renderOb(); }));
+    }
+
+    private android.text.TextWatcher simpleWatcher(java.util.function.Consumer<String> fn) {
+        return new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) { fn.accept(e.toString()); }
+        };
+    }
+
+    private void putOb(String k, String v) {
+        try { obData.put(k, v); } catch (Exception ignored) {}
+    }
+
+    private void putObInt(String k, int v) {
+        try { obData.put(k, v); } catch (Exception ignored) {}
+    }
+
+    private boolean obValid() {
+        switch (obStep) {
+            case 0: return !obData.optString("course").isEmpty();
+            case 1: return obData.optInt("semester", 0) > 0;
+            case 2: return !obData.optString("university").trim().isEmpty();
+            default: return !obData.optString("college").trim().isEmpty();
+        }
+    }
+
+    private void obNext() {
+        if (!obValid()) { toast("Kripya pehle chunav karen."); return; }
+        if (obStep < 3) { obStep++; renderOb(); return; }
+        async(() -> {
+            JSONArray keys = obData.names();
+            if (keys != null) for (int i = 0; i < keys.length(); i++)
+                profile.put(keys.getString(i), obData.get(keys.getString(i)));
+            profile.put("onboarded", true);
+            saveProfileLocal();
+            try { profile = api.put("/api/profile", profile); saveProfileLocal(); }
+            catch (Exception ignored) {}
+            ui.post(() -> {
+                screen = "main";
+                render();
+                toast("Aapki profile save ho gayi hai ✓");
+            });
+        }, null);
+    }
+
+    // ---------- Meri Details ----------
+    private void showDetails() {
+        screen = "details";
+        clearContent();
+        content.addView(backBtn("← Wapas", () -> { screen = "main"; render(); }));
+        content.addView(Ui.text(this, "🪪 Meri Details", 20, Ui.NAVY, true));
+        content.addView(Ui.text(this,
+                "Ye details aapke documents se khud save hui hain. Form bharte samay app yahi bharega, dobara nahi maangega. Galat ho to yahan sudhaar len.",
+                13, Ui.MUT, false));
+        String[][] fields = {{"name", "Naam"}, {"rollNumber", "Roll Number"},
+                {"registrationNumber", "Registration Number"}, {"dob", "Date of Birth (DDMMYYYY)"},
+                {"course", "Course"}, {"semester", "Semester"}, {"college", "College"},
+                {"session", "Session"}, {"subjects", "Subjects"}, {"examCentre", "Exam Centre"}};
+        List<EditText> inputs = new ArrayList<>();
+        for (String[] f : fields) {
+            String val = "semester".equals(f[0])
+                    ? (profile.optInt("semester", 0) > 0 ? String.valueOf(profile.optInt("semester")) : "")
+                    : profile.optString(f[0]);
+            inputs.add(field(f[1], val));
+        }
         List<String[]> backs = backPapers();
         if (!backs.isEmpty()) {
             StringBuilder sb = new StringBuilder("📝 Back paper ka form bharna hai: ");
@@ -2557,10 +2971,8 @@ public class MainActivity extends Activity {
             content.addView(Ui.banner(this, sb.toString(), Ui.WARN_BG, Color.parseColor("#9A3412")));
         }
         StringBuilder watchText = new StringBuilder(
-                "🔔 JPU website watch: server roz 4 baar JPU site check karta hai (12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM IST). ");
+                "🔔 Sir, JPU website ki jaanch backend me hoti rahegi. ");
         if (watch != null) {
-            watchText.append("Aakhri check ").append(fmtTime(watch.optLong("checkedAt")))
-                    .append(", agla check ").append(fmtTime(watch.optLong("nextCheckAt"))).append(". ");
             JSONArray notices = watch.optJSONArray("notices");
             boolean any = false;
             if (notices != null) for (int i = 0; i < notices.length(); i++) {
@@ -2574,8 +2986,6 @@ public class MainActivity extends Activity {
                 }
             }
             if (!any) watchText.append("\nAbhi aapke kaam ka koi naya form notice nahi hai.");
-        } else {
-            watchText.append("Check ho rahi hai…");
         }
         watchText.append("\nSirf jo notice aapke course/semester/back-paper se match karega, usi ki soochna aayegi — baaki ki nahi.");
         content.addView(Ui.banner(this, watchText.toString(), Ui.SOFT, Ui.INK));
@@ -2787,16 +3197,35 @@ public class MainActivity extends Activity {
             content.addView(Ui.text(this,
                     "Details save hote hi yahan paisa dalne ko kaha jayega.", 13, Ui.MUT, false));
         } else {
-            boolean feeKnown = flow != null && !flow.isNull("total");
-            content.addView(feeRow("Exam fee (university)",
-                    flow != null && !flow.isNull("examFee") ? "₹" + flow.optInt("examFee") : "—"));
-            content.addView(feeRow("Service charge (company)",
-                    flow != null && !flow.isNull("serviceCharge") ? "₹" + flow.optInt("serviceCharge") : "—"));
-            content.addView(feeRow("Total dalna hai",
-                    feeKnown ? "₹" + flow.optInt("total") : "Fee link khulne par confirm hogi"));
-            if (!feeKnown) content.addView(Ui.text(this,
-                    "Asli amount abhi pata nahi hai — exam form ka link khulne par fee confirm karke yahi dikhayi jayegi. Tab tak paisa na dalen.",
-                    13, Ui.MUT, false));
+            int feeAmt = flow == null ? 600 : flow.optInt("examFee", 600);
+            int svcAmt = flow == null ? 180 : flow.optInt("serviceCharge", Math.round(feeAmt * 0.30f));
+            int totAmt = flow == null ? feeAmt + svcAmt : flow.optInt("total", feeAmt + svcAmt);
+            content.addView(feeRow("Exam fee (university)", "₹" + feeAmt));
+            content.addView(feeRow("Service charge (fee ka 30%)", "₹" + svcAmt));
+            content.addView(feeRow("Kul dalna hai", "₹" + totAmt));
+            String scanner = flow == null ? "" : flow.optString("scannerDataUrl");
+            if (!scanner.isEmpty() && scanner.contains(",")) {
+                try {
+                    byte[] img = android.util.Base64.decode(
+                            scanner.substring(scanner.indexOf(',') + 1), android.util.Base64.DEFAULT);
+                    Bitmap bmp = BitmapFactory.decodeByteArray(img, 0, img.length);
+                    if (bmp != null) {
+                        ImageView iv = new ImageView(this);
+                        iv.setImageBitmap(bmp);
+                        iv.setAdjustViewBounds(true);
+                        content.addView(iv);
+                        content.addView(Ui.text(this,
+                                "Scanner scan karke ₹" + totAmt + " bhej dijiye.", 13, Ui.MUT, false));
+                    }
+                } catch (Exception ignored) {}
+            } else {
+                content.addView(Ui.banner(this,
+                        "▦ Scanner jald lagega — Sir, apni QR photo bhej dijiye, scanner yahin lag jayega. Tab tak paisa mat dalen.",
+                        Ui.SOFT, Ui.INK));
+            }
+            Button scanUp = Ui.button(this, "Scanner ki QR photo lagayen (admin)", false);
+            scanUp.setOnClickListener(v -> openGallery(REQ_SCANNER));
+            content.addView(scanUp);
             if ("payment_due".equals(st)) {
                 Button pick = Ui.button(this, payShotBytes != null
                         ? "✓ Payment screenshot chun liya gaya hai" : "Payment ka screenshot chunen (ho to)", false);
@@ -2831,15 +3260,11 @@ public class MainActivity extends Activity {
         content.addView(confirm);
         Button fee = Ui.button(this, "Fee bharen (company)", false);
         fee.setOnClickListener(v ->
-                textPrompt("Exam fee (₹)", "Khaali chhoden to confirm nahi hogi", examFee ->
-                        textPrompt("Service charge (₹)", "", serviceCharge -> {
-                            JSONObject body = new JSONObject();
-                            try {
-                                body.put("examFee", examFee);
-                                body.put("serviceCharge", serviceCharge);
-                            } catch (Exception ignored) {}
-                            flowCall("/api/form-flow/fee", body, "Fee save ho gayi hai ✓");
-                        })));
+                textPrompt("Exam fee (₹)", "Service charge iska 30% khud jud jayega", examFee -> {
+                    JSONObject body = new JSONObject();
+                    try { body.put("examFee", examFee); } catch (Exception ignored) {}
+                    flowCall("/api/form-flow/fee", body, "Fee save ho gayi hai ✓ Service charge 30% jud gaya hai.");
+                }));
         content.addView(fee);
 
         content.addView(Ui.text(this, "4. Payment + Submit", 17, Ui.NAVY, true));

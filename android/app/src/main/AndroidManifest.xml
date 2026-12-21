@@ -29,6 +29,11 @@
                 <data android:scheme="jpustudent" android:host="auth"/>
             </intent-filter>
         </activity>
+        <!-- Camera photo provider: camera app ke cache file me photo likhta hai -->
+        <provider android:name=".PhotoProvider"
+            android:authorities="com.jpustudent.app.photos"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
         <!-- हल्का background check: ~6 घंटे में एक बार, नया form/काम आए तो notification -->
         <service android:name=".Notify$CheckJobService"
             android:exported="true"

@@ -22,10 +22,10 @@ import java.util.concurrent.Executors;
 
 /**
  * Background automatic kaam (phone par, halka):
- * JobScheduler har ~6 ghante me ek baar server se poochhta hai ki koi naya
+ * JobScheduler har ~2 ghante me ek baar server se poochhta hai ki koi naya
  * exam-form notice / pending kaam aaya kya. Aaya ho to notification.
  * Koi hamesha chalne wali service nahi — battery/RAM par bojh nahi.
- * Asli JPU website check server par hota hai (12:10/6:10 AM/PM IST),
+ * Asli JPU website check server par hota hai (har 2 ghante),
  * app band ho tab bhi.
  */
 public class Notify {
@@ -38,7 +38,7 @@ public class Notify {
             if (js == null) return;
             JobInfo job = new JobInfo.Builder(JOB_ID,
                     new ComponentName(ctx, CheckJobService.class))
-                    .setPeriodic(6 * 60 * 60 * 1000L, 60 * 60 * 1000L)
+                    .setPeriodic(2 * 60 * 60 * 1000L, 30 * 60 * 1000L)
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setPersisted(true)
                     .build();
