@@ -634,6 +634,10 @@ const server = http.createServer(async (req, res) => {
         msg + '</p><p>Kripya app me wapas jakar dobara prayas karen.</p></body>', 'text/html; charset=utf-8');
       try {
         if (!googleConfigured()) return fail('Google setup baki hai.');
+        const gErr = url.searchParams.get('error');
+        if (gErr) return fail('Google ne login roka: ' + gErr
+          + (gErr === 'access_denied'
+            ? ' — anumati nahi mili. App me dobara dabakar anumati den.' : ''));
         const st = db.oauthStates[url.searchParams.get('state') || ''];
         delete db.oauthStates[url.searchParams.get('state') || ''];
         if (!st || st.exp < Date.now()) return fail('Login ka samay khatam ho gaya.');
@@ -642,7 +646,12 @@ const server = http.createServer(async (req, res) => {
           body: new URLSearchParams({ code: url.searchParams.get('code') || '',
             client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET,
             redirect_uri: PUBLIC_URL + '/auth/google/callback', grant_type: 'authorization_code' }) });
-        if (!tr.ok) return fail('Google se jawab nahi aaya.');
+        if (!tr.ok) {
+          let detail = '';
+          try { const ej = await tr.json(); detail = ej.error || ''; } catch {}
+          console.error('Google token exchange fail', tr.status, detail);
+          return fail('Google se jawab nahi aaya (wajah: ' + (detail || tr.status) + ').');
+        }
         const tj = await tr.json();
         const vr = await fetch(OAUTH_API + '/tokeninfo?id_token=' + encodeURIComponent(tj.id_token || ''));
         if (!vr.ok) return fail('Google pehchan verify nahi hui.');
@@ -657,7 +666,10 @@ const server = http.createServer(async (req, res) => {
           '<p><a href="' + back + '" style="font-size:18px">JPU Student app kholen</a></p>' +
           '<script>location.href=' + JSON.stringify(back) + '</script></body>',
           'text/html; charset=utf-8');
-      } catch (e) { return fail('Kuch dikkat aa gayi hai.'); }
+      } catch (e) {
+        console.error('Google callback fail', String(e.message || e));
+        return fail('Kuch dikkat aa gayi hai (wajah: ' + String(e.message || e) + ').');
+      }
     }
 
     // ---- Native Google popup: app ke andar account chunein, id token yahan verify ----

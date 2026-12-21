@@ -817,9 +817,22 @@ public class MainActivity extends Activity {
                             } catch (Exception ignored) {}
                             openCustomTabLogin();
                         } else if ("onError".equals(method.getName())) {
-                            // User ne popup band kiya ho sakta hai — zabardasti website nahi kholenge,
-                            // login screen par wapas, dobara dabane par phir popup aayega
-                            showLogin("Google login pura nahi hua. Kripya dobara prayas karen.");
+                            // Asli wajah: Google Cloud me Android OAuth client (package+SHA-1)
+                            // na ho to native popup turant fail hota hai — user ne band nahi kiya.
+                            // Sirf user-cancel par rukenge, baaki har error par app ke andar
+                            // wala Custom Tab login khud khulega (wahi pakka rasta hai).
+                            String type = "";
+                            try {
+                                Object ex = args != null && args.length > 0 ? args[0] : null;
+                                if (ex != null) type = String.valueOf(
+                                        ex.getClass().getMethod("getType").invoke(ex));
+                            } catch (Exception ignored) {}
+                            if (type.contains("USER_CANCELED") || type.contains("USER_CANCELLED")) {
+                                showLogin("Aapne Google login band kar diya. Dobara dabakar account chunein. (wajah: "
+                                        + type + ")");
+                            } else {
+                                openCustomTabLogin();
+                            }
                         }
                         return null;
                     });
@@ -852,7 +865,8 @@ public class MainActivity extends Activity {
                 showLoading("JPU Student khul raha hai…", "Kripya pratiksha karen.");
                 startLoad();
             });
-        }, null, e -> showLogin("Login nahi ho paya. Kripya dobara prayas karen."));
+        }, null, e -> showLogin("Login nahi ho paya. Wajah: " + e.getMessage()
+                + " — kripya dobara prayas karen."));
     }
 
     /** Custom Tab login: Google account chunna app ke andar wale tab me hota hai,
