@@ -802,16 +802,17 @@ function confirmSheet(meta,manual=false,note=''){
   <label>Back paper subject (marksheet me fail ho to, comma se)</label>
   <input id="cBack" value="${esc(failEntries(m).map(e=>e.subject).join(', '))}">
   ${(failEntries(m).length||m.result==='FAIL')?`<p class="banner">📝 ${failEntries(m).length
-    ?'Marksheet me fail dikh raha hai. Kripya har subject ke saamne jaanch len ki fail Theory me hai ya Practical me — galat chuna to galat paper ka form bhar jayega.'
+    ?'Marksheet me fail dikh raha hai. Theory hai ya Practical, ye app ne marksheet ke column padhkar khud pehchana hai — neeche result dekhkar sirf tick karke confirm karen.'
     :'Marksheet me result FAIL dikh raha hai, par fail subject saaf nahi padha gaya. Kripya fail subject upar likhen aur Theory/Practical chunen — tabhi reminder save hoga.'}${(m.readable===false||(m.confidence??0)<0.7)?' Pehchan thodi dhundhli hai, kripya khud jaanch karke hi confirm karen.':''}</p>
   ${(failEntries(m).length?failEntries(m):[{subject:'',component:'Unknown'}]).map((e,i)=>`
     <p><b>${e.subject?esc(e.subject)+' — ':''}${e.component==='Unknown'
-      ?'Theory hai ya Practical, saaf nahi padha gaya. Kripya aap chunen:'
-      :esc(e.component)+' me fail dikh raha hai. Sahi ho to wahi rehne den, galat ho to badal den:'}</b>
+      ?'Theory hai ya Practical, photo se saaf pata nahi chala. Kripya aap chunen:'
+      :(e.component==='Both'?'Theory + Practical dono':esc(e.component))+' me fail hai (app ne khud pehchana hai).'}</b>
     ${e.marks?`<br><span class="mut">Number: ${esc(e.marks)}${e.maxMarks?' / '+esc(e.maxMarks):''}${e.grade?' · Grade: '+esc(e.grade):''}</span>`:''}<br>
-    ${['Theory','Practical','Dono'].map(o=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:14px">
-      <input type="radio" name="cComp${i}" value="${o}" style="width:auto"
-      ${(o===e.component||(o==='Dono'&&e.component==='Both'))?'checked':''}> ${o}</label>`).join('')}</p>`).join('')}
+    ${e.component==='Unknown'
+      ?['Theory','Practical','Dono'].map(o=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:14px">
+      <input type="radio" name="cComp${i}" value="${o}" style="width:auto"> ${o}</label>`).join('')
+      :`<input type="radio" name="cComp${i}" value="${e.component==='Both'?'Dono':esc(e.component)}" checked style="display:none">`}</p>`).join('')}
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cFailConfirm" style="width:auto">
     Haan, upar wala fail sahi hai — back-paper reminder save karen</label>`
   :`<p class="mut">Agar aap upar fail subject likhen, to ye bhi chunen — Theory, Practical, ya dono:<br>
