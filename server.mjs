@@ -270,9 +270,10 @@ function mergeDetails(acct, src) {
           && ((b.semester ?? null) === sem || b.semester == null || sem == null)));
       const ex = prof.backPapers.find(b => String(b.paper).toLowerCase() === String(paper).toLowerCase()
         && (b.semester ?? null) === sem);
-      if (ex) { ex.session = ex.session || src.session || null; ex.status = ex.status || 'waiting'; ex.formNeeded = true; }
+      if (ex) { ex.session = ex.session || src.session || null; ex.status = ex.status || 'waiting'; ex.formNeeded = true;
+        if (ex.reminderPermission === undefined) ex.reminderPermission = null; }
       else prof.backPapers.push({ semester: sem, paper, session: src.session || null,
-        status: 'waiting', formNeeded: true, createdAt: Date.now(),
+        status: 'waiting', formNeeded: true, reminderPermission: null, createdAt: Date.now(),
         sourceDocId: src.clientId || src.id || null });
     }
   }
@@ -280,7 +281,8 @@ function mergeDetails(acct, src) {
 }
 
 // ---- JPU website watch: exam form notice/link khula ya nahi ----
-const WATCH_URLS = ['https://www.jpv.ac.in/notification/categories/examination', 'https://www.jpv.ac.in/'];
+const WATCH_URLS = ['https://www.jpv.ac.in/notification/categories/examination',
+  'https://www.jpv.ac.in/notification/categories/admission', 'https://www.jpv.ac.in/'];
 async function checkJpuWatch() {
   const found = new Map();
   for (const u of WATCH_URLS) {
@@ -290,7 +292,8 @@ async function checkJpuWatch() {
       const html = await r.text();
       for (const m of html.matchAll(/href="(https:\/\/www\.jpv\.ac\.in\/post\/[a-z0-9-]+)"/gi)) {
         const slug = m[1].split('/post/')[1];
-        if (/exam|form/.test(slug)) found.set(m[1], slug.replace(/-/g, ' '));
+        if (/exam|form|registration|admission|semester|back|promoted/.test(slug))
+          found.set(m[1], slug.replace(/-/g, ' '));
       }
     } catch (e) { console.error('JPU watch fetch failed', u, String(e.message || e)); }
   }
@@ -302,33 +305,23 @@ async function checkJpuWatch() {
   saveDb();
   return db.watch;
 }
-// Central check schedule (user ka pakka order): roz 4 baar IST — 12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM
-// Har profile ke liye alag check NAHI; ek central check, phir profile matching.
-const CHECK_SLOTS_IST = [[0,10],[6,10],[12,10],[18,10]];
-function istNow(now = Date.now()) { return new Date(now + 5.5 * 60 * 60 * 1000); } // UTC -> IST wall clock
-function slotTimeUtc(istDate, h, m) {
-  return Date.UTC(istDate.getUTCFullYear(), istDate.getUTCMonth(), istDate.getUTCDate(), h, m) - 5.5 * 60 * 60 * 1000;
-}
-function lastSlotDue(now = Date.now()) {
-  const ist = istNow(now); let due = null;
-  for (const [h, m] of CHECK_SLOTS_IST) { const t = slotTimeUtc(ist, h, m); if (t <= now) due = t; }
-  if (due === null) { const y = new Date(ist.getTime() - 86400000); due = slotTimeUtc(y, 18, 10); }
-  return due;
-}
+// Central check schedule (user ka naya order): backend EVERY 2 HOURS JPU website
+// par jayega, saare link check karega. Ye backend ka kaam hai — app me check ke
+// time bilkul nahi dikhaye jate. Ek central check, phir profile matching.
+const CHECK_INTERVAL_MS = 2 * 60 * 60 * 1000;
 function nextSlot(now = Date.now()) {
-  const ist = istNow(now);
-  for (const [h, m] of CHECK_SLOTS_IST) { const t = slotTimeUtc(ist, h, m); if (t > now) return t; }
-  const tm = new Date(ist.getTime() + 86400000); return slotTimeUtc(tm, 0, 10);
+  return db.watch.checkedAt ? db.watch.checkedAt + CHECK_INTERVAL_MS : now;
 }
-function checkDue() { return !db.watch.checkedAt || db.watch.checkedAt < lastSlotDue(); }
-// Automatic schedule: roz 12:10 AM / 6:10 AM / 12:10 PM / 6:10 PM IST par JPU check.
-// Server chalte hi due check turant, phir har 30 second me due-slot ki jaanch —
-// app band ho tab bhi server par chalta hai (keep-alive ping server ko jagaye rakhta hai).
+function checkDue(now = Date.now()) {
+  return !db.watch.checkedAt || now - db.watch.checkedAt >= CHECK_INTERVAL_MS;
+}
+// Server chalte hi due check turant, phir har 30 second me due ki jaanch —
+// app band ho tab bhi server par chalta hai (keep-alive ping server ko jagaye
+// rakhta hai aur /api/watch/ping due check ko trigger bhi karta hai).
 function runDueCheck() { if (checkDue()) checkJpuWatch().catch(() => {}); }
 setInterval(runDueCheck, 30 * 1000);
 setTimeout(runDueCheck, 3000);
-console.log('[schedule] JPU check slots (IST): 12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM; next:', new Date(nextSlot()).toISOString());
-
+console.log('[schedule] JPU backend check: every 2 hours');
 
 // ---- Profile matching: notice kis student ke kaam ka hai ----
 // Design: ek central website check, phir har profile se match, sirf zaroorat wale ko popup.
@@ -337,22 +330,27 @@ function parseNotice(n) {
   const t = (n.title + ' ' + n.url).toLowerCase();
   const semM = t.match(/sem(?:ester)?[- ]?([1-8])/) || t.match(/sem([1-8])/);
   const sessions = [...t.matchAll(/(20\d{2})[-–](\d{2,4})/g)].map(m => m[1] + '-' + m[2].slice(-2));
-  return { semester: semM ? +semM[1] : null, sessions,
-    isExamForm: /exam[- ]?form|examform/.test(t),
+  const isExamForm = /exam[- ]?form|examform/.test(t);
+  const isRegistration = /registration|admission/.test(t);
+  return { semester: semM ? +semM[1] : null, sessions, isExamForm, isRegistration,
+    isRelevant: isExamForm || isRegistration || /semester/.test(t),
     isBack: /back|promoted|ex[- ]?student/.test(t) };
 }
 function matchProfile(profile, notice) {
   const info = parseNotice(notice), reasons = [];
-  if (!profile || !info.isExamForm) return { matched: false, reasons, info };
-  const backs = profile.backPapers || [];
+  if (!profile || !info.isRelevant) return { matched: false, reasons, info };
+  // Reminder sirf unhi ka jinhone formal popup me Yes karke permission di hai
+  const backs = (profile.backPapers || []).filter(b => b.reminderPermission === true);
   // Back paper: usi semester ka form khula = bharna padega (session ek saal aage ka ho tab bhi,
   // jaise Sem-1 form 2026-29/2026-30 khule to 2025-29 session ke Sem-1 fail walo ko isi me dena hoga)
   for (const b of backs)
     if (info.semester && b.semester === info.semester)
       reasons.push(`आपका Semester ${b.semester} back-paper form भरना है (${b.paper})`);
-  // Regular: apne current semester ka exam form
+  // Regular: apne current semester ka exam form / registration
   if (info.semester && profile.semester === info.semester && !reasons.length)
-    reasons.push(`आपके Semester ${info.semester} का exam form आ गया है`);
+    reasons.push(info.isRegistration && !info.isExamForm
+      ? `आपके Semester ${info.semester} का registration आ गया है`
+      : `आपके Semester ${info.semester} का exam form आ गया है`);
   // Session match ho to pakka karo, na ho to bhi back wala rule upar se lagta hai
   if (reasons.length && info.sessions.length && profile.session && info.sessions.includes(profile.session))
     reasons.push(`Session ${profile.session} match हुआ है`);
@@ -364,11 +362,11 @@ function allProfiles() {
 // Back-paper reminder ki haalat: notice nahi aaya = 'waiting' (pratiksha me, jhoothi taareekh nahi);
 // usi semester ka exam-form notice central check me mil gaya = 'active' (form bharna hai).
 function backPaperReminders(acct) {
-  const backs = acct.profile?.backPapers || [];
+  const backs = (acct.profile?.backPapers || []).filter(b => b.reminderPermission === true);
   return backs.map(b => {
     const hit = (db.watch.notices || []).find(n => {
       const info = parseNotice(n);
-      return info.isExamForm && info.semester && b.semester === info.semester;
+      return info.isRelevant && info.semester && b.semester === info.semester;
     });
     return { semester: b.semester ?? null, paper: b.paper, session: b.session || null,
       status: hit ? 'active' : 'waiting', formNeeded: true,
@@ -384,10 +382,13 @@ function backPaperReminders(acct) {
 // wahan automation rukega aur user ko popup jayega; OTP/captcha bypass nahi hoga.
 function flowView(acct) {
   const f = acct.formFlow || { status: 'not_started' };
-  const examFee = f.examFee ?? (process.env.EXAM_FEE ? +process.env.EXAM_FEE : null);
-  const serviceCharge = f.serviceCharge ?? (process.env.SERVICE_CHARGE ? +process.env.SERVICE_CHARGE : null);
-  return { ...f, examFee, serviceCharge,
-    total: (examFee != null && serviceCharge != null) ? examFee + serviceCharge : null,
+  // Exam fee: notice ke hisaab se ₹600 (admin /api/form-flow/fee se badal sakta hai).
+  // Service charge hamesha fee ka 30% — user ka order: fee ₹600 to total ₹780.
+  const examFee = f.examFee ?? (process.env.EXAM_FEE ? +process.env.EXAM_FEE : 600);
+  const serviceCharge = Math.round(examFee * 0.30);
+  return { ...f, examFee, serviceCharge, servicePercent: 30,
+    total: examFee + serviceCharge,
+    scannerDataUrl: acct.scannerDataUrl || null,
     shops: acct.shops || [], formSite: 'https://jpv.bihar-ums.com/' };
 }
 function saveUploadedDoc(acct, dataUrl, meta) {
@@ -421,7 +422,7 @@ const server = http.createServer(async (req, res) => {
       docs: Object.values(db.accounts).reduce((n, a) => n + (a.documents || []).length, 0),
       keyRequired: false, googleConfigured: googleConfigured(),
       geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim(),
-      schedule: { slotsIST: ['12:10 AM', '6:10 AM', '12:10 PM', '6:10 PM'], lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot() } });
+      schedule: { everyHours: 2, lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot() } });
     if (p === '/api/auth/config') return send(res, 200, { googleConfigured: googleConfigured() });
 
     // ---- Google login (OAuth): browser me Google account chunein, app me wapas ----
@@ -578,12 +579,19 @@ const server = http.createServer(async (req, res) => {
       const oldBacks = acct.profile?.backPapers || [];
       acct.profile = { ...(acct.profile || {}), ...incoming };
       const merged = [...oldBacks];
-      for (const b of (Array.isArray(incoming.backPapers) ? incoming.backPapers : []))
-        if (b && b.paper && !merged.some(x => String(x.paper).toLowerCase() === String(b.paper).toLowerCase()
-            && (x.semester ?? null) === (b.semester ?? null))
-            && !merged.some(x => basePaper(x.paper) === basePaper(b.paper)
+      for (const b of (Array.isArray(incoming.backPapers) ? incoming.backPapers : [])) {
+        if (!b || !b.paper) continue;
+        const ex = merged.find(x => String(x.paper).toLowerCase() === String(b.paper).toLowerCase()
+          && (x.semester ?? null) === (b.semester ?? null));
+        if (ex) { // phone backup se permission wapas aaye to server par bhi save ho
+          if (typeof b.reminderPermission === 'boolean') ex.reminderPermission = b.reminderPermission;
+          if (b.consentAt) ex.consentAt = b.consentAt;
+          continue;
+        }
+        if (!merged.some(x => basePaper(x.paper) === basePaper(b.paper)
             && (x.semester ?? null) === (b.semester ?? null)))
-          merged.push({ status: 'waiting', formNeeded: true, ...b });
+          merged.push({ status: 'waiting', formNeeded: true, reminderPermission: null, ...b });
+      }
       if (merged.length) acct.profile.backPapers = merged;
       saveDb();
       return send(res, 200, acct.profile);
@@ -592,14 +600,52 @@ const server = http.createServer(async (req, res) => {
       const stale = checkDue(); // app khulne par bhi: slot nikal gaya aur check nahi hua to turant check
       if (stale || url.searchParams.get('force')) { try { await checkJpuWatch(); } catch {} }
       const newSet = new Set(db.watch.newUrls || []);
-      return send(res, 200, { checkedAt: db.watch.checkedAt, nextCheckAt: nextSlot(), slots: '12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM IST',
+      return send(res, 200, { checkedAt: db.watch.checkedAt, nextCheckAt: nextSlot(),
         notices: (db.watch.notices || []).map(n => {
           const m = matchProfile(acct.profile, n);
           return { ...n, isNew: newSet.has(n.url), matched: m.matched, reasons: m.reasons,
-            semester: m.info.semester, sessions: m.info.sessions, isExamForm: m.info.isExamForm };
+            semester: m.info.semester, sessions: m.info.sessions, isExamForm: m.info.isExamForm,
+            isRegistration: m.info.isRegistration, isRelevant: m.info.isRelevant };
         }),
         backPaperReminders: backPaperReminders(acct),
         formSite: 'https://jpv.bihar-ums.com/' });
+    }
+    // ---- Reminder permission: formal popup me Yes = reminder server me save,
+    // No = reminder save nahi hoga. Baar-baar app me nahi dikhaya jayega. ----
+    if (p === '/api/reminder-consent' && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req)).toString() || '{}');
+      const granted = body.granted === true;
+      const papers = Array.isArray(body.papers) ? body.papers : [];
+      acct.profile = acct.profile || {};
+      acct.profile.backPapers = acct.profile.backPapers || [];
+      for (const it of papers) {
+        const paper = typeof it === 'string' ? it : it?.paper;
+        const sem = typeof it === 'string' ? null : (it?.semester ?? null);
+        if (!paper) continue;
+        let ex = acct.profile.backPapers.find(b =>
+          String(b.paper).toLowerCase() === String(paper).toLowerCase()
+          && ((b.semester ?? null) === sem || sem == null || b.semester == null));
+        if (!ex) { ex = { semester: sem, paper, session: acct.profile.session || null,
+          status: 'waiting', formNeeded: true, createdAt: Date.now() };
+          acct.profile.backPapers.push(ex); }
+        ex.reminderPermission = granted;
+        ex.consentAt = Date.now();
+        if (sem != null && ex.semester == null) ex.semester = sem;
+      }
+      saveDb();
+      return send(res, 200, { ok: true, granted, backPapers: acct.profile.backPapers });
+    }
+    // ---- Payment scanner (QR): asal QR user/admin upload karega, jhootha QR nahi ----
+    if (p === '/api/scanner' && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req)).toString() || '{}');
+      if (!body.dataUrl || !String(body.dataUrl).startsWith('data:image/'))
+        return send(res, 400, { error: 'scanner-photo-chahiye' });
+      if (String(body.dataUrl).length > 3 * 1024 * 1024)
+        return send(res, 413, { error: 'scanner-photo-bahut-badi-hai' });
+      acct.scannerDataUrl = body.dataUrl;
+      acct.scannerAt = Date.now();
+      saveDb();
+      return send(res, 200, flowView(acct));
     }
     // ---- Form flow: save -> paisa -> confirm -> submit -> document -> print ----
     if (p === '/api/form-flow' && req.method === 'GET') return send(res, 200, flowView(acct));
@@ -621,9 +667,23 @@ const server = http.createServer(async (req, res) => {
           backPapers: acct.profile.backPapers || [] });
         saveDb(); return send(res, 200, flowView(acct));
       }
-      if (act === 'fee') { // asli fee hi bhari jayegi, jhootha amount nahi
+      if (act === 'fee') { // asli fee; service charge fee ka 30% khud judta hai
         f.examFee = body.examFee === '' || body.examFee == null ? null : +body.examFee;
-        f.serviceCharge = body.serviceCharge === '' || body.serviceCharge == null ? null : +body.serviceCharge;
+        delete f.serviceCharge;
+        saveDb(); return send(res, 200, flowView(acct));
+      }
+      if (act === 'choice') { // link aane par: "main bhar dun ya aap bharenge?"
+        if (body.choice === 'company') {
+          // Saved details se backend me form bhara jayega; pehle paisa (fee + 30%)
+          Object.assign(f, { choice: 'company', noticeUrl: body.noticeUrl || null,
+            status: ['payment_submitted','payment_confirmed','submitted','document_added','completed'].includes(f.status)
+              ? f.status : 'payment_due',
+            savedAt: f.savedAt || Date.now(),
+            semester: acct.profile.semester || f.semester || null,
+            backPapers: (acct.profile.backPapers || []).filter(b => b.reminderPermission === true) });
+        } else if (body.choice === 'self') {
+          Object.assign(f, { choice: 'self', noticeUrl: body.noticeUrl || null, choiceAt: Date.now() });
+        } else return send(res, 400, { error: 'choice-chahiye' });
         saveDb(); return send(res, 200, flowView(acct));
       }
       if (act === 'payment') { // user: "Maine paisa daal diya" (+ screenshot)

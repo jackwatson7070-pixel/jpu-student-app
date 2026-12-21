@@ -95,6 +95,15 @@ h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
 .feerow{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .collist{max-height:46vh;overflow:auto}
 .collist .row{margin:8px 0}.collist .row.sel{border-color:var(--blue);background:#eaf1ff}
+.centerpop{position:fixed;inset:0;background:rgba(10,20,50,.55);display:none;place-items:center;z-index:60;padding:18px}
+.centerpop.open{display:grid}
+.popcard{background:#fff;border-radius:22px;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:0 18px 50px rgba(10,20,50,.35);text-align:center}
+.popcard .popic{width:58px;height:58px;border-radius:50%;background:#e7eefc;display:grid;place-items:center;font-size:28px;margin:0 auto 10px}
+.popcard h2{margin:4px 0 8px;color:var(--navy);font-size:19px}
+.popcard p{color:var(--ink);font-size:15px;line-height:1.55;margin:6px 0}
+.popbtns{display:flex;gap:10px;margin-top:16px}.popbtns .btn{flex:1;padding:14px 8px}
+.scanbox{border:2px dashed var(--line);border-radius:16px;padding:18px;margin:12px 0;background:#f8faff}
+.scanbox img{max-width:240px;width:100%;border-radius:12px}
 </style></head><body>
 <header><div class="logo">🎓</div><div><h1>JPU Student</h1><p>Jai Prakash University<br>Padhai · Course · Documents</p></div>
 <button class="bellbtn" id="bellBtn" title="Reminder — kya-kya karna hai" onclick="openReminders()" aria-label="Reminder">
@@ -109,6 +118,7 @@ h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
  <button data-tab="docs"><span class="nic">🗂️</span>Documents</button>
 </nav>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="centerpop" id="centerPop"><div class="popcard" id="popCard"></div></div>
 <input type="file" id="filePick" accept="image/*,application/pdf" class="hidden">
 <input type="file" id="camPick" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="slipPick" accept="image/*,application/pdf" class="hidden">
@@ -263,9 +273,14 @@ async function load(){
   try{profile=await api('/api/profile')}catch{profile={}}
   try{const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');const sb=profile.backPapers||[];
     profile={...lp,...profile};
-    const union=[...sb];(lp.backPapers||[]).forEach(b=>{if(b?.paper&&!union.some(x=>String(x.paper).toLowerCase()===String(b.paper).toLowerCase()&&x.semester===b.semester))union.push(b)});
+    const union=[...sb];let consentChanged=false;
+    (lp.backPapers||[]).forEach(b=>{if(!b?.paper)return;
+      const ex=union.find(x=>String(x.paper).toLowerCase()===String(b.paper).toLowerCase()&&x.semester===b.semester);
+      if(!ex)union.push(b);
+      else if(typeof b.reminderPermission==='boolean'&&ex.reminderPermission!==b.reminderPermission){
+        ex.reminderPermission=b.reminderPermission;ex.consentAt=b.consentAt||ex.consentAt;consentChanged=true}});
     if(union.length)profile.backPapers=union;
-    if(union.length!==sb.length)try{profile=await api('/api/profile',{method:'PUT',body:profile})}catch{}}catch{}
+    if(union.length!==sb.length||consentChanged)try{profile=await api('/api/profile',{method:'PUT',body:profile})}catch{}}catch{}
   try{flow=await api('/api/form-flow')}catch{flow=null}
   await restoreFromPhone();
   render();
@@ -293,23 +308,14 @@ function reminders(){
     sub:(flow.print.date?'Din: '+flow.print.date+' · ':'')+'College ke paas wali shop par mil jayega',act:'formPrep()'});
   const backs=backPapers();
   const fresh=(watch?.notices||[]).filter(n=>n.isNew&&n.matched);
-  const matched=(watch?.notices||[]).filter(n=>n.matched&&!n.isNew);
-  fresh.forEach(n=>items.push({ic:'📢',bg:'#fee2e2',title:'Exam form ka link khul gaya hai',
-    sub:n.title+' — aapko bharna hai?',act:"ackWatch();formPrep()",fresh:true}));
-  if(backs.length){const activeSems=new Set((watch?.notices||[]).filter(n=>n.matched&&n.isExamForm&&n.semester).map(n=>n.semester));
-    (watch?.backPaperReminders||[]).filter(r=>r.status==='active').forEach(r=>activeSems.add(r.semester));
-    const anyActive=backs.some(b=>activeSems.has(b.sem));
-    items.push(anyActive
-      ?{ic:'📝',bg:'#fee2e2',title:'आपका back-paper form भरना है — form खुल गया है',
-        sub:backs.map(b=>`Semester ${b.sem??'?'}: ${b.paper}`).join(', ')+' — कृपया form-flow शुरू करें',act:'formPrep()',fresh:true}
-      :{ic:'📝',bg:'#fef3c7',title:'Back-paper reminder — प्रतीक्षा में है',
-        sub:backs.map(b=>`Semester ${b.sem??'?'}: ${b.paper}`).join(', ')+' — अगला form खुलने पर भरना है। Form खुलते ही calendar और notification में बताया जाएगा।',act:'formPrep()'});}
-  matched.slice(0,3).forEach(n=>items.push({ic:'📄',bg:'#e0eaff',title:'JPU notice aapke kaam ka hai',
-    sub:n.title,act:'examHelper()'}));
+  // Reminder backend me save hai — baar-baar app me nahi dikhaya jayega.
+  // Sirf jab kaam ka link aa jaye tabhi calendar par naya kaam dikhega.
+  fresh.forEach(n=>items.push({ic:'📢',bg:'#fee2e2',title:'Sir, aapka link aa chuka hai',
+    sub:n.title,act:'linkPopupByUrl(\''+n.url+'\')',fresh:true}));
   const need=[['name','Naam'],['rollNumber','Roll Number'],['registrationNumber','Registration Number'],
     ['dob','Date of Birth'],['college','College'],['subjects','Subjects']];
   const missing=need.filter(([k])=>!profile[k]);
-  if((backs.length||fresh.length)&&missing.length)
+  if(fresh.length&&missing.length)
     items.push({ic:'🪪',bg:'#e7f6ec',title:'Kuch details kam hain',
       sub:missing.map(([,l])=>l).join(', ')+' — bhar do, form me khud bhar jayega',act:'meriDetails()'});
   if(!profileDone())
@@ -333,14 +339,121 @@ function openReminders(){
     <div style="flex:1"><h3>${esc(i.title)}${i.fresh?' <span class="tag" style="background:#fee2e2;color:#b91c1c">Naya</span>':''}</h3><p>${esc(i.sub)}</p></div>
     <div class="chev">›</div></div>`).join('')
   :'<div class="row"><div style="flex:1"><h3>Abhi kuch karna nahi hai 🎉</h3><p>Exam form ka link khulega ya koi kaam aayega to yahi calendar par dikhega.</p></div></div>'}
-  <p class="mut">JPU website check: ${watch?`aakhri ${fmtTime(watch.checkedAt)} · agla ${fmtTime(watch.nextCheckAt)}`:'ho rahi hai…'}</p>
   <button class="btn ghost" onclick="closeSheet()">Band karen</button>`);
 }
 async function loadWatch(){
   try{watch=await api('/api/watch')}catch{watch=null}
   updateBell();
   if(tab==='home')render();
-  // Naya form notice aaye to popup ki jagah calendar par badge badhega — user calendar dabakar dekhega
+  maybeLinkPopup();
+}
+/* ---- Beech screen wala formal popup ---- */
+function showCenterPop(html){$('#popCard').innerHTML=html;$('#centerPop').classList.add('open')}
+function closeCenterPop(){$('#centerPop').classList.remove('open')}
+function consentedBacks(){return (profile.backPapers||[]).filter(b=>b.reminderPermission===true)}
+function maybeLinkPopup(){
+  const fresh=(watch?.notices||[]).filter(n=>n.isNew&&n.matched);
+  if(!fresh.length)return;
+  let seen=[];try{seen=JSON.parse(localStorage.getItem('linkPopupSeen')||'[]')}catch{}
+  const n=fresh.find(x=>!seen.includes(x.url));
+  if(n)linkPopup(n);
+}
+function linkPopupByUrl(url){
+  const n=(watch?.notices||[]).find(x=>x.url===url);
+  if(n)linkPopup(n);else formPrep();
+}
+function linkPopup(n){
+  window._linkNotice=n;
+  showCenterPop(`<div class="popic">📢</div>
+  <h2>Sir, aapka link aa chuka hai</h2>
+  <p>${esc(n.title)}</p>
+  <p>Form <b>main bhar dun</b> ya <b>aap bharenge</b>?</p>
+  <p class="mut">Main bharun to aapki saved details se form bhara jayega. Login OTP / captcha aaye to wo aapka lagega — wo bypass nahi hoga.</p>
+  <div class="popbtns">
+    <button class="btn" onclick="linkChoice('company')">Aap bhar dijiye</button>
+    <button class="btn ghost" onclick="linkChoice('self')">Main khud bharunga</button>
+  </div>`);
+}
+async function linkChoice(choice){
+  const n=window._linkNotice||{};
+  try{const seen=JSON.parse(localStorage.getItem('linkPopupSeen')||'[]');
+    if(n.url&&!seen.includes(n.url)){seen.push(n.url);
+      localStorage.setItem('linkPopupSeen',JSON.stringify(seen))}}catch{}
+  closeCenterPop();
+  try{flow=await api('/api/form-flow/choice',{method:'POST',
+    body:{choice,noticeUrl:n.url||null}});saveFlowLocal()}catch{}
+  ackWatch();
+  if(choice==='company'){paymentSheet()}
+  else{alert('Theek hai Sir, aap khud bhar lijiye. Form ki details app me save hain, zaroorat pade to yahin se mil jayengi.');
+    examHelper()}
+}
+/* ---- Payment screen: fee + 30% service, scanner ---- */
+function paymentSheet(){
+  const fee=flow?.examFee??600, svc=flow?.serviceCharge??Math.round(fee*0.30),
+    total=flow?.total??(fee+svc);
+  showCenterPop(`<div class="popic">💰</div>
+  <h2>Sir, paisa dalna hai</h2>
+  <p>Form main bhar dunga. Pehle kul paisa scanner par bhej dijiye:</p>
+  <div style="text-align:left">
+  <div class="feerow"><span>Exam fee (university)</span><b>₹${fee}</b></div>
+  <div class="feerow"><span>Service charge (fee ka 30%)</span><b>₹${svc}</b></div>
+  <div class="feerow"><span><b>Kul dalna hai</b></span><b>₹${total}</b></div></div>
+  ${flow?.scannerDataUrl
+    ?`<div class="scanbox"><img src="${flow.scannerDataUrl}" alt="Payment scanner"><p class="mut">Scanner scan karke ₹${total} bhej dijiye</p></div>`
+    :`<div class="scanbox"><div style="font-size:40px">▦</div>
+      <p><b>Scanner jald lagega</b></p>
+      <p class="mut">Sir, apni QR photo bhej dijiye — scanner yahin lag jayega. Tab tak paisa mat dalen, jhootha scanner nahi dikhaya jayega.</p></div>`}
+  <label style="text-align:left;display:block">Scanner ki QR photo lagayen (admin)</label>
+  <input type="file" id="scannerFile" accept="image/*">
+  <button class="btn ghost" style="width:100%" onclick="uploadScanner()">Scanner lagayen</button>
+  <label style="text-align:left;display:block;margin-top:10px">Payment ka screenshot (ho to dalen)</label>
+  <input type="file" id="payShotPop" accept="image/*,application/pdf">
+  <div class="popbtns">
+    <button class="btn" onclick="flowPaidPop()">✓ Maine paisa daal diya</button>
+    <button class="btn ghost" onclick="closeCenterPop()">Baad me</button>
+  </div>
+  <p class="mut">Paisa confirm hote hi aapki saved details se form bhara jayega. Login OTP / captcha aaye to wo aapka lagega.</p>`);
+}
+async function uploadScanner(){
+  const dataUrl=await fileToDataUrl($('#scannerFile'));
+  if(!dataUrl)return alert('Pehle scanner ki QR photo chunen');
+  try{flow=await api('/api/scanner',{method:'POST',body:{dataUrl}});saveFlowLocal();
+    alert('Scanner lag gaya ✓');paymentSheet()}
+  catch(e){alert('Scanner nahi laga: '+e.message)}
+}
+async function flowPaidPop(){
+  const screenshotDataUrl=await fileToDataUrl($('#payShotPop'));
+  try{flow=await api('/api/form-flow/payment',{method:'POST',body:{screenshotDataUrl}});
+    saveFlowLocal();closeCenterPop();updateBell();
+    alert('Dhanyavaad Sir ✓ Paisa confirm ho raha hai. Confirm hote hi form bhara jayega.');render()}
+  catch(e){alert('Nahi hua: '+e.message)}
+}
+/* ---- Fail pata chalte hi formal permission popup ---- */
+function showFailPopup(labels,sem){
+  window._failLabels=labels;window._failSem=sem;
+  const list=labels.join(', ');
+  showCenterPop(`<div class="popic">📝</div>
+  <h2>Sir, ek zaroori baat</h2>
+  <p>Sir, aap <b>${esc(list)}</b> me fail hain. Aapko iska exam form dobara bharna padega.</p>
+  <p>Kya aap mujhe permission dete hain ki jab exam form ka link aaye, main aapko reminder kar dun?</p>
+  <div class="popbtns">
+    <button class="btn" onclick="failConsent(true)">Yes</button>
+    <button class="btn ghost" onclick="failConsent(false)">No</button>
+  </div>`);
+}
+async function failConsent(granted){
+  const labels=window._failLabels||[], sem=window._failSem??null;
+  closeCenterPop();
+  try{
+    const r=await api('/api/reminder-consent',{method:'POST',body:{granted,
+      papers:labels.map(paper=>({paper,semester:sem}))}});
+    if(r.backPapers)profile.backPapers=r.backPapers;
+    localStorage.setItem('jpuProfile',JSON.stringify(profile));
+  }catch(e){}
+  updateBell();render();
+  alert(granted
+    ?'Dhanyavaad Sir ✓ Reminder save ho gaya hai. Link aate hi main aapko suchna dunga — baar-baar app me nahi dikhaya jayega.'
+    :'Theek hai Sir, reminder save nahi kiya gaya hai.');
 }
 async function ackWatch(){try{await api('/api/watch/ack',{method:'POST',body:{}})}catch{}
   if(watch)watch.notices.forEach(n=>n.isNew=false);updateBell();render()}
@@ -368,8 +481,6 @@ function home(){
   ${profileDone()?`<div class="row" onclick="window._obEdit=true;startOnboard(true)"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:24px">🎓</div>
     <div style="flex:1"><h3>${esc(profile.course)} • Semester ${profile.semester}</h3><p>${esc(profile.college)}</p></div>
     <span class="tag">Badlo ✏️</span></div>`:''}
-  <div class="row" onclick="examHelper()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#fff4e0;display:grid;place-items:center;font-size:24px">🕐</div>
-    <div style="flex:1"><h3>JPU Exam Form Watch</h3><p>${watch?`Aakhri check ${fmtTime(watch.checkedAt)} · agla ${fmtTime(watch.nextCheckAt)} · ${watch.notices.filter(n=>n.matched).length} notice aapke kaam ka`:'JPU website check ho rahi hai…'}</p></div><div class="chev">›</div></div>
   <div class="row" onclick="meriDetails()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7f6ec;display:grid;place-items:center;font-size:24px">🪪</div>
     <div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+(esc(profile.rollNumber||'—')):'Document dalen, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
   <div class="bigcard dark" onclick="tab='course';render()"><div class="ic">📖</div><div>
@@ -743,6 +854,7 @@ function buildBackLabels(){
 async function savePending(){
   const btn=$('#saveBtn');btn.disabled=true;btn.textContent='Save ho raha hai…';
   const sem=$('#cSem').value?+$('#cSem').value:null;
+  let labels=[];try{labels=buildBackLabels()}catch(e){btn.disabled=false;btn.textContent='✓ Save karen';alert(e.message);return}
   try{
     const clientId=(crypto.randomUUID?crypto.randomUUID():'c'+Date.now()+Math.random().toString(36).slice(2));
     const d=await api('/api/documents',{method:'POST',body:{clientId,dataUrl:pending.dataUrl,
@@ -754,13 +866,14 @@ async function savePending(){
       dob:pending.extracted?.dob||null,course:pending.extracted?.course||null,
       result:pending.extracted?.result||null,
       subjects:$('#cSubjects').value.split(',').map(s=>s.trim()).filter(Boolean),
-      backPapers:buildBackLabels(),failPapers:buildBackLabels().map(l=>{
+      backPapers:labels,failPapers:labels.map(l=>{
         const mm=l.match(/^(.*?)\s*\((theory|practical)\)\s*$/i);
         return mm?{subject:mm[1].trim(),component:mm[2][0].toUpperCase()+mm[2].slice(1).toLowerCase()}
                  :{subject:l,component:'Unknown'}})}});
     try{profile=await api('/api/profile');localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}
     await idbPut({...d,clientId:d.clientId||clientId,dataUrl:pending.dataUrl});
     docs.unshift(d);pending=null;closeSheet();tab='docs';folder=sem??'personal';render();
+    if(labels.length)showFailPopup(labels,sem);
   }catch(e){btn.disabled=false;btn.textContent='✓ Save karen';alert('Save nahi hua: '+e.message)}
 }
 
@@ -772,7 +885,6 @@ function meriDetails(){
   openSheet(`<h2 class="sec">🪪 Meri Details</h2>
   <p class="mut">Ye details aapke documents se khud save hui hain. Form bharte time app yahi bharega, dobara nahi maangega. Galat ho to yahan sudhaar lo.</p>
   ${F.map(([k,l])=>`<label>${l}</label><input id="md-${k}" value="${esc(profile[k]??'')}">`).join('')}
-  ${(profile.backPapers||[]).length?`<div class="banner">📝 Back paper form bharna hai: ${profile.backPapers.map(b=>`Semester ${b.semester??'?'} — ${esc(b.paper)}`).join(', ')}</div>`:''}
   <button class="btn" onclick="saveMeriDetails()">Save karen</button>
   <button class="btn ghost" onclick="closeSheet()">Band karen</button>`);
 }
@@ -796,7 +908,6 @@ function formPrep(){
     ['dob','Date of Birth (DDMMYYYY)'],['college','College'],['subjects','Subjects']];
   const missing=need.filter(([k])=>!profile[k]);
   const now=flowStepNo(), st=flow?.status||'not_started';
-  const feeKnown=flow&&flow.total!=null;
   openSheet(`<h2 class="sec">📝 Exam Form — app bharega, aapko nahi bharna</h2>
   ${backs.length?`<div class="banner">Aapko <b>back paper</b> ka form bharna hai: ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}</div>`:''}
   <p class="mut">Website check aur form bharna backend me hoga — details bhar kar <b>save</b> ki jayengi, phir aapko paisa dalne ko kaha jayega. Paisa confirm hote hi company ki taraf se payment karke form submit hoga.</p>
@@ -811,10 +922,17 @@ function formPrep(){
 
   <h2 class="sec">2. Paisa dalna hai</h2>
   ${st==='not_started'?'<p class="mut">Details save hote hi yahan paisa dalne ko kaha jayega.</p>':`
-  <div class="feerow"><span>Exam fee (university)</span><b>${flow?.examFee!=null?'₹'+flow.examFee:'—'}</b></div>
-  <div class="feerow"><span>Service charge (company)</span><b>${flow?.serviceCharge!=null?'₹'+flow.serviceCharge:'—'}</b></div>
-  <div class="feerow"><span><b>Total dalna hai</b></span><b>${feeKnown?'₹'+flow.total:'Fee link khulne par confirm hogi'}</b></div>
-  ${feeKnown?'':'<p class="mut">Asli amount abhi pata nahi hai — exam form ka link khulne par fee confirm karke yahi dikhayi jayegi. Tab tak paisa mat dalen.</p>'}
+  <div class="feerow"><span>Exam fee (university)</span><b>₹${flow?.examFee??600}</b></div>
+  <div class="feerow"><span>Service charge (fee ka 30%)</span><b>₹${flow?.serviceCharge??180}</b></div>
+  <div class="feerow"><span><b>Kul dalna hai</b></span><b>₹${flow?.total??780}</b></div>
+  ${flow?.scannerDataUrl
+    ?`<div class="scanbox" style="text-align:center"><img src="${flow.scannerDataUrl}" alt="Payment scanner"><p class="mut">Scanner scan karke kul paisa bhej dijiye</p></div>`
+    :`<div class="scanbox" style="text-align:center"><div style="font-size:40px">▦</div>
+      <p><b>Scanner jald lagega</b></p>
+      <p class="mut">Sir, apni QR photo bhej dijiye — scanner yahin lag jayega. Tab tak paisa mat dalen.</p></div>`}
+  <label>Scanner ki QR photo lagayen (admin)</label>
+  <input type="file" id="scannerFile2" accept="image/*">
+  <button class="btn ghost" onclick="uploadScanner2()">Scanner lagayen</button>
   ${st==='payment_due'?`<label>Payment ka screenshot (ho to dalen)</label>
   <input type="file" id="payShot" accept="image/*,application/pdf">
   <button class="btn" onclick="flowPaid()">✓ Maine paisa daal diya</button>`:''}
@@ -865,6 +983,13 @@ async function saveFlowDetails(){
   await flowCall('/api/form-flow/save-details',{details},
     'Details save ho gayi ✓\nAb paisa dalna hai — calendar par bhi dikhega.');
 }
+async function uploadScanner2(){
+  const dataUrl=await fileToDataUrl($('#scannerFile2'));
+  if(!dataUrl)return alert('Pehle scanner ki QR photo chunen');
+  try{flow=await api('/api/scanner',{method:'POST',body:{dataUrl}});saveFlowLocal();
+    alert('Scanner lag gaya ✓');formPrep()}
+  catch(e){alert('Scanner nahi laga: '+e.message)}
+}
 async function flowPaid(){
   const screenshotDataUrl=await fileToDataUrl($('#payShot'));
   await flowCall('/api/form-flow/payment',{screenshotDataUrl},
@@ -874,9 +999,9 @@ async function flowConfirm(){
   await flowCall('/api/form-flow/confirm-payment',{},'Paisa confirm ho gaya ✓ Ab payment + submit hoga.');
 }
 async function flowFee(){
-  const examFee=prompt('Exam fee (₹) — khaali chhodo to confirm nahi hogi','');
-  const serviceCharge=prompt('Service charge (₹)','');
-  await flowCall('/api/form-flow/fee',{examFee,serviceCharge},'Fee save ho gayi ✓');
+  const examFee=prompt('Exam fee (₹) — service charge iska 30% khud jud jayega','600');
+  if(examFee===null)return;
+  await flowCall('/api/form-flow/fee',{examFee},'Fee save ho gayi ✓ Service charge 30% jud gaya.');
 }
 async function flowSubmit(){
   const receiptDataUrl=await fileToDataUrl($('#receiptFile'));
@@ -903,8 +1028,7 @@ function examHelper(){
   openSheet(`<h2 class="sec">📝 Exam Form Helper</h2>
   ${backs.length?`<div class="banner">⚠️ Back paper: ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}.
    Us semester ka form aane par ye bharna hoga.</div>`:''}
-  <div class="banner">🔔 <b>JPU website watch:</b> server roz 4 baar JPU site check karta hai (12:10 AM, 6:10 AM, 12:10 PM, 6:10 PM). ${watch?`Aakhri check ${fmtTime(watch.checkedAt)}, agla check ${fmtTime(watch.nextCheckAt)}.`:'Check ho rahi hai…'}
-  Sirf jo notice aapke course/semester/back-paper se match karega, usi ka popup aayega — baaki ka nahi.
+  <div class="banner">🔔 Sir, JPU website ki jaanch backend me hoti rahegi. Sirf jo notice aapke course/semester/back-paper se match karega, usi ki suchna aapko milegi — baaki ki nahi.
   ${(watch?.notices||[]).filter(n=>n.matched).map(n=>`<br>✓ <b>${esc(n.title)}</b> — ${(n.reasons||[]).map(esc).join('; ')} <a href="${n.url}" target="_blank">notice</a>`).join('')||'<br>Abhi aapke kaam ka koi naya form notice nahi hai.'}
   <br><button class="btn ghost" style="margin-top:8px" onclick="loadWatch().then(()=>examHelper())">Abhi dobara check karen</button></div>
   <button class="btn" onclick="formPrep()">📝 Form flow kholen — save → paisa → submit → print</button>

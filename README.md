@@ -34,10 +34,11 @@ aur document wallet (Semester 1–8 + Personal Details), ek hi app me.
 ## Form flow (save → paisa → confirm → submit → document → print)
 - User form khud nahi bharega. App/server website check karega, backend me
   details bhar kar **SAVE (draft)** karega, phir user ko paisa dalne ko kahega.
-- Paisa: exam fee + service charge alag-alag. Asli amount pata na ho to screen
-  par "fee link khulne par confirm hogi" — jhootha amount kabhi nahi. Company
-  PIN se `POST /api/form-flow/fee` se asli fee bharegi (ya Render env
-  `EXAM_FEE` / `SERVICE_CHARGE`).
+- Paisa: exam fee + fee ka 30% service charge. Fee notice ke hisaab se ₹600,
+  to kul ₹780 (₹600 + ₹180). Fee badle to `POST /api/form-flow/fee` se asli
+  fee bharo (ya Render env `EXAM_FEE`), 30% khud jud jayega.
+- Scanner: asal QR photo user/admin `POST /api/scanner` se upload karega.
+  QR na ho to screen par "Scanner jald lagega" dikhega — jhootha QR/UPI id kabhi nahi.
 - User "Maine paisa daal diya" (+ screenshot) dabayega → status
   `payment_submitted` ("confirm ho raha hai"). Company PIN se confirm kare
   (`/api/form-flow/confirm-payment`) tabhi aage badhega.
@@ -50,8 +51,15 @@ aur document wallet (Semester 1–8 + Personal Details), ek hi app me.
 - Submit ke baad receipt/acknowledgement usi **semester folder** me add hogi.
 - Phir print poochha jayega: haan to din, print college ke paas wali shop par.
   Shop abhi placeholder hai — `POST /api/shops` (PIN) se baad me add hogi.
-- Har status calendar reminder me dikhta hai (paisa dalna hai, confirm ho raha
-  hai, print chahiye/din, aadi).
+- Fail pata chalte hi beech screen me formal popup (Yes/No): Yes = reminder
+  server me save (`POST /api/reminder-consent`), No = save nahi. Reminder
+  baar-baar app me nahi dikhaya jata; sirf kaam ka link aane par popup aata
+  hai — "Form main bhar dun ya aap bharenge?" "Aap bhar dijiye" par payment
+  screen (fee + 30%) khulti hai.
+- Backend check: server EVERY 2 HOURS JPU website ke saare link check karta
+  hai (exam form, registration, semester se juda kaam). Check ke time app me
+  bilkul nahi dikhaye jate — ye backend ka kaam hai. Keep-alive ping
+  `/api/watch/ping` par aata hai taaki soya server check miss na kare.
 
 ## Deploy
 1. Render → New → Blueprint → ye repo chuno → Apply.
