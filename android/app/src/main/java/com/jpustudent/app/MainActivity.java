@@ -8,6 +8,7 @@ import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ResolveInfo;
 import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -40,6 +41,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.MediaController;
 import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -113,6 +116,7 @@ public class MainActivity extends Activity {
     private byte[] payShotBytes; private String payShotMime = "image/jpeg";
     private byte[] receiptBytes; private String receiptMime = "image/jpeg";
     private Uri cameraUri;
+    private boolean pendingCropped = false;
 
     private interface BgTask { void run() throws Exception; }
 
@@ -566,6 +570,11 @@ public class MainActivity extends Activity {
         return new SimpleDateFormat("d MMM, h:mm a", Locale.US).format(new Date(t));
     }
 
+    private String basePaper(String paper) {
+        return paper.replaceAll("(?i)\\s*\\((theory|practical)\\)\\s*$", "")
+                .replaceAll("(?i)\\s+(theory|practical)$", "").trim().toLowerCase(Locale.ROOT);
+    }
+
     private JSONArray unionBacks(JSONArray a, JSONArray b) throws Exception {
         JSONArray out = new JSONArray();
         for (JSONArray arr : new JSONArray[]{a, b}) {
@@ -576,7 +585,7 @@ public class MainActivity extends Activity {
                 boolean dup = false;
                 for (int j = 0; j < out.length(); j++) {
                     JSONObject x = out.getJSONObject(j);
-                    if (x.optString("paper").equalsIgnoreCase(o.optString("paper"))
+                    if (basePaper(x.optString("paper")).equals(basePaper(o.optString("paper")))
                             && x.optInt("semester", -1) == o.optInt("semester", -1)) dup = true;
                 }
                 if (!dup) out.put(o);
@@ -1185,8 +1194,10 @@ public class MainActivity extends Activity {
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.Images.Media.DISPLAY_NAME, "jpu-doc-" + System.currentTimeMillis() + ".jpg");
             cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-            if (Build.VERSION.SDK_INT >= 29)
+            if (Build.VERSION.SDK_INT >= 29) {
                 cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/JPUStudent");
+                cv.put(MediaStore.Images.Media.IS_PENDING, 1);
+            }
             cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
             // Camera khule rehne par kam RAM me app band ho jaye to bhi photo ka rasta yaad rahe
             api.prefs().edit().putString("cameraUri",
@@ -1194,7 +1205,18 @@ public class MainActivity extends Activity {
             Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             if (cameraUri != null) {
                 cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                // Asli bug yahi tha: sirf flag lagane se EXTRA_OUTPUT wale Uri ki
+                // permission camera app ko nahi milti — khaaskar Document mode me
+                // camera photo likh hi nahi pata tha aur photo banta hi nahi tha.
+                // ClipData me Uri dene + har camera package ko grant karne se
+                // permission pakki milti hai.
+                cam.setClipData(ClipData.newRawUri("jpu-doc", cameraUri));
                 cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    for (ResolveInfo ri : getPackageManager().queryIntentActivities(cam, 0))
+                        grantUriPermission(ri.activityInfo.packageName, cameraUri,
+                                Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {}
             }
             startActivityForResult(cam, REQ_CAMERA);
         } catch (Exception e) {
@@ -1223,17 +1245,30 @@ public class MainActivity extends Activity {
 
     private void onPicked(int req, int res, Intent data) {
         if (res != RESULT_OK) {
-            if (req == REQ_CAMERA && cameraUri != null) {
-                try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) {}
-                cameraUri = null;
-                api.prefs().edit().remove("cameraUri").apply();
+            // Kuch camera (Document mode me khaaskar) photo save karke bhi
+            // RESULT_CANCELED bhej dete hain — file me photo hai to use le lo,
+            // photo gayab nahi hoga
+            if (req == REQ_CAMERA && cameraUri != null && uriSize(cameraUri) > 8192) {
+                res = RESULT_OK;
+            } else {
+                if (req == REQ_CAMERA && cameraUri != null) {
+                    try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) {}
+                    cameraUri = null;
+                    api.prefs().edit().remove("cameraUri").apply();
+                }
+                return;
             }
-            return;
         }
         Uri uri = null;
         if (req == REQ_CAMERA) {
             uri = cameraUri; cameraUri = null;
             api.prefs().edit().remove("cameraUri").apply();
+            if (uri != null) clearPending(uri);
+            if ((uri == null || uriSize(uri) <= 0) && data != null && data.getExtras() != null
+                    && data.getExtras().get("data") instanceof Bitmap) {
+                // Camera ne EXTRA_OUTPUT ignore karke chhoti photo wapas di
+                uri = saveBitmapToMediaStore((Bitmap) data.getExtras().get("data"));
+            }
             if (uri == null && data != null) uri = data.getData();
         } else if (data != null) uri = data.getData();
         if (uri == null) {
@@ -1266,6 +1301,37 @@ public class MainActivity extends Activity {
             return;
         }
         handlePicked(picked, req == REQ_SLIP ? slipSemester : null);
+    }
+
+    private long uriSize(Uri uri) {
+        try (android.os.ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(uri, "r")) {
+            return fd == null ? 0 : fd.getStatSize();
+        } catch (Exception e) { return 0; }
+    }
+
+    private void clearPending(Uri uri) {
+        if (Build.VERSION.SDK_INT < 29) return;
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, cv, null, null);
+        } catch (Exception ignored) {}
+    }
+
+    private Uri saveBitmapToMediaStore(Bitmap bmp) {
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Images.Media.DISPLAY_NAME, "jpu-doc-" + System.currentTimeMillis() + ".jpg");
+            cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            if (Build.VERSION.SDK_INT >= 29)
+                cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/JPUStudent");
+            Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) return null;
+            try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+                bmp.compress(Bitmap.CompressFormat.JPEG, 92, os);
+            }
+            return uri;
+        } catch (Exception e) { return null; }
     }
 
     private byte[] readUriLimited(Uri uri, int maxBytes) throws Exception {
@@ -1401,33 +1467,144 @@ public class MainActivity extends Activity {
         return out.toByteArray();
     }
 
-    /** Paper ke bahar ka hissa cut — pakka ho tabhi, warna photo jaisa hai waisa. */
+    /**
+     * Document auto-crop: photo aate hi document ke chaar kone pehchankar
+     * sirf document wala hissa kaat-ta hai aur tedha ho to seedha
+     * (perspective) bhi karta hai — table/background add nahi hota.
+     * Purana tareeka sirf "chamkile pixel ka chaukor" dekhta tha, isliye
+     * halki table ya poora bhara paper ho to crop hota hi nahi tha.
+     * Crop pakka na ho to asal photo jaisa hai waisa rehta hai (photo
+     * kabhi gayab nahi hota) aur pendingCropped=false se screen par
+     * sach bataya jata hai.
+     */
     private Bitmap autoCrop(Bitmap src) {
+        pendingCropped = false;
         try {
-            int W = 160, H = Math.max(1, 160 * src.getHeight() / src.getWidth());
+            double scale = 360.0 / Math.max(src.getWidth(), src.getHeight());
+            int W = Math.max(8, (int) Math.round(src.getWidth() * scale));
+            int H = Math.max(8, (int) Math.round(src.getHeight() * scale));
             Bitmap t = Bitmap.createScaledBitmap(src, W, H, true);
-            int x0 = W, x1 = 0, y0 = H, y1 = 0, n = 0;
-            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
-                int px = t.getPixel(x, y);
-                int lum = (Color.red(px) + Color.green(px) + Color.blue(px)) / 3;
-                if (lum > 170) {
-                    n++;
-                    if (x < x0) x0 = x; if (x > x1) x1 = x;
-                    if (y < y0) y0 = y; if (y > y1) y1 = y;
-                }
-            }
+            int[] px = new int[W * H];
+            t.getPixels(px, 0, W, 0, 0, W, H);
             if (t != src) t.recycle();
-            double frac = (double) n / (W * H);
-            double bw = (double) (x1 - x0) / W, bh = (double) (y1 - y0) / H;
-            if (frac < 0.25 || (bw > 0.96 && bh > 0.96) || bw < 0.4 || bh < 0.4) return src;
-            double pad = 0.01;
-            int sx = Math.max(0, (int) ((x0 / (double) W - pad) * src.getWidth()));
-            int sy = Math.max(0, (int) ((y0 / (double) H - pad) * src.getHeight()));
-            int sw = Math.min(src.getWidth() - sx, (int) ((bw + 2 * pad) * src.getWidth()));
-            int sh = Math.min(src.getHeight() - sy, (int) ((bh + 2 * pad) * src.getHeight()));
-            if (sw <= 0 || sh <= 0) return src;
-            return Bitmap.createBitmap(src, sx, sy, sw, sh);
-        } catch (Throwable e) { return src; }
+            int[] lum = new int[W * H];
+            int[] hist = new int[256];
+            for (int i = 0; i < px.length; i++) {
+                int r = Color.red(px[i]), g = Color.green(px[i]), b = Color.blue(px[i]);
+                lum[i] = (r + g + b) / 3;
+                hist[lum[i]]++;
+            }
+            // Otsu: kagaz aur background ke beech ki seema khud nikalo
+            long total = (long) W * H, sumAll = 0;
+            for (int i = 0; i < 256; i++) sumAll += (long) i * hist[i];
+            long sumB = 0, wB = 0; double maxVar = -1; int otsu = 127;
+            for (int i = 0; i < 256; i++) {
+                wB += hist[i];
+                if (wB == 0) continue;
+                long wF = total - wB;
+                if (wF == 0) break;
+                sumB += (long) i * hist[i];
+                double mB = (double) sumB / wB, mF = (double) (sumAll - sumB) / wF;
+                double var = (double) wB * wF * (mB - mF) * (mB - mF);
+                if (var > maxVar) { maxVar = var; otsu = i; }
+            }
+            int thr = Math.max(100, otsu);
+            boolean[] mask = new boolean[W * H];
+            for (int i = 0; i < px.length; i++) {
+                int r = Color.red(px[i]), g = Color.green(px[i]), b = Color.blue(px[i]);
+                int sat = Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b));
+                mask[i] = lum[i] > thr && sat < 90; // kagaz = chamkila, kam rang wala
+            }
+            // Sabse bada juda hua chamkila hissa = document (chhote chamkile
+            // tukde, jaise table par roshni, isse alag ho jate hain)
+            boolean[] seen = new boolean[W * H];
+            int[] stack = new int[W * H];
+            int bestStart = -1, bestSize = 0;
+            int[] compId = new int[W * H];
+            java.util.Arrays.fill(compId, -1);
+            int compCount = 0;
+            for (int s0 = 0; s0 < mask.length; s0++) {
+                if (!mask[s0] || seen[s0]) continue;
+                int sp = 0, size = 0;
+                stack[sp++] = s0; seen[s0] = true;
+                while (sp > 0) {
+                    int i = stack[--sp]; size++; compId[i] = compCount;
+                    int x = i % W, y = i / W;
+                    if (x > 0 && mask[i - 1] && !seen[i - 1]) { seen[i - 1] = true; stack[sp++] = i - 1; }
+                    if (x < W - 1 && mask[i + 1] && !seen[i + 1]) { seen[i + 1] = true; stack[sp++] = i + 1; }
+                    if (y > 0 && mask[i - W] && !seen[i - W]) { seen[i - W] = true; stack[sp++] = i - W; }
+                    if (y < H - 1 && mask[i + W] && !seen[i + W]) { seen[i + W] = true; stack[sp++] = i + W; }
+                }
+                if (size > bestSize) { bestSize = size; bestStart = compCount; }
+                compCount++;
+            }
+            double frac = (double) bestSize / total;
+            if (bestStart < 0 || frac < 0.12 || frac > 0.985) return src;
+            // Chaar kone: document hisse ke sabse kone wale pixel
+            int tl = -1, tr = -1, br = -1, bl = -1;
+            int minSum = Integer.MAX_VALUE, maxSum = -1, maxDiff = Integer.MIN_VALUE, minDiff = Integer.MAX_VALUE;
+            int bx0 = W, bx1 = 0, by0 = H, by1 = 0;
+            for (int i = 0; i < mask.length; i++) {
+                if (compId[i] != bestStart) continue;
+                int x = i % W, y = i / W, sum = x + y, diff = x - y;
+                if (sum < minSum) { minSum = sum; tl = i; }
+                if (sum > maxSum) { maxSum = sum; br = i; }
+                if (diff > maxDiff) { maxDiff = diff; tr = i; }
+                if (diff < minDiff) { minDiff = diff; bl = i; }
+                if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+                if (y < by0) by0 = y; if (y > by1) by1 = y;
+            }
+            float[] cx = {tl % W, tr % W, br % W, bl % W};
+            float[] cy = {tl / W, tr / W, br / W, bl / W};
+            // Chaukor ka kshetra aur bharaav jaancho — pakka ho tabhi kaato
+            double quadArea = 0;
+            for (int i = 0; i < 4; i++) {
+                int j = (i + 1) % 4;
+                quadArea += (double) cx[i] * cy[j] - (double) cx[j] * cy[i];
+            }
+            quadArea = Math.abs(quadArea) / 2;
+            double fill = quadArea > 0 ? bestSize / quadArea : 0;
+            double top = Math.hypot(cx[1] - cx[0], cy[1] - cy[0]);
+            double bottom = Math.hypot(cx[2] - cx[3], cy[2] - cy[3]);
+            double left = Math.hypot(cx[3] - cx[0], cy[3] - cy[0]);
+            double right = Math.hypot(cx[2] - cx[1], cy[2] - cy[1]);
+            boolean quadOk = quadArea / total > 0.12 && fill > 0.72
+                    && top > W * 0.25 && bottom > W * 0.25 && left > H * 0.25 && right > H * 0.25
+                    && Math.min(top, bottom) / Math.max(top, bottom) > 0.4
+                    && Math.min(left, right) / Math.max(left, right) > 0.4;
+            if (!quadOk) {
+                // Kone pakke nahi: chaukor bounding-box crop hi kar do,
+                // lekin poori photo bhari ho to asal photo rakho
+                double bw = (double) (bx1 - bx0) / W, bh = (double) (by1 - by0) / H;
+                if (bw > 0.97 && bh > 0.97) return src;
+                int sx = Math.max(0, (int) ((bx0 - 2) / scale));
+                int sy = Math.max(0, (int) ((by0 - 2) / scale));
+                int sw = Math.min(src.getWidth() - sx, (int) ((bx1 - bx0 + 4) / scale));
+                int sh = Math.min(src.getHeight() - sy, (int) ((by1 - by0 + 4) / scale));
+                if (sw <= 0 || sh <= 0) return src;
+                pendingCropped = true;
+                return Bitmap.createBitmap(src, sx, sy, sw, sh);
+            }
+            // Kone thoda bahar khiskao taaki document ka kinara na kate
+            float gx = (cx[0] + cx[1] + cx[2] + cx[3]) / 4;
+            float gy = (cy[0] + cy[1] + cy[2] + cy[3]) / 4;
+            float[] srcPts = new float[8];
+            for (int i = 0; i < 4; i++) {
+                srcPts[i * 2] = (float) ((gx + (cx[i] - gx) * 1.015) / scale);
+                srcPts[i * 2 + 1] = (float) ((gy + (cy[i] - gy) * 1.015) / scale);
+            }
+            int dstW = Math.max(50, (int) Math.round((top + bottom) / 2 / scale));
+            int dstH = Math.max(50, (int) Math.round((left + right) / 2 / scale));
+            float[] dstPts = {0, 0, dstW - 1, 0, dstW - 1, dstH - 1, 0, dstH - 1};
+            Matrix m = new Matrix();
+            if (!m.setPolyToPoly(srcPts, 0, dstPts, 0, 4)) return src;
+            Bitmap out = Bitmap.createBitmap(dstW, dstH, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(out);
+            Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+            canvas.drawBitmap(src, m, paint);
+            pendingCropped = true;
+            return out;
+        } catch (Throwable e) { pendingCropped = false; return src; }
     }
 
     private double blurScore(Bitmap src) {
@@ -1468,6 +1645,12 @@ public class MainActivity extends Activity {
         } catch (Throwable e) { return src; }
     }
 
+    private String cropNote() {
+        return pendingCropped
+                ? "✓ Document auto-crop ho gaya hai — sirf document wala hissa rakha gaya hai, aas-paas ka hissa hat gaya hai."
+                : "Auto-crop pakka nahi hua, isliye aapki asal photo jaisi hai waisi rakhi gayi hai — photo gayab nahi hua hai.";
+    }
+
     private void blurScreen(Bitmap preview, byte[] small, Integer forceSemester) {
         screen = "confirm";
         clearContent();
@@ -1476,6 +1659,7 @@ public class MainActivity extends Activity {
         iv.setImageBitmap(preview);
         iv.setAdjustViewBounds(true);
         content.addView(iv);
+        content.addView(Ui.text(this, cropNote(), 13, Ui.MUT, false));
         content.addView(Ui.text(this,
                 "Photo bahut blur hai — galat detail padhi ja sakti hai. Kripya roshni me, paper seedha rakhkar dobara photo khinchen.",
                 14, Ui.INK, false));
@@ -1496,6 +1680,7 @@ public class MainActivity extends Activity {
         iv.setImageBitmap(preview);
         iv.setAdjustViewBounds(true);
         content.addView(iv);
+        content.addView(Ui.text(this, cropNote(), 13, Ui.MUT, false));
         content.addView(Ui.text(this,
                 "Pehchan me 10-20 second lag sakte hain, kripya pratiksha karen. Na ho paye to wajah likhkar aayegi.",
                 13, Ui.MUT, false));
@@ -1552,6 +1737,29 @@ public class MainActivity extends Activity {
         return e;
     }
 
+    /** Theory / Practical / Dono chunne wala radio group. Unknown ho to kuch nahi chuna jata. */
+    private RadioGroup componentGroup(String component) {
+        RadioGroup g = new RadioGroup(this);
+        g.setOrientation(RadioGroup.HORIZONTAL);
+        for (String opt : new String[]{"Theory", "Practical", "Dono"}) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(opt);
+            rb.setTextSize(15);
+            rb.setTag(opt);
+            g.addView(rb);
+            if (opt.equals(component) || ("Dono".equals(opt) && "Both".equals(component)))
+                g.check(rb.getId());
+        }
+        return g;
+    }
+
+    private String chosenComponent(RadioGroup g) {
+        int id = g.getCheckedRadioButtonId();
+        if (id == -1) return null;
+        RadioButton rb = g.findViewById(id);
+        return rb == null ? null : String.valueOf(rb.getTag());
+    }
+
     private void confirmScreen(JSONObject meta, boolean manual, String note) {
         screen = "confirm";
         pendingEdited = false;
@@ -1579,6 +1787,8 @@ public class MainActivity extends Activity {
                 content.addView(iv);
             }
         }
+        if (pendingBytes != null && pendingMime.startsWith("image"))
+            content.addView(Ui.text(this, cropNote(), 13, Ui.MUT, false));
         String[] types = {"— Document type chunen —", "Admit Card", "Marksheet", "Registration Slip",
                 "Fee Receipt", "Exam Form", "Payment Slip", "Aadhaar Card", "PAN Card",
                 "Voter ID", "Birth Certificate", "Other"};
@@ -1615,35 +1825,86 @@ public class MainActivity extends Activity {
             subjects = sb.toString();
         }
         EditText subjIn = field("Subjects", subjects);
-        String backs = "";
-        JSONArray bk = m.optJSONArray("backPapers");
-        if (bk != null && bk.length() > 0) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < bk.length(); i++) {
-                if (i > 0) sb.append(", ");
-                sb.append(bk.optString(i));
-            }
-            backs = sb.toString();
+        // Fail pehchan: Theory aur Practical ALAG-ALAG. Server failPapers me
+        // subject + component (Theory/Practical/Both/Unknown) bhejta hai.
+        // Aapko har fail subject ke saath Theory/Practical saaf dikhega aur
+        // aap khud tick karke confirm karenge — confirm ke bina reminder
+        // save nahi hoga, taaki galat paper ka form kabhi na bhare.
+        final List<String[]> failEntries = new ArrayList<>(); // {subject, component, detail}
+        JSONArray fp = m.optJSONArray("failPapers");
+        if (fp != null) for (int i = 0; i < fp.length(); i++) {
+            JSONObject o = fp.optJSONObject(i);
+            if (o == null || o.optString("subject").trim().isEmpty()) continue;
+            String detail = "";
+            if (!o.optString("marks").isEmpty())
+                detail = "Number: " + o.optString("marks")
+                        + (o.optString("maxMarks").isEmpty() ? "" : " / " + o.optString("maxMarks"));
+            if (!o.optString("grade").isEmpty())
+                detail += (detail.isEmpty() ? "" : " · ") + "Grade: " + o.optString("grade");
+            failEntries.add(new String[]{o.optString("subject").trim(),
+                    o.optString("component", "Unknown"), detail});
         }
-        EditText backIn = field("Back papers (marksheet me fail ho to, comma se alag karen)", backs);
-        // Fail confirm: pehchan dhundhli ho to jhootha fail kabhi save nahi hoga —
-        // reminder tabhi save hoga jab aap khud tick karke confirm karenge
-        boolean failSeen = !backs.isEmpty();
+        if (failEntries.isEmpty()) {
+            JSONArray bk = m.optJSONArray("backPapers");
+            if (bk != null) for (int i = 0; i < bk.length(); i++) {
+                String b = bk.optString(i).trim();
+                if (b.isEmpty()) continue;
+                java.util.regex.Matcher mm = java.util.regex.Pattern
+                        .compile("^(.*?)\\s*\\((theory|practical)\\)\\s*$",
+                                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(b);
+                if (mm.matches())
+                    failEntries.add(new String[]{mm.group(1).trim(),
+                            mm.group(2).substring(0, 1).toUpperCase(Locale.ROOT)
+                                    + mm.group(2).substring(1).toLowerCase(Locale.ROOT), ""});
+                else failEntries.add(new String[]{b, "Unknown", ""});
+            }
+        }
+        StringBuilder backsSb = new StringBuilder();
+        for (String[] e : failEntries) {
+            if (backsSb.length() > 0) backsSb.append(", ");
+            backsSb.append(e[0]);
+        }
+        EditText backIn = field("Back paper subject (marksheet me fail ho to, comma se alag karen)",
+                backsSb.toString());
+        boolean failSeen = !failEntries.isEmpty();
         boolean resultFail = "FAIL".equalsIgnoreCase(m.optString("result"));
         boolean clearRead = m.optBoolean("readable", true) && m.optDouble("confidence", 0) >= 0.7;
+        final List<RadioGroup> failGroups = new ArrayList<>();
         CheckBox failConfirm = null;
         if (failSeen || resultFail) {
             String q = failSeen
-                    ? "📝 Marksheet me fail dikh raha hai: " + backs
-                        + "। Kya aap is subject me fail hain? Confirm karne par back-paper reminder server par save ho jayega, aur agla form khulte hi calendar aur notification me bataya jayega."
-                    : "📝 Marksheet me result FAIL dikh raha hai, par fail subject saaf nahi padha gaya. Kripya fail subject upar wale khane me likhen, phir neeche confirm karen — tabhi reminder save hoga.";
+                    ? "📝 Marksheet me fail dikh raha hai. Kripya har subject ke saamne jaanch len ki fail Theory me hai ya Practical me — galat chuna to galat paper ka form bhar jayega."
+                    : "📝 Marksheet me result FAIL dikh raha hai, par fail subject saaf nahi padha gaya. Kripya fail subject upar wale khane me likhen aur neeche Theory/Practical chunen — tabhi reminder save hoga.";
             if (!clearRead) q += " Pehchan thodi dhundhli hai, isliye kripya khud jaanch karke hi confirm karen.";
             content.addView(Ui.banner(this, q, Ui.WARN_BG, Color.parseColor("#9A3412")));
+            if (failSeen) {
+                for (String[] e : failEntries) {
+                    String label = e[0] + " — " + ("Unknown".equals(e[1])
+                            ? "Theory hai ya Practical, saaf nahi padha gaya. Kripya aap chunen:"
+                            : e[1] + " me fail dikh raha hai. Sahi ho to wahi rehne den, galat ho to badal den:");
+                    if (!e[2].isEmpty()) label += "\n" + e[2];
+                    content.addView(Ui.text(this, label, 15, Ui.INK, true));
+                    failGroups.add(componentGroup(e[1]));
+                    content.addView(failGroups.get(failGroups.size() - 1));
+                }
+            } else {
+                content.addView(Ui.text(this, "Fail Theory me hai ya Practical me?", 15, Ui.INK, true));
+                failGroups.add(componentGroup("Unknown"));
+                content.addView(failGroups.get(0));
+            }
             failConfirm = new CheckBox(this);
-            failConfirm.setText("Haan, main is subject me fail hoon — reminder save karen");
+            failConfirm.setText("Haan, upar wala fail sahi hai — back-paper reminder save karen");
             failConfirm.setTextSize(15);
-            failConfirm.setChecked(failSeen && clearRead);
+            failConfirm.setChecked(false); // kabhi pehle se tick nahi — aap khud confirm karenge
             content.addView(failConfirm);
+        } else {
+            // Pehchan me fail nahi aaya, par aap haath se subject likhen to
+            // Theory/Practical bhi aapko hi chunna hoga
+            content.addView(Ui.text(this,
+                    "Agar aap upar fail subject likhen, to ye bhi chunen — Theory, Practical, ya dono:",
+                    13, Ui.MUT, false));
+            failGroups.add(componentGroup("Unknown"));
+            content.addView(failGroups.get(0));
         }
         final CheckBox fFailConfirm = failConfirm;
         Button save = Ui.button(this, "✓ Save karen", true);
@@ -1674,12 +1935,54 @@ public class MainActivity extends Activity {
             final String fCollege = college.getText().toString().trim();
             final String fSubj = subjIn.getText().toString();
             String backsTyped = backIn.getText().toString();
-            // Reminder sirf marksheet par, aur pehchana gaya fail tabhi jab aapne confirm tick kiya ho.
-            // Khud haath se likha subject (pehchan me fail nahi tha) aapka apna confirm maana jayega.
-            if (!"Marksheet".equals(type)) backsTyped = "";
-            else if (fFailConfirm != null && !fFailConfirm.isChecked()) backsTyped = "";
-            final String fBacks = backsTyped;
-            final boolean reminderSaved = !backsTyped.trim().isEmpty();
+            // Reminder sirf marksheet par. Pehchana gaya fail tabhi save hoga
+            // jab aapne khud tick karke confirm kiya ho AUR har subject ke
+            // liye Theory/Practical chuna ho — galat paper ka form na bhare.
+            List<String> backLabels = new ArrayList<>();
+            if ("Marksheet".equals(type)) {
+                boolean confirmed = fFailConfirm == null
+                        ? !backsTyped.trim().isEmpty() : fFailConfirm.isChecked();
+                if (confirmed && !backsTyped.trim().isEmpty()) {
+                    List<String> typed = new ArrayList<>();
+                    for (String part : backsTyped.split(",")) {
+                        String t = part.trim();
+                        if (!t.isEmpty()) typed.add(t);
+                    }
+                    if (!failEntries.isEmpty()) {
+                        for (int i = 0; i < failEntries.size(); i++) {
+                            String subject = failEntries.get(i)[0];
+                            // Upar wale khane me subject badla ho to wahi naam lo
+                            if (i < typed.size()) subject = typed.get(i)
+                                    .replaceAll("(?i)\\s*\\((theory|practical)\\)\\s*$", "").trim();
+                            String comp = chosenComponent(failGroups.get(i));
+                            if (comp == null) {
+                                toast("Kripya " + subject + " ke liye Theory hai ya Practical, ye chunen — galat form na bhare, isliye ye zaroori hai.");
+                                return;
+                            }
+                            if ("Dono".equals(comp)) {
+                                backLabels.add(subject + " (Theory)");
+                                backLabels.add(subject + " (Practical)");
+                            } else backLabels.add(subject + " (" + comp + ")");
+                        }
+                        for (int i = failEntries.size(); i < typed.size(); i++)
+                            backLabels.add(typed.get(i)); // haath se joda gaya extra subject
+                    } else {
+                        String comp = failGroups.isEmpty() ? null : chosenComponent(failGroups.get(0));
+                        for (String t : typed) {
+                            if (t.matches("(?i).*\\((theory|practical)\\)\\s*$")) backLabels.add(t);
+                            else if (comp == null) {
+                                toast("Kripya fail ke liye Theory hai ya Practical, ye chunen — galat form na bhare, isliye ye zaroori hai.");
+                                return;
+                            } else if ("Dono".equals(comp)) {
+                                backLabels.add(t + " (Theory)");
+                                backLabels.add(t + " (Practical)");
+                            } else backLabels.add(t + " (" + comp + ")");
+                        }
+                    }
+                }
+            }
+            final String fBacks = String.join(", ", backLabels);
+            final boolean reminderSaved = !backLabels.isEmpty();
             final byte[] fBytes = pendingBytes;
             final String fMime = pendingMime;
             if (fBytes == null) {
@@ -1709,6 +2012,20 @@ public class MainActivity extends Activity {
                 if (!pendingMeta.optString("result").isEmpty()) body.put("result", pendingMeta.optString("result"));
                 body.put("subjects", splitList(fSubj));
                 body.put("backPapers", splitList(fBacks));
+                JSONArray fpArr = new JSONArray();
+                for (String label : fBacks.isEmpty() ? new String[0] : fBacks.split(", ")) {
+                    java.util.regex.Matcher mm = java.util.regex.Pattern
+                            .compile("^(.*?)\\s*\\((theory|practical)\\)\\s*$",
+                                    java.util.regex.Pattern.CASE_INSENSITIVE).matcher(label.trim());
+                    JSONObject fo = new JSONObject();
+                    if (mm.matches()) {
+                        fo.put("subject", mm.group(1).trim());
+                        fo.put("component", mm.group(2).substring(0, 1).toUpperCase(Locale.ROOT)
+                                + mm.group(2).substring(1).toLowerCase(Locale.ROOT));
+                    } else { fo.put("subject", label.trim()); fo.put("component", "Unknown"); }
+                    fpArr.put(fo);
+                }
+                body.put("failPapers", fpArr);
                 JSONObject d = api.post("/api/documents", body);
                 try { profile = api.get("/api/profile"); saveProfileLocal(); } catch (Exception ignored) {}
                 store.backupDoc(d, fBytes);

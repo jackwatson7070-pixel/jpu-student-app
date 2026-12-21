@@ -58,3 +58,20 @@ aur document wallet (Semester 1–8 + Personal Details), ek hi app me.
 2. Server URL `https://jpu-student-app.onrender.com` se alag mile to
    `MainActivity.java` me `APP_URL` badlo (ya workflow me APP_URL env do), phir APK dobara banao.
 3. APK: GitHub Actions `Build JPU Student APK` → release `apk-latest` → `JPU-Student.apk`.
+
+## Document photo fix (2026-12-21)
+- **Auto-crop:** photo aate hi document ke chaar kone pehchankar sirf document
+  wala hissa cut + perspective seedha hota hai (Otsu + sabse bada chamkila
+  hissa). Crop pakka na ho to asal photo waisa hi rehta hai, screen par sach
+  bataya jata hai — photo kabhi gayab nahi hota.
+- **Camera Document mode:** EXTRA_OUTPUT Uri ki permission ClipData + har
+  camera package ko grant karke di jati hai (pehle sirf flag tha, isliye
+  Document mode me camera photo likh hi nahi pata tha). Photo save karke
+  RESULT_CANCELED bhejne wale camera ka photo bhi le liya jata hai.
+- **Theory/Practical fail:** marksheet column-by-column padhi jati hai,
+  `failPapers` me subject + component (Theory/Practical/Both/Unknown) +
+  number/grade aata hai. Confirm screen par har fail subject ke saath
+  Theory/Practical/Dono radio dikhta hai; tick pehle se kabhi nahi laga
+  hota — user confirm kare tabhi reminder save hota hai. Wahi subject ki
+  purani galat entry (jaise Physics Practical) sahi entry (Physics Theory)
+  aane par hat jati hai, phone backup se wapas nahi aati.

@@ -537,12 +537,12 @@ async function handleFile(file, forceSemester=null){
     const c=document.createElement('canvas');
     c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);
     const ctx=c.getContext('2d');ctx.drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
-    const cropped=autoCrop(c);           // paper ke bahar ka hissa cut (pakka ho tabhi)
+    const cropped=autoCrop(c);           // document ke kone pehchankar sirf document cut + seedha
     const blur=blurScore(cropped);       // kam = zyada blur
     enhance(cropped,blur);
     const dataUrl=cropped.toDataURL('image/jpeg',0.82);
     const small=resizeDataUrl(cropped,768,0.7);
-    pending={dataUrl,meta:{semester:forceSemester,section:forceSemester?'semester':'personal'}};
+    pending={dataUrl,cropped:!!cropped._cropped,meta:{semester:forceSemester,section:forceSemester?'semester':'personal'}};
     if(blur<18){ // bahut blur — galat detail padhne se achha retake
       openSheet(`<h2 class="sec">Photo saaf nahi aaya</h2>
       <img src="${dataUrl}" style="width:100%;border-radius:12px">
@@ -558,22 +558,84 @@ function resizeDataUrl(src,maxW,q){const s=Math.min(1,maxW/src.width);
   const c=document.createElement('canvas');c.width=Math.round(src.width*s);c.height=Math.round(src.height*s);
   c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 function autoCrop(src){
+  // Document auto-crop: Otsu seema se kagaz pehchano, sabse bada juda
+  // chamkila hissa = document, uske chaar kone se perspective seedha karo.
+  // Pakka na ho to asal photo waisa hi (photo kabhi gayab nahi).
   try{
-    const W=160,H=Math.max(1,Math.round(160*src.height/src.width));
+    const scale=360/Math.max(src.width,src.height);
+    const W=Math.max(8,Math.round(src.width*scale)),H=Math.max(8,Math.round(src.height*scale));
     const t=document.createElement('canvas');t.width=W;t.height=H;
     const tc=t.getContext('2d');tc.drawImage(src,0,0,W,H);
-    const d=tc.getImageData(0,0,W,H).data, lum=(x,y)=>{const i=(y*W+x)*4;return (d[i]+d[i+1]+d[i+2])/3};
-    // paper = bright region; find bounding box of bright pixels
-    let x0=W,x1=0,y0=H,y1=0,n=0;
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(lum(x,y)>170){n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
-    const frac=n/(W*H), bw=(x1-x0)/W, bh=(y1-y0)/H;
-    if(frac<0.25||bw>0.96&&bh>0.96||bw<0.4||bh<0.4)return src; // pakka nahi to cut nahi
-    const pad=0.01, sx=Math.max(0,(x0/W-pad))*src.width, sy=Math.max(0,(y0/H-pad))*src.height;
-    const sw=Math.min(src.width-sx,(bw+2*pad)*src.width), sh=Math.min(src.height-sy,(bh+2*pad)*src.height);
-    const out=document.createElement('canvas');out.width=Math.round(sw);out.height=Math.round(sh);
-    out.getContext('2d').drawImage(src,sx,sy,sw,sh,0,0,out.width,out.height);return out;
+    const d=tc.getImageData(0,0,W,H).data;
+    const lum=new Int32Array(W*H),hist=new Array(256).fill(0);
+    for(let i=0;i<W*H;i++){lum[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3|0;hist[lum[i]]++}
+    let sumAll=0;for(let i=0;i<256;i++)sumAll+=i*hist[i];
+    let sumB=0,wB=0,maxVar=-1,otsu=127;const total=W*H;
+    for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=total-wB;if(!wF)break;
+      sumB+=i*hist[i];const mB=sumB/wB,mF=(sumAll-sumB)/wF,v=wB*wF*(mB-mF)*(mB-mF);
+      if(v>maxVar){maxVar=v;otsu=i}}
+    const thr=Math.max(100,otsu),mask=new Uint8Array(total);
+    for(let i=0;i<total;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];
+      mask[i]=(lum[i]>thr&&Math.max(r,g,b)-Math.min(r,g,b)<90)?1:0}
+    const comp=new Int32Array(total).fill(-1);let best=-1,bestSize=0,cc=0;
+    const stack=[];
+    for(let s0=0;s0<total;s0++){if(!mask[s0]||comp[s0]>=0)continue;
+      let size=0;stack.length=0;stack.push(s0);comp[s0]=cc;
+      while(stack.length){const i=stack.pop();size++;const x=i%W,y=i/W|0;
+        if(x>0&&mask[i-1]&&comp[i-1]<0){comp[i-1]=cc;stack.push(i-1)}
+        if(x<W-1&&mask[i+1]&&comp[i+1]<0){comp[i+1]=cc;stack.push(i+1)}
+        if(y>0&&mask[i-W]&&comp[i-W]<0){comp[i-W]=cc;stack.push(i-W)}
+        if(y<H-1&&mask[i+W]&&comp[i+W]<0){comp[i+W]=cc;stack.push(i+W)}}
+      if(size>bestSize){bestSize=size;best=cc}cc++}
+    const frac=bestSize/total;
+    if(best<0||frac<0.12||frac>0.985)return src;
+    let tl,tr,br,bl,minS=1e9,maxS=-1,maxD=-1e9,minD=1e9,bx0=W,bx1=0,by0=H,by1=0;
+    for(let i=0;i<total;i++){if(comp[i]!==best)continue;const x=i%W,y=i/W|0;
+      if(x+y<minS){minS=x+y;tl=[x,y]} if(x+y>maxS){maxS=x+y;br=[x,y]}
+      if(x-y>maxD){maxD=x-y;tr=[x,y]} if(x-y<minD){minD=x-y;bl=[x,y]}
+      bx0=Math.min(bx0,x);bx1=Math.max(bx1,x);by0=Math.min(by0,y);by1=Math.max(by1,y)}
+    const c=[tl,tr,br,bl];
+    let area=0;for(let i=0;i<4;i++){const j=(i+1)%4;area+=c[i][0]*c[j][1]-c[j][0]*c[i][1]}
+    area=Math.abs(area)/2;
+    const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    const top=dist(tl,tr),bot=dist(bl,br),left=dist(tl,bl),right=dist(tr,br);
+    const quadOk=area/total>0.12&&bestSize/area>0.72&&top>W*0.25&&bot>W*0.25&&left>H*0.25&&right>H*0.25
+      &&Math.min(top,bot)/Math.max(top,bot)>0.4&&Math.min(left,right)/Math.max(left,right)>0.4;
+    if(!quadOk){
+      if((bx1-bx0)/W>0.97&&(by1-by0)/H>0.97)return src;
+      const sx=Math.max(0,(bx0-2)/scale),sy=Math.max(0,(by0-2)/scale);
+      const sw=Math.min(src.width-sx,(bx1-bx0+4)/scale),sh=Math.min(src.height-sy,(by1-by0+4)/scale);
+      if(sw<=0||sh<=0)return src;
+      const out=document.createElement('canvas');out.width=Math.round(sw);out.height=Math.round(sh);
+      out.getContext('2d').drawImage(src,sx,sy,sw,sh,0,0,out.width,out.height);
+      out._cropped=true;return out;
+    }
+    const gx=(tl[0]+tr[0]+br[0]+bl[0])/4,gy=(tl[1]+tr[1]+br[1]+bl[1])/4;
+    const sp=c.map(([x,y])=>[(gx+(x-gx)*1.015)/scale,(gy+(y-gy)*1.015)/scale]);
+    const dw=Math.max(50,Math.round((top+bot)/2/scale)),dh=Math.max(50,Math.round((left+right)/2/scale));
+    const dp=[[0,0],[dw-1,0],[dw-1,dh-1],[0,dh-1]];
+    const out=document.createElement('canvas');out.width=dw;out.height=dh;
+    const ctx=out.getContext('2d');
+    // do triangle me baantkar perspective warp
+    const tri=(s0,s1,s2,d0,d1,d2)=>{
+      // affine: src triangle -> dst triangle
+      const m11=((d1[0]-d0[0])*(s2[1]-s0[1])-(d2[0]-d0[0])*(s1[1]-s0[1]))/((s1[0]-s0[0])*(s2[1]-s0[1])-(s2[0]-s0[0])*(s1[1]-s0[1]));
+      const m12=((d2[0]-d0[0])*(s1[0]-s0[0])-(d1[0]-d0[0])*(s2[0]-s0[0]))/((s1[0]-s0[0])*(s2[1]-s0[1])-(s2[0]-s0[0])*(s1[1]-s0[1]));
+      const m21=((d1[1]-d0[1])*(s2[1]-s0[1])-(d2[1]-d0[1])*(s1[1]-s0[1]))/((s1[0]-s0[0])*(s2[1]-s0[1])-(s2[0]-s0[0])*(s1[1]-s0[1]));
+      const m22=((d2[1]-d0[1])*(s1[0]-s0[0])-(d1[1]-d0[1])*(s2[0]-s0[0]))/((s1[0]-s0[0])*(s2[1]-s0[1])-(s2[0]-s0[0])*(s1[1]-s0[1]));
+      ctx.save();ctx.beginPath();ctx.moveTo(d0[0],d0[1]);ctx.lineTo(d1[0],d1[1]);ctx.lineTo(d2[0],d2[1]);
+      ctx.closePath();ctx.clip();
+      ctx.setTransform(m11,m21,m12,m22,d0[0]-m11*s0[0]-m12*s0[1],d0[1]-m21*s0[0]-m22*s0[1]);
+      ctx.drawImage(src,0,0);ctx.restore();
+    };
+    tri(sp[0],sp[1],sp[2],dp[0],dp[1],dp[2]);
+    tri(sp[0],sp[2],sp[3],dp[0],dp[2],dp[3]);
+    out._cropped=true;return out;
   }catch{return src}
 }
+function cropNote(){return pending&&pending.cropped
+  ?'✓ Document auto-crop ho gaya hai — sirf document wala hissa rakha gaya hai, aas-paas ka hissa hat gaya hai.'
+  :'Auto-crop pakka nahi hua, isliye aapki asal photo jaisi hai waisi rakhi gayi hai — photo gayab nahi hua hai.'}
 function blurScore(src){
   try{const W=256,H=Math.max(1,Math.round(256*src.height/src.width));
     const t=document.createElement('canvas');t.width=W;t.height=H;
@@ -594,7 +656,7 @@ async function classifyFlow(small,forceSemester){
   const t0=Date.now();let done=false;
   openSheet(`<h2 class="sec">Pehchan ho rahi hai… <span id="sec">0</span>s</h2>
    <img src="${pending.dataUrl}" style="width:100%;border-radius:12px">
-   <p class="mut">Pehchan me 10-20 second lag sakte hain, rukho. Na ho paye to wajah likhkar aayegi.</p>`);
+   <p class="mut">${cropNote()}</p><p class="mut">Pehchan me 10-20 second lag sakte hain, kripya pratiksha karen. Na ho paye to wajah likhkar aayegi.</p>`);
   const timer=setInterval(()=>{const el=$('#sec');if(el)el.textContent=Math.floor((Date.now()-t0)/1000);
     if(Date.now()-t0>=45000&&!done){done=true;clearInterval(timer);confirmSheet({},true,'Bahut der ho gayi — server jaag raha hoga. Jo detail kam hai sirf wahi bharen, ya dobara koshish karen')}},250);
   try{
@@ -612,6 +674,7 @@ function confirmSheet(meta,manual=false,note=''){
   openSheet(`<h2 class="sec">${manual?'Jo detail kam hai, sirf wahi bharen':'Pehchana gaya ✓ — details yaad rakh li jayengi'}</h2>
   ${note?`<p class="banner">${esc(note)}</p>`:''}
   <img src="${pending.dataUrl.startsWith('data:image')?pending.dataUrl:''}" style="width:100%;border-radius:12px" onerror="this.remove()">
+  ${pending.dataUrl.startsWith('data:image')?`<p class="mut">${cropNote()}</p>`:''}
   <label>Document type</label><select id="cType" onchange="window._edited=true">
     ${['Admit Card','Marksheet','Registration Slip','Fee Receipt','Exam Form','Payment Slip','Aadhaar Card','PAN Card','Voter ID','Birth Certificate','Other']
       .map(t=>`<option ${t===m.docType?'selected':''}>${t}</option>`).join('')}</select>
@@ -625,16 +688,57 @@ function confirmSheet(meta,manual=false,note=''){
   <label>Naam (document se)</label><input id="cName" value="${esc(m.name||profile.name||'')}">
   <label>College</label><input id="cCollege" value="${esc(m.college||profile.college||'')}">
   <label>Subjects</label><input id="cSubjects" value="${esc(Array.isArray(m.subjects)?m.subjects.join(', '):(m.subjects||''))}">
-  <label>Back papers (marksheet me fail ho to, comma se)</label>
-  <input id="cBack" value="${esc((m.backPapers||[]).join(', '))}">
-  ${((m.backPapers||[]).length||m.result==='FAIL')?`<p class="banner">📝 ${(m.backPapers||[]).length
-    ?`Marksheet me fail dikh raha hai: ${esc((m.backPapers||[]).join(', '))}। Kya aap is subject me fail hain? Confirm karne par back-paper reminder server par save ho jayega, aur agla form khulte hi calendar aur notification me bataya jayega.${(m.readable===false||(m.confidence??0)<0.7)?' Pehchan thodi dhundhli hai, kripya khud jaanch karke hi confirm karen.':''}`
-    :'Marksheet me result FAIL dikh raha hai, par fail subject saaf nahi padha gaya. Kripya fail subject upar likhen, phir confirm karen — tabhi reminder save hoga.'}</p>
-  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cFailConfirm" style="width:auto"
-    ${((m.backPapers||[]).length&&m.readable!==false&&(m.confidence??0)>=0.7)?'checked':''}>
-    Haan, main is subject me fail hoon — reminder save karen</label>`:''}
+  <label>Back paper subject (marksheet me fail ho to, comma se)</label>
+  <input id="cBack" value="${esc(failEntries(m).map(e=>e.subject).join(', '))}">
+  ${(failEntries(m).length||m.result==='FAIL')?`<p class="banner">📝 ${failEntries(m).length
+    ?'Marksheet me fail dikh raha hai. Kripya har subject ke saamne jaanch len ki fail Theory me hai ya Practical me — galat chuna to galat paper ka form bhar jayega.'
+    :'Marksheet me result FAIL dikh raha hai, par fail subject saaf nahi padha gaya. Kripya fail subject upar likhen aur Theory/Practical chunen — tabhi reminder save hoga.'}${(m.readable===false||(m.confidence??0)<0.7)?' Pehchan thodi dhundhli hai, kripya khud jaanch karke hi confirm karen.':''}</p>
+  ${(failEntries(m).length?failEntries(m):[{subject:'',component:'Unknown'}]).map((e,i)=>`
+    <p><b>${e.subject?esc(e.subject)+' — ':''}${e.component==='Unknown'
+      ?'Theory hai ya Practical, saaf nahi padha gaya. Kripya aap chunen:'
+      :esc(e.component)+' me fail dikh raha hai. Sahi ho to wahi rehne den, galat ho to badal den:'}</b>
+    ${e.marks?`<br><span class="mut">Number: ${esc(e.marks)}${e.maxMarks?' / '+esc(e.maxMarks):''}${e.grade?' · Grade: '+esc(e.grade):''}</span>`:''}<br>
+    ${['Theory','Practical','Dono'].map(o=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:14px">
+      <input type="radio" name="cComp${i}" value="${o}" style="width:auto"
+      ${(o===e.component||(o==='Dono'&&e.component==='Both'))?'checked':''}> ${o}</label>`).join('')}</p>`).join('')}
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cFailConfirm" style="width:auto">
+    Haan, upar wala fail sahi hai — back-paper reminder save karen</label>`
+  :`<p class="mut">Agar aap upar fail subject likhen, to ye bhi chunen — Theory, Practical, ya dono:<br>
+    ${['Theory','Practical','Dono'].map(o=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:14px">
+      <input type="radio" name="cComp0" value="${o}" style="width:auto"> ${o}</label>`).join('')}</p>`}
   <button class="btn" id="saveBtn" onclick="savePending()">✓ Save karen</button>
   <button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
+}
+function failEntries(m){
+  if(Array.isArray(m.failPapers)&&m.failPapers.length)
+    return m.failPapers.filter(e=>e&&e.subject).map(e=>({subject:String(e.subject).trim(),
+      component:e.component||'Unknown',marks:e.marks,maxMarks:e.maxMarks,grade:e.grade}));
+  return (m.backPapers||[]).map(b=>{const mm=String(b).match(/^(.*?)\s*\((theory|practical)\)\s*$/i);
+    return mm?{subject:mm[1].trim(),component:mm[2][0].toUpperCase()+mm[2].slice(1).toLowerCase()}
+             :{subject:String(b).trim(),component:'Unknown'}}).filter(e=>e.subject);
+}
+function buildBackLabels(){
+  // Reminder sirf marksheet par, confirm tick ke baad, Theory/Practical chunav ke saath
+  if($('#cType').value!=='Marksheet')return[];
+  const typed=$('#cBack').value.split(',').map(s=>s.trim()).filter(Boolean);
+  if(!typed.length)return[];
+  const confirm=document.querySelector('#cFailConfirm');
+  if(confirm&&!confirm.checked)return[];
+  const entries=failEntries(pending.extracted||{});
+  const labels=[];
+  const compOf=i=>{const r=document.querySelector(`input[name="cComp${i}"]:checked`);return r?r.value:null};
+  const push=(subject,comp)=>{
+    if(!comp)throw new Error(subject+' ke liye Theory hai ya Practical, ye chunen — galat form na bhare, isliye ye zaroori hai');
+    if(comp==='Dono'){labels.push(subject+' (Theory)');labels.push(subject+' (Practical)')}
+    else labels.push(subject+' ('+comp+')');
+  };
+  if(entries.length){
+    entries.forEach((e,i)=>push((typed[i]||e.subject).replace(/\s*\((theory|practical)\)\s*$/i,'').trim(),compOf(i)));
+    typed.slice(entries.length).forEach(t=>labels.push(t));
+  }else{
+    typed.forEach(t=>{if(/\((theory|practical)\)\s*$/i.test(t))labels.push(t);else push(t,compOf(0))});
+  }
+  return labels;
 }
 async function savePending(){
   const btn=$('#saveBtn');btn.disabled=true;btn.textContent='Save ho raha hai…';
@@ -650,8 +754,10 @@ async function savePending(){
       dob:pending.extracted?.dob||null,course:pending.extracted?.course||null,
       result:pending.extracted?.result||null,
       subjects:$('#cSubjects').value.split(',').map(s=>s.trim()).filter(Boolean),
-      backPapers:($('#cType').value==='Marksheet'&&(!document.querySelector('#cFailConfirm')||$('#cFailConfirm').checked))
-        ?$('#cBack').value.split(',').map(s=>s.trim()).filter(Boolean):[]}});
+      backPapers:buildBackLabels(),failPapers:buildBackLabels().map(l=>{
+        const mm=l.match(/^(.*?)\s*\((theory|practical)\)\s*$/i);
+        return mm?{subject:mm[1].trim(),component:mm[2][0].toUpperCase()+mm[2].slice(1).toLowerCase()}
+                 :{subject:l,component:'Unknown'}})}});
     try{profile=await api('/api/profile');localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}
     await idbPut({...d,clientId:d.clientId||clientId,dataUrl:pending.dataUrl});
     docs.unshift(d);pending=null;closeSheet();tab='docs';folder=sem??'personal';render();

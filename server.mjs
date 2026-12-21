@@ -50,7 +50,7 @@ function claimLegacy(acct) {
   }
   const backs = acct.profile.backPapers || [];
   for (const b of leg.profile?.backPapers || [])
-    if (!backs.some(x => String(x.paper).toLowerCase() === String(b.paper).toLowerCase()
+    if (!backs.some(x => basePaper(x.paper) === basePaper(b.paper)
         && (x.semester ?? null) === (b.semester ?? null))) backs.push(b);
   if (backs.length) acct.profile.backPapers = backs;
   if ((!acct.formFlow || acct.formFlow.status === 'not_started') && leg.formFlow?.status !== 'not_started')
@@ -114,14 +114,22 @@ Reply with ONLY a JSON object, no other text:
 "name":null,"rollNumber":null,"registrationNumber":null,"examCentre":null,"dob":null,
 "course":"B.Sc/B.A/B.Com or null","college":null,"subjects":["subject names printed on document"],
 "result":"PASS/FAIL or null",
-"backPapers":["subject names failed/back, empty if none or not a marksheet"],
+"failPapers":[{"subject":"Physics","component":"Theory|Practical|Both|Unknown","marks":"marks obtained as printed or null","maxMarks":"full marks as printed or null","grade":"grade/result printed for that component or null"}],
+"backPapers":["failed subject with component, e.g. Physics (Theory) — empty if none or not a marksheet"],
 "confidence":0.0-1.0, "readable":true}
 Rules: personal ID cards (Aadhaar/PAN/Voter ID/Birth Certificate) have semester null.
-FAIL CHECK (only when docType is Marksheet): read every subject row and its result/grade.
-Put a subject in backPapers ONLY if the marksheet clearly prints F / FAIL / BACK / promoted-with-back
-against that subject. If result is FAIL but the failed subject names are not clearly readable,
-leave backPapers empty and set confidence low — never guess a subject name.
-For every document that is NOT a marksheet: backPapers must be [] and result must be null.
+FAIL CHECK (only when docType is Marksheet): read the table COLUMN BY COLUMN.
+Indian university marksheets print Theory and Practical as SEPARATE columns (or separate
+rows/paper codes) for the same subject. The F / FAIL / BACK mark belongs to the column it is
+printed under — an F under the Theory column means Theory fail, NEVER Practical, and vice versa.
+For each failed subject fill failPapers with subject, component (Theory / Practical / Both),
+and the marks/maxMarks/grade printed in THAT component's column.
+Put a subject in failPapers/backPapers ONLY if the marksheet clearly prints F / FAIL / BACK /
+promoted-with-back against that subject component. If the subject is failed but you cannot tell
+whether it is Theory or Practical, set component "Unknown" and confidence low — never guess
+the component. If result is FAIL but the failed subject names are not clearly readable,
+leave failPapers and backPapers empty and set confidence low — never guess a subject name.
+For every document that is NOT a marksheet: failPapers must be [], backPapers must be [] and result must be null.
 Never invent values you cannot read; use null. If image is too blurry to read reliably set readable=false and confidence low.`;
 
 // Pehchan result ko surakshit karo: fail check sirf marksheet par, jhootha fail kabhi nahi
@@ -133,8 +141,19 @@ function sanitizeClassify(meta) {
   m.subjects = Array.isArray(m.subjects) ? m.subjects.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()).slice(0, 20) : [];
   m.confidence = Math.max(0, Math.min(1, +m.confidence || 0));
   m.readable = m.readable !== false;
-  if (m.docType !== 'Marksheet') { m.backPapers = []; m.result = null; }
+  if (m.docType !== 'Marksheet') { m.backPapers = []; m.failPapers = []; m.result = null; }
   else {
+    const comps = { theory: 'Theory', practical: 'Practical', both: 'Both', unknown: 'Unknown' };
+    const seenF = new Set();
+    m.failPapers = (Array.isArray(m.failPapers) ? m.failPapers : [])
+      .filter(x => x && typeof x.subject === 'string' && x.subject.trim())
+      .map(x => ({ subject: x.subject.trim().replace(/\s*\((theory|practical|both|unknown)\)\s*$/i, ''),
+        component: comps[String(x.component || 'unknown').trim().toLowerCase()] || 'Unknown',
+        marks: x.marks == null ? null : String(x.marks), maxMarks: x.maxMarks == null ? null : String(x.maxMarks),
+        grade: x.grade == null ? null : String(x.grade) }))
+      .filter(x => { const k = (x.subject + '|' + x.component).toLowerCase();
+        if (seenF.has(k)) return false; seenF.add(k); return true; })
+      .slice(0, 10);
     m.result = /^(PASS|FAIL)$/i.test(String(m.result || '')) ? String(m.result).toUpperCase() : null;
     const seen = new Set();
     m.backPapers = (Array.isArray(m.backPapers) ? m.backPapers : [])
@@ -142,7 +161,19 @@ function sanitizeClassify(meta) {
       .map(x => x.trim())
       .filter(x => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
       .slice(0, 10);
-    if (m.result === 'PASS') m.backPapers = [];
+    if (m.result === 'PASS') { m.backPapers = []; m.failPapers = []; }
+    // backPapers hamesha component ke saath: "Physics (Theory)" — galat paper na bhare
+    if (m.failPapers.length)
+      m.backPapers = m.failPapers.flatMap(f => f.component === 'Both'
+        ? [f.subject + ' (Theory)', f.subject + ' (Practical)']
+        : f.component === 'Unknown' ? [f.subject] : [f.subject + ' (' + f.component + ')']);
+    else if (m.backPapers.length)
+      m.failPapers = m.backPapers.map(b => {
+        const mm = b.match(/^(.*?)\s*\((theory|practical)\)\s*$/i);
+        return mm ? { subject: mm[1].trim(), component: mm[2][0].toUpperCase() + mm[2].slice(1).toLowerCase(),
+                      marks: null, maxMarks: null, grade: null }
+                  : { subject: b, component: 'Unknown', marks: null, maxMarks: null, grade: null };
+      });
   }
   return m;
 }
@@ -211,6 +242,12 @@ async function classify(imageDataUrl) {
 }
 
 
+// "Physics (Theory)" -> "physics" (purani galat entry pehchanne ke liye)
+function basePaper(paper) {
+  return String(paper || '').replace(/\s*\((theory|practical|theory \+ practical)\)\s*$/i, '')
+    .replace(/\s+(theory|practical)$/i, '').trim().toLowerCase();
+}
+
 // Document se nikli details profile me yaad rakho — agli baar form me khud bharegi
 function mergeDetails(acct, src) {
   const prof = acct.profile = acct.profile || {};
@@ -225,6 +262,12 @@ function mergeDetails(acct, src) {
     prof.backPapers = prof.backPapers || [];
     for (const paper of src.backPapers) {
       const sem = src.semester ?? null;
+      // Sudhaar: wahi subject+semester ki purani galat entry (jaise Physics Practical
+      // jab asal me Theory fail hai) hata do — do reminder ek saath kabhi na rahen
+      prof.backPapers = prof.backPapers.filter(b =>
+        !(basePaper(b.paper) === basePaper(paper)
+          && String(b.paper).toLowerCase() !== String(paper).toLowerCase()
+          && ((b.semester ?? null) === sem || b.semester == null || sem == null)));
       const ex = prof.backPapers.find(b => String(b.paper).toLowerCase() === String(paper).toLowerCase()
         && (b.semester ?? null) === sem);
       if (ex) { ex.session = ex.session || src.session || null; ex.status = ex.status || 'waiting'; ex.formNeeded = true; }
@@ -489,6 +532,7 @@ const server = http.createServer(async (req, res) => {
               .map(x => [x.trim().toLowerCase(), x.trim()])).values()].slice(0, 10) : [],
         dob: body.dob || null, course: body.course || null, college: body.college || null,
         subjects: Array.isArray(body.subjects) ? body.subjects : [],
+        failPapers: body.docType === 'Marksheet' && Array.isArray(body.failPapers) ? body.failPapers.slice(0, 10) : [],
         result: body.docType === 'Marksheet' ? (body.result || null) : null };
       acct.documents.unshift(doc); mergeDetails(acct, doc); saveDb();
       const { file, ...pub } = doc; return send(res, 201, pub);
@@ -536,6 +580,8 @@ const server = http.createServer(async (req, res) => {
       const merged = [...oldBacks];
       for (const b of (Array.isArray(incoming.backPapers) ? incoming.backPapers : []))
         if (b && b.paper && !merged.some(x => String(x.paper).toLowerCase() === String(b.paper).toLowerCase()
+            && (x.semester ?? null) === (b.semester ?? null))
+            && !merged.some(x => basePaper(x.paper) === basePaper(b.paper)
             && (x.semester ?? null) === (b.semester ?? null)))
           merged.push({ status: 'waiting', formNeeded: true, ...b });
       if (merged.length) acct.profile.backPapers = merged;
