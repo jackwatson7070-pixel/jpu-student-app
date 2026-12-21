@@ -817,7 +817,7 @@ public class MainActivity extends Activity {
                             } catch (Exception ignored) {}
                             openCustomTabLogin();
                         } else if ("onError".equals(method.getName())) {
-                            // Asli wajah: Google Cloud me Android OAuth client (package+SHA-1)
+                            // Login fix (21 Dec): asli wajah Google Cloud me Android OAuth client (package+SHA-1)
                             // na ho to native popup turant fail hota hai — user ne band nahi kiya.
                             // Sirf user-cancel par rukenge, baaki har error par app ke andar
                             // wala Custom Tab login khud khulega (wahi pakka rasta hai).
