@@ -465,24 +465,115 @@ function mergeDetails(acct, src) {
   if (src.docType === 'Marksheet' && src.result) prof.lastResult = src.result;
 }
 
-// ---- JPU website watch: exam form notice/link khula ya nahi ----
-const WATCH_URLS = ['https://www.jpv.ac.in/notification/categories/examination',
-  'https://www.jpv.ac.in/notification/categories/admission', 'https://www.jpv.ac.in/'];
+// ---- Website watch: exam form notice/link khula ya nahi ----
+// Teen source, har 2 ghante: JPU website, Samarth portal, aur Ganga Singh
+// College ki website. User ne bataya: college site par message/notice aata
+// hai, click karne par andar poori details (kya paper lagega, kya details
+// lagegi) aur wahin form ka link milta hai — jab tak wahan notice nahi
+// aayega, form kahin nahi bharega. College ki official site AISHE record
+// me gangasinghcollege.ac.in hai; purani gscchapra.com ab college ki nahi
+// rahi (dusri site khulti hai), isliye wo watch me NAHI jodi gayi.
+const WATCH_SOURCES = [
+  { source: 'JPU', urls: ['https://www.jpv.ac.in/notification/categories/examination',
+    'https://www.jpv.ac.in/notification/categories/admission', 'https://www.jpv.ac.in/'] },
+  { source: 'Samarth', urls: ['https://jpv.samarth.edu.in/'] },
+  // College homepage ke andar UG student portal ka link bhi hai
+  // (gscug.harmoniousinfotech.info) — student login/message wahin hota hai,
+  // isliye wo bhi college source me check hoga.
+  { source: 'Ganga Singh College', urls: ['http://www.gangasinghcollege.ac.in/',
+    'https://gangasinghcollege.ac.in/', 'http://gscug.harmoniousinfotech.info/'] },
+];
+const NOTICE_KEYWORDS = /exam|form|registration|admission|semester|back|promoted|notice|परीक्षा|फॉर्म|प्रपत्र|पंजीयन/i;
+function stripHtml(html) {
+  return html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ').trim();
+}
+// Notice ke andar ki details: aakhri taareekh, fee aur kya-kya document
+// lagega — jo page par sach me likha ho wahi, kuch banaya nahi jata.
+const REQUIRED_DOC_TYPES = [
+  { key: 'aadhaar', label: 'Aadhaar Card', re: /aadhaar|aadhar|आधार/i },
+  { key: 'marksheet', label: 'Marksheet', re: /marksheet|mark sheet|अंकपत्र|अंक पत्र/i },
+  { key: 'admit-card', label: 'Admit Card', re: /admit card|प्रवेश पत्र/i },
+  { key: 'photo', label: 'Photo', re: /passport.*photo|photograph|फोटो/i },
+  { key: 'signature', label: 'Signature', re: /signature|हस्ताक्षर/i },
+  { key: 'migration', label: 'Migration Certificate', re: /migration|प्रव्रजन/i },
+  { key: 'registration', label: 'Registration Card/Slip', re: /registration (card|slip|certificate)|पंजीयन (कार्ड|पर्ची)/i },
+  { key: 'id-card', label: 'College ID Card', re: /id card|identity card|पहचान पत्र/i },
+  { key: 'caste', label: 'Caste Certificate', re: /caste certificate|जाति प्रमाण/i },
+  { key: 'income', label: 'Income Certificate', re: /income certificate|आय प्रमाण/i },
+  { key: 'bank', label: 'Bank Passbook', re: /bank passbook|passbook|पासबुक/i },
+];
+function requiredDocumentsFrom(text) {
+  return REQUIRED_DOC_TYPES.filter(d => d.re.test(text || ''))
+    .map(d => ({ key: d.key, label: d.label }));
+}
+function noticeDetails(text) {
+  const dateM = text.match(/(?:last date|अंतिम तिथि|आखिरी तारीख|तक)[^0-9]{0,40}(\d{1,2}[-/. ]\d{1,2}[-/. ]\d{2,4})/i)
+    || text.match(/(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})/);
+  const feeM = text.match(/(?:fee|शुल्क|रुपये|रु\.?)[^0-9₹]{0,30}₹?\s*(\d{2,5})/i)
+    || text.match(/₹\s*(\d{2,5})/);
+  const docLines = text.split(/(?<=[।.])\s+/).filter(s =>
+    /document|certificate|marksheet|admit card|photo|aadhaar|migration|दस्तावेज|प्रमाण|अंकपत्र|फोटो/i.test(s)
+    && s.length > 15 && s.length < 300).slice(0, 4);
+  return { lastDate: dateM ? dateM[1] : null,
+    fee: feeM ? +feeM[1] : null,
+    requiredDocuments: requiredDocumentsFrom(text),
+    documents: docLines,
+    detailText: text.slice(0, 600) || null };
+}
+async function fetchText(u, timeoutMs = 20000) {
+  const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' },
+    signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
+  if (!r.ok) return null;
+  return { html: await r.text(), finalUrl: r.url };
+}
 async function checkJpuWatch() {
   const found = new Map();
-  for (const u of WATCH_URLS) {
-    try {
-      const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(25000) });
-      if (!r.ok) continue;
-      const html = await r.text();
-      for (const m of html.matchAll(/href="(https:\/\/www\.jpv\.ac\.in\/post\/[a-z0-9-]+)"/gi)) {
-        const slug = m[1].split('/post/')[1];
-        if (/exam|form|registration|admission|semester|back|promoted/.test(slug))
-          found.set(m[1], slug.replace(/-/g, ' '));
-      }
-    } catch (e) { console.error('JPU watch fetch failed', u, String(e.message || e)); }
+  for (const { source, urls } of WATCH_SOURCES) {
+    for (const u of urls) {
+      try {
+        const page = await fetchText(u);
+        if (!page) continue;
+        const { html } = page;
+        // Har link ka text + URL dono dekho: college site par notice ka
+        // message text me hota hai, sirf URL ke slug me nahi.
+        for (const m of html.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+          let href; try { href = new URL(m[1], u).href; } catch { continue; }
+          if (!/^https?:/i.test(href)) continue;
+          const title = stripHtml(m[2]).slice(0, 200);
+          const hay = title + ' ' + href;
+          if (source === 'JPU' && !/jpv\.ac\.in\/post\//i.test(href)) continue;
+          // Samarth ke login/registration page khud notice nahi hain
+          if (/studentlogin|reset-password|\/login\b/i.test(href)) continue;
+          if (!NOTICE_KEYWORDS.test(hay)) continue;
+          if (!found.has(href))
+            found.set(href, { url: href, title: title || href.split('/').pop().replace(/-/g, ' '),
+              source });
+        }
+      } catch (e) { console.error('Watch fetch failed', source, u, String(e.message || e)); }
+    }
   }
-  const notices = [...found].map(([url, title]) => ({ url, title }));
+  // Naye notice ke andar jaakar details nikalo (paper/documents, last date).
+  // Sirf naye notice par, taaki har check me site par bojh na pade.
+  const seenBefore = new Set(db.watch.seen || []);
+  const notices = [...found.values()];
+  let detailBudget = 8;
+  for (const n of notices) {
+    if (seenBefore.has(n.url) || /\.(pdf|jpg|png)$/i.test(n.url) || detailBudget-- <= 0) continue;
+    try {
+      const page = await fetchText(n.url, 12000);
+      if (page) Object.assign(n, noticeDetails(stripHtml(page.html)));
+    } catch (e) { console.error('Notice detail fetch failed', n.url, String(e.message || e)); }
+  }
+  // Purane notice ki details bani rahen (seen wale dobara fetch nahi hote)
+  for (const old of db.watch.notices || []) {
+    const cur = notices.find(n => n.url === old.url);
+    if (cur && !cur.detailText && old.detailText)
+      Object.assign(cur, { lastDate: old.lastDate, fee: old.fee,
+        requiredDocuments: old.requiredDocuments,
+        documents: old.documents, detailText: old.detailText });
+  }
   const seen = new Set(db.watch.seen || []);
   const fresh = notices.filter(n => !seen.has(n.url));
   db.watch = { checkedAt: Date.now(), notices, seen: [...seen, ...fresh.map(n => n.url)],
@@ -515,10 +606,11 @@ function parseNotice(n) {
   const t = (n.title + ' ' + n.url).toLowerCase();
   const semM = t.match(/sem(?:ester)?[- ]?([1-8])/) || t.match(/sem([1-8])/);
   const sessions = [...t.matchAll(/(20\d{2})[-–](\d{2,4})/g)].map(m => m[1] + '-' + m[2].slice(-2));
-  const isExamForm = /exam[- ]?form|examform/.test(t);
-  const isRegistration = /registration|admission/.test(t);
+  const isExamForm = /exam[- ]?form|examform|परीक्षा\s*फॉर्म|परीक्षा\s*प्रपत्र/.test(t);
+  const isRegistration = /registration|admission|पंजीयन/.test(t);
   return { semester: semM ? +semM[1] : null, sessions, isExamForm, isRegistration,
-    isRelevant: isExamForm || isRegistration || /semester/.test(t),
+    isRelevant: isExamForm || isRegistration || /semester|सेमेस्टर/.test(t)
+      || (n.source === 'Ganga Singh College' && /form|फॉर्म|प्रपत्र|back/.test(t)),
     isBack: /back|promoted|ex[- ]?student/.test(t) };
 }
 function matchProfile(profile, notice) {
@@ -526,11 +618,23 @@ function matchProfile(profile, notice) {
   if (!profile || !info.isRelevant) return { matched: false, reasons, info };
   // Reminder sirf unhi ka jinhone formal popup me Yes karke permission di hai
   const backs = (profile.backPapers || []).filter(b => b.reminderPermission === true);
+  // College site ka notice sirf usi college ke student ko: profile me dusra
+  // college likha ho to Ganga Singh ka notice use nahi jayega.
+  const isCollegeNotice = notice.source === 'Ganga Singh College';
+  if (isCollegeNotice && profile.college && !/ganga\s*singh/i.test(profile.college))
+    return { matched: false, reasons, info };
   // Back paper: usi semester ka form khula = bharna padega (session ek saal aage ka ho tab bhi,
   // jaise Sem-1 form 2026-29/2026-30 khule to 2025-29 session ke Sem-1 fail walo ko isi me dena hoga)
   for (const b of backs)
     if (info.semester && b.semester === info.semester)
       reasons.push(`आपका Semester ${b.semester} back-paper form भरना है (${b.paper})`);
+  // College site par exam-form/back-paper notice aaya par semester title me
+  // saaf nahi likha: college ke back-paper wale student ko phir bhi batao,
+  // kyunki user ke hisaab se form ka link wahin milta hai.
+  if (!reasons.length && isCollegeNotice && backs.length
+      && (info.isExamForm || info.isBack || /form|फॉर्म|प्रपत्र/i.test(notice.title)))
+    for (const b of backs)
+      reasons.push(`College ki site par form ka notice aaya hai — aapka Semester ${b.semester} back-paper form (${b.paper}) isse jud sakta hai`);
   // Regular: apne current semester ka exam form / registration
   if (info.semester && profile.semester === info.semester && !reasons.length)
     reasons.push(info.isRegistration && !info.isExamForm
@@ -551,11 +655,17 @@ function backPaperReminders(acct) {
   return backs.map(b => {
     const hit = (db.watch.notices || []).find(n => {
       const info = parseNotice(n);
-      return info.isRelevant && info.semester && b.semester === info.semester;
+      if (!info.isRelevant) return false;
+      if (info.semester) return b.semester === info.semester;
+      // College site ka form notice, semester saaf nahi: phir bhi active maano
+      return n.source === 'Ganga Singh College' && (info.isExamForm || info.isBack);
     });
     return { semester: b.semester ?? null, paper: b.paper, session: b.session || null,
       status: hit ? 'active' : 'waiting', formNeeded: true,
-      noticeTitle: hit ? hit.title : null, noticeUrl: hit ? hit.url : null };
+      noticeTitle: hit ? hit.title : null, noticeUrl: hit ? hit.url : null,
+      noticeSource: hit ? (hit.source || 'JPU') : null,
+      lastDate: hit ? (hit.lastDate || null) : null,
+      documents: hit ? (hit.documents || []) : [] };
   });
 }
 
@@ -565,14 +675,48 @@ function backPaperReminders(acct) {
 // ko kaha jayega. Paisa confirm hone par company ki taraf se payment + submit hoga.
 // Asli JPU site (jpv.bihar-ums.com) par login OTP/captcha user ka hi lagega —
 // wahan automation rukega aur user ko popup jayega; OTP/captcha bypass nahi hoga.
+// Notice me mange gaye documents ko user ke saved documents se milao:
+// jo save hai wo mat mango, jo save nahi sirf wahi mango.
+function documentChecklist(acct, notice) {
+  const required = notice?.requiredDocuments?.length
+    ? notice.requiredDocuments
+    : requiredDocumentsFrom((notice?.title || '') + ' ' + (notice?.detailText || ''));
+  const saved = acct.documents || [];
+  return required.map(req => {
+    const type = REQUIRED_DOC_TYPES.find(d => d.key === req.key);
+    const hit = saved.find(doc => type && type.re.test(
+      (doc.docType || '') + ' ' + (doc.title || '')));
+    return { ...req, saved: !!hit, savedDocId: hit ? hit.id : null,
+      savedTitle: hit ? (hit.title || hit.docType) : null };
+  });
+}
+const PRINT_RATE_PER_PAGE = 5; // xerox wala: ₹5/page (user ka rate)
 function flowView(acct) {
   const f = acct.formFlow || { status: 'not_started' };
-  // Exam fee: notice ke hisaab se ₹600 (admin /api/form-flow/fee se badal sakta hai).
-  // Service charge hamesha fee ka 30% — user ka order: fee ₹600 to total ₹780.
-  const examFee = f.examFee ?? (process.env.EXAM_FEE ? +process.env.EXAM_FEE : 600);
+  const notice = (db.watch.notices || []).find(n => n.url === f.noticeUrl) || null;
+  // Exam fee: notice ke andar se mili fee pehle, warna ₹600 (admin badal sakta hai).
+  const examFee = f.examFee ?? notice?.fee
+    ?? (process.env.EXAM_FEE ? +process.env.EXAM_FEE : 600);
+  // Hamara commission hamesha fee ka 30%.
   const serviceCharge = Math.round(examFee * 0.30);
+  // Print haan ho tabhi xerox ka paisa judega; na ho to bilkul nahi.
+  const printWanted = f.print?.wanted === true;
+  const printPages = Math.max(1, +(f.print?.pages || f.printPages || 4));
+  const xeroxCharge = printWanted ? printPages * PRINT_RATE_PER_PAGE : 0;
+  const checklist = documentChecklist(acct, notice);
   return { ...f, examFee, serviceCharge, servicePercent: 30,
-    total: examFee + serviceCharge,
+    printWanted, printPages, printRatePerPage: PRINT_RATE_PER_PAGE, xeroxCharge,
+    breakup: { universityFee: examFee, commission: serviceCharge,
+      commissionPercent: 30, xerox: xeroxCharge, printPages,
+      printRatePerPage: PRINT_RATE_PER_PAGE, printWanted,
+      total: examFee + serviceCharge + xeroxCharge },
+    total: examFee + serviceCharge + xeroxCharge,
+    notice: notice ? { title: notice.title, url: notice.url,
+      source: notice.source || 'JPU', lastDate: notice.lastDate || null,
+      fee: notice.fee || null, documents: notice.documents || [] } : null,
+    documentChecklist: checklist,
+    missingDocuments: checklist.filter(d => !d.saved),
+    savedDocuments: checklist.filter(d => d.saved),
     scannerDataUrl: acct.scannerDataUrl || null,
     shops: acct.shops || [], formSite: 'https://jpv.bihar-ums.com/' };
 }
@@ -607,7 +751,8 @@ const server = http.createServer(async (req, res) => {
       docs: Object.values(db.accounts).reduce((n, a) => n + (a.documents || []).length, 0),
       keyRequired: false, googleConfigured: googleConfigured(),
       geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim(),
-      schedule: { everyHours: 2, lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot() } });
+      schedule: { everyHours: 2, lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot(),
+        sources: WATCH_SOURCES.map(s => s.source) } });
     if (p === '/api/auth/config') return send(res, 200, { googleConfigured: googleConfigured(),
       clientId: googleConfigured() ? GOOGLE_CLIENT_ID : null });
 
@@ -905,13 +1050,17 @@ const server = http.createServer(async (req, res) => {
       }
       if (act === 'choice') { // link aane par: "main bhar dun ya aap bharenge?"
         if (body.choice === 'company') {
-          // Saved details se backend me form bhara jayega; pehle paisa (fee + 30%)
-          Object.assign(f, { choice: 'company', noticeUrl: body.noticeUrl || null,
-            status: ['payment_submitted','payment_confirmed','submitted','document_added','completed'].includes(f.status)
-              ? f.status : 'payment_due',
+          // Permission mil gayi. Pehle notice ke documents saved se milao:
+          // missing ho to sirf wahi mango; poore hon to print poochho,
+          // uske baad scanner/payment.
+          Object.assign(f, { choice: 'company', noticeUrl: body.noticeUrl || f.noticeUrl || null,
             savedAt: f.savedAt || Date.now(),
             semester: acct.profile.semester || f.semester || null,
             backPapers: (acct.profile.backPapers || []).filter(b => b.reminderPermission === true) });
+          if (!['payment_submitted','payment_confirmed','submitted','document_added','completed'].includes(f.status)) {
+            const missing = flowView(acct).missingDocuments;
+            f.status = missing.length ? 'documents_needed' : 'print_ask';
+          }
         } else if (body.choice === 'self') {
           Object.assign(f, { choice: 'self', noticeUrl: body.noticeUrl || null, choiceAt: Date.now() });
         } else return send(res, 400, { error: 'choice-chahiye' });
@@ -958,16 +1107,28 @@ const server = http.createServer(async (req, res) => {
         Object.assign(f, { receiptDocId: doc.id, status: 'document_added', documentAt: Date.now() });
         saveDb(); return send(res, 200, flowView(acct));
       }
-      if (act === 'print') { // print chahiye? haan to kis din
+      if (act === 'documents-done') { // missing document upload ho gaya, phir se milao
+        const missing = flowView(acct).missingDocuments;
+        if (missing.length) return send(res, 400,
+          { error: 'documents-abhi-kam-hain', missingDocuments: missing });
+        if (f.status === 'documents_needed') f.status = 'print_ask';
+        saveDb(); return send(res, 200, flowView(acct));
+      }
+      if (act === 'print') { // print/paper chahiye? college ke paas shop par milega
         f.print = { wanted: !!body.wanted, date: body.wanted ? (body.date || null) : null,
+          pages: Math.max(1, +(body.pages || f.print?.pages || 4)),
           shopId: body.shopId || null, askedAt: Date.now() };
-        if (f.status === 'document_added') f.status = 'completed';
+        // Payment se pehle print poochha gaya ho to ab scanner/payment ki baari.
+        // Print na ho to xerox ka paisa total me nahi judega (flowView).
+        if (f.status === 'print_ask') f.status = 'payment_due';
+        else if (f.status === 'document_added') f.status = 'completed';
         saveDb(); return send(res, 200, flowView(acct));
       }
       if (act === 'restore') { // server reset ke baad phone backup se status wapas
-        const ok = ['payment_due','payment_submitted','payment_confirmed','submitted','document_added','completed'];
+        const ok = ['documents_needed','print_ask','payment_due','payment_submitted','payment_confirmed','submitted','document_added','completed'];
         if (f.status === 'not_started' && body.flow && ok.includes(body.flow.status)) {
-          const { shops, examFee, serviceCharge, total, formSite, ...rest } = body.flow;
+          const { shops, examFee, serviceCharge, total, formSite, breakup,
+            documentChecklist, missingDocuments, savedDocuments, notice, ...rest } = body.flow;
           acct.formFlow = rest;
           if (Array.isArray(shops) && shops.length && !(acct.shops || []).length) acct.shops = shops;
           saveDb();

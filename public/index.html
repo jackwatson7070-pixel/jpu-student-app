@@ -367,6 +367,12 @@ function linkPopup(n){
   showCenterPop(`<div class="popic">📢</div>
   <h2>Sir, aapka link aa chuka hai</h2>
   <p>${esc(n.title)}</p>
+  ${n.source?`<p class="mut">Notice kahan aaya: <b>${esc(n.source)}</b></p>`:''}
+  ${n.lastDate?`<p>Aakhri taareekh: <b>${esc(n.lastDate)}</b></p>`:''}
+  ${n.fee?`<p>Fee: <b>₹${esc(n.fee)}</b></p>`:''}
+  ${(n.requiredDocuments&&n.requiredDocuments.length)?`<div style="text-align:left"><p><b>Kya-kya document lagega:</b></p>${n.requiredDocuments.map(d=>`<p class="mut">• ${esc(d.label)}</p>`).join('')}</div>`
+    :(n.documents&&n.documents.length)?`<div style="text-align:left"><p><b>Kya-kya paper/document lagega:</b></p>${n.documents.map(d=>`<p class="mut">• ${esc(d)}</p>`).join('')}</div>`:''}
+  ${n.url?`<p><a href="${esc(n.url)}" target="_blank">Notice ki poori details dekhen</a></p>`:''}
   <p>Form <b>main bhar dun</b> ya <b>aap bharenge</b>?</p>
   <p class="mut">Main bharun to aapki saved details se form bhara jayega. Login OTP / captcha aaye to wo aapka lagega — wo bypass nahi hoga.</p>
   <div class="popbtns">
@@ -383,21 +389,73 @@ async function linkChoice(choice){
   try{flow=await api('/api/form-flow/choice',{method:'POST',
     body:{choice,noticeUrl:n.url||null}});saveFlowLocal()}catch{}
   ackWatch();
-  if(choice==='company'){paymentSheet()}
+  if(choice==='company'){nextFlowStep()}
   else{alert('Theek hai Sir, aap khud bhar lijiye. Form ki details app me save hain, zaroorat pade to yahin se mil jayengi.');
     examHelper()}
+}
+/* Documents poore? -> print poochho -> scanner/payment */
+function nextFlowStep(){
+  if(flow?.status==='documents_needed')return missingDocsPopup();
+  if(flow?.status==='print_ask')return printAskPopup();
+  paymentSheet();
+}
+function missingDocsPopup(){
+  const saved=flow?.savedDocuments||[], missing=flow?.missingDocuments||[];
+  showCenterPop(`<div class="popic">📄</div>
+  <h2>Sir, pehle ye document upload kijiye</h2>
+  ${saved.length?`<div style="text-align:left"><p><b>Ye pehle se save hai, dobara nahi chahiye:</b></p>
+    ${saved.map(d=>`<p class="mut">✓ ${esc(d.label)}</p>`).join('')}</div>`:''}
+  <div style="text-align:left"><p><b>Sirf ye kam hai:</b></p>
+    ${missing.map(d=>`<p>• <b>${esc(d.label)}</b></p>`).join('')}</div>
+  <p class="mut">Documents wale hisse me photo khinchkar ya upload karke dal dijiye, phir yahan aakar aage badhen.</p>
+  <div class="popbtns">
+    <button class="btn" onclick="closeCenterPop();tab='docs';render()">Document upload karen</button>
+    <button class="btn ghost" onclick="documentsDone()">Upload kar diya, aage badhen</button>
+  </div>`);
+}
+async function documentsDone(){
+  try{flow=await api('/api/form-flow/documents-done',{method:'POST',body:{}});
+    saveFlowLocal();nextFlowStep()}
+  catch(e){alert('Sir, document abhi kam hai. Pehle upload kijiye.');missingDocsPopup()}
+}
+function printAskPopup(){
+  const pages=flow?.printPages||4;
+  showCenterPop(`<div class="popic">🖨️</div>
+  <h2>Sir, print/paper chahiye kya?</h2>
+  <p>Form bharne ke baad print college ke nazdeek wali shop par mil jayega.</p>
+  <p class="mut">Xerox ka rate ₹5 per page hai. Kitne page print karne hain?</p>
+  <label style="text-align:left;display:block">Page kitne?</label>
+  <input type="number" id="printPages" value="${pages}" min="1" max="50">
+  <label style="text-align:left;display:block;margin-top:8px">Kis din chahiye? (ho to chunen)</label>
+  <input type="date" id="printDate">
+  <div class="popbtns">
+    <button class="btn" onclick="printChoice(true)">Haan, print chahiye</button>
+    <button class="btn ghost" onclick="printChoice(false)">Nahi, print nahi chahiye</button>
+  </div>
+  <p class="mut">Print nahi chahiye to xerox ka paisa total me bilkul nahi judega.</p>`);
+}
+async function printChoice(wanted){
+  const pages=wanted?Math.max(1,+($('#printPages')?.value||4)):undefined;
+  const date=wanted?($('#printDate')?.value||null):null;
+  try{flow=await api('/api/form-flow/print',{method:'POST',body:{wanted,pages,date}});
+    saveFlowLocal();paymentSheet()}
+  catch(e){alert('Nahi hua: '+e.message)}
 }
 /* ---- Payment screen: fee + 30% service, scanner ---- */
 function paymentSheet(){
   const fee=flow?.examFee??600, svc=flow?.serviceCharge??Math.round(fee*0.30),
-    total=flow?.total??(fee+svc);
+    xerox=flow?.xeroxCharge??0, pages=flow?.printPages||4,
+    rate=flow?.printRatePerPage||5, printWanted=!!flow?.printWanted,
+    total=flow?.total??(fee+svc+xerox);
   showCenterPop(`<div class="popic">💰</div>
   <h2>Sir, paisa dalna hai</h2>
   <p>Form main bhar dunga. Pehle kul paisa scanner par bhej dijiye:</p>
   <div style="text-align:left">
-  <div class="feerow"><span>Exam fee (university)</span><b>₹${fee}</b></div>
-  <div class="feerow"><span>Service charge (fee ka 30%)</span><b>₹${svc}</b></div>
+  <div class="feerow"><span>(a) University ko jaane wala paisa (fee)</span><b>₹${fee}</b></div>
+  ${printWanted?`<div class="feerow"><span>(b) Xerox wale ka paisa (${pages} page × ₹${rate})</span><b>₹${xerox}</b></div>`:''}
+  <div class="feerow"><span>(${printWanted?'c':'b'}) Hamara commission (fee ka 30%)</span><b>₹${svc}</b></div>
   <div class="feerow"><span><b>Kul dalna hai</b></span><b>₹${total}</b></div></div>
+  ${printWanted?'':'<p class="mut">Print nahi chahiye, isliye xerox ka paisa nahi joda gaya hai.</p>'}
   ${flow?.scannerDataUrl
     ?`<div class="scanbox"><img src="${flow.scannerDataUrl}" alt="Payment scanner"><p class="mut">Scanner scan karke ₹${total} bhej dijiye</p></div>`
     :`<div class="scanbox"><div style="font-size:40px">▦</div>

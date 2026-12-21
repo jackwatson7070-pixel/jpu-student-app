@@ -639,11 +639,23 @@ public class MainActivity extends Activity {
     }
 
     private void linkPopup(JSONObject n) {
+        StringBuilder msg = new StringBuilder(n.optString("title"));
+        if (!n.optString("source").isEmpty())
+            msg.append("\n\nNotice kahan aaya: ").append(n.optString("source"));
+        if (!n.optString("lastDate").isEmpty())
+            msg.append("\nAakhri taareekh: ").append(n.optString("lastDate"));
+        org.json.JSONArray docsArr = n.optJSONArray("documents");
+        if (docsArr != null && docsArr.length() > 0) {
+            msg.append("\n\nKya-kya paper/document lagega:");
+            for (int i = 0; i < docsArr.length(); i++)
+                msg.append("\n• ").append(docsArr.optString(i));
+        }
+        msg.append("\n\nForm main bhar dun ya aap bharenge?")
+           .append("\n\nMain bharun to aapki saved details se form bhara jayega. ")
+           .append("Login OTP / captcha aaye to wo aapka lagega — wo bypass nahi hoga.");
         new AlertDialog.Builder(this)
                 .setTitle("Sir, aapka link aa chuka hai")
-                .setMessage(n.optString("title") + "\n\nForm main bhar dun ya aap bharenge?"
-                        + "\n\nMain bharun to aapki saved details se form bhara jayega. "
-                        + "Login OTP / captcha aaye to wo aapka lagega — wo bypass nahi hoga.")
+                .setMessage(msg.toString())
                 .setCancelable(false)
                 .setPositiveButton("Aap bhar dijiye", (dlg, w) -> linkChoice("company", n))
                 .setNegativeButton("Main khud bharunga", (dlg, w) -> linkChoice("self", n))
@@ -660,7 +672,7 @@ public class MainActivity extends Activity {
             saveFlowLocal();
             ui.post(() -> {
                 updateBadge();
-                if ("company".equals(choice)) paymentDialog();
+                if ("company".equals(choice)) nextFlowStep();
                 else {
                     toast("Theek hai Sir, aap khud bhar lijiye. Details app me save hain.");
                     showHelper();
@@ -669,17 +681,94 @@ public class MainActivity extends Activity {
         }, null, e -> toast(friendly(e)));
     }
 
-    /** Payment screen: fee + fee ka 30% service charge, scanner ke saath. */
+    /** Documents poore? -> print poochho -> scanner/payment. */
+    private void nextFlowStep() {
+        String status = flow == null ? "" : flow.optString("status");
+        if ("documents_needed".equals(status)) missingDocsDialog();
+        else if ("print_ask".equals(status)) printAskDialog();
+        else paymentDialog();
+    }
+
+    private void missingDocsDialog() {
+        StringBuilder msg = new StringBuilder();
+        org.json.JSONArray saved = flow == null ? null : flow.optJSONArray("savedDocuments");
+        org.json.JSONArray missing = flow == null ? null : flow.optJSONArray("missingDocuments");
+        if (saved != null && saved.length() > 0) {
+            msg.append("Ye pehle se save hai, dobara nahi chahiye:");
+            for (int i = 0; i < saved.length(); i++)
+                msg.append("\n✓ ").append(saved.optJSONObject(i).optString("label"));
+            msg.append("\n\n");
+        }
+        msg.append("Sirf ye kam hai:");
+        if (missing != null)
+            for (int i = 0; i < missing.length(); i++)
+                msg.append("\n• ").append(missing.optJSONObject(i).optString("label"));
+        msg.append("\n\nDocuments wale hisse me upload karke phir aage badhen.");
+        new AlertDialog.Builder(this)
+                .setTitle("Sir, pehle ye document upload kijiye")
+                .setMessage(msg.toString())
+                .setPositiveButton("Document upload karen",
+                        (dlg, w) -> { tab = "docs"; folder = null; screen = "main"; render(); })
+                .setNegativeButton("Upload kar diya, aage badhen", (dlg, w) ->
+                        flowCall("/api/form-flow/documents-done", new JSONObject(), null,
+                                () -> nextFlowStep()))
+                .show();
+    }
+
+    private void printAskDialog() {
+        int pages = flow == null ? 4 : flow.optInt("printPages", 4);
+        android.widget.EditText pagesIn = new android.widget.EditText(this);
+        pagesIn.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        pagesIn.setText(String.valueOf(pages));
+        pagesIn.setHint("Page kitne?");
+        LinearLayout box = Ui.col(this);
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 4));
+        box.addView(Ui.text(this,
+                "Form bharne ke baad print college ke nazdeek wali shop par mil jayega. "
+                        + "Xerox ka rate ₹5 per page hai. Kitne page print karne hain?",
+                14, Ui.INK, false));
+        box.addView(pagesIn);
+        box.addView(Ui.text(this,
+                "Print nahi chahiye to xerox ka paisa total me bilkul nahi judega.",
+                12, Ui.MUT, false));
+        new AlertDialog.Builder(this)
+                .setTitle("Sir, print/paper chahiye kya?")
+                .setView(box)
+                .setPositiveButton("Haan, print chahiye", (dlg, w) -> {
+                    int p = 4;
+                    try { p = Math.max(1, Integer.parseInt(pagesIn.getText().toString().trim())); }
+                    catch (Exception ignored) {}
+                    JSONObject body = new JSONObject();
+                    try { body.put("wanted", true); body.put("pages", p); } catch (Exception ignored) {}
+                    flowCall("/api/form-flow/print", body, null, () -> paymentDialog());
+                })
+                .setNegativeButton("Nahi, print nahi chahiye", (dlg, w) -> {
+                    JSONObject body = new JSONObject();
+                    try { body.put("wanted", false); } catch (Exception ignored) {}
+                    flowCall("/api/form-flow/print", body, null, () -> paymentDialog());
+                })
+                .show();
+    }
+
+    /** Payment screen: poora breakup + scanner. Print na ho to xerox nahi judta. */
     private void paymentDialog() {
         int fee = flow == null ? 600 : flow.optInt("examFee", 600);
         int svc = flow == null ? 180 : flow.optInt("serviceCharge", Math.round(fee * 0.30f));
-        int total = flow == null ? fee + svc : flow.optInt("total", fee + svc);
+        int xerox = flow == null ? 0 : flow.optInt("xeroxCharge", 0);
+        int pages = flow == null ? 4 : flow.optInt("printPages", 4);
+        int rate = flow == null ? 5 : flow.optInt("printRatePerPage", 5);
+        boolean printWanted = flow != null && flow.optBoolean("printWanted");
+        int total = flow == null ? fee + svc : flow.optInt("total", fee + svc + xerox);
         LinearLayout box = Ui.col(this);
         box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 4));
         box.addView(Ui.text(this, "Form main bhar dunga. Pehle kul paisa scanner par bhej dijiye:", 14, Ui.INK, false));
-        box.addView(feeRow("Exam fee (university)", "₹" + fee));
-        box.addView(feeRow("Service charge (fee ka 30%)", "₹" + svc));
+        box.addView(feeRow("(a) University ko jaane wala paisa (fee)", "₹" + fee));
+        if (printWanted)
+            box.addView(feeRow("(b) Xerox wale ka paisa (" + pages + " page × ₹" + rate + ")", "₹" + xerox));
+        box.addView(feeRow("(" + (printWanted ? "c" : "b") + ") Hamara commission (fee ka 30%)", "₹" + svc));
         box.addView(feeRow("Kul dalna hai", "₹" + total));
+        if (!printWanted)
+            box.addView(Ui.text(this, "Print nahi chahiye, isliye xerox ka paisa nahi joda gaya hai.", 12, Ui.MUT, false));
         String scanner = flow == null ? "" : flow.optString("scannerDataUrl");
         if (!scanner.isEmpty() && scanner.contains(",")) {
             try {
@@ -3053,6 +3142,18 @@ public class MainActivity extends Activity {
             try { flow = api.get("/api/form-flow"); saveFlowLocal(); } catch (Exception ignored) {}
             ui.post(() -> { updateBadge(); if (done != null) done.run(); });
         }, null);
+    }
+
+    private void flowCall(String path, JSONObject body, String okMsg, Runnable done) {
+        async(() -> {
+            flow = api.post(path, body);
+            saveFlowLocal();
+            ui.post(() -> {
+                updateBadge();
+                if (okMsg != null) toast(okMsg);
+                if (done != null) done.run();
+            });
+        }, null, e -> toast(friendly(e)));
     }
 
     private void flowCall(String path, JSONObject body, String okMsg) {
