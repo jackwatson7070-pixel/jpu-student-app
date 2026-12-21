@@ -157,7 +157,7 @@ function saveFlowLocal(){try{if(flow&&flow.status)localStorage.setItem('jpuFlow'
 async function restoreFromPhone(){
   try{ // profile: server reset ho to phone wali details wapas bhejo
     const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');
-    const missing=Object.keys(lp).filter(k=>lp[k]!=null&&lp[k]!==''&&profile[k]==null);
+    const missing=Object.keys(lp).filter(k=>lp[k]!=null&&lp[k]!==''&&lp[k]!==0&&(profile[k]==null||profile[k]===''||profile[k]===0));
     if(missing.length){profile={...lp,...profile};
       try{profile=await api('/api/profile',{method:'PUT',body:profile});
         localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}}
@@ -205,7 +205,7 @@ const COLLEGES=[
  "Mazharul Haq Degree College, Tarwara, Siwan","B.D.S.M.M. College, Chapra",
  "Dr. Bhushan Prasaad Yadav Degree College, Garkha, Saran"];
 let obStep=0, obData={};
-function profileDone(){return profile&&profile.course&&profile.semester&&profile.university&&profile.college}
+function profileDone(){return profile&&((profile.onboarded&&profile.course&&profile.college)||(profile.course&&profile.semester&&profile.university&&profile.college))}
 function startOnboard(edit){
   obStep=0;
   obData={course:profile.course||'',semester:profile.semester||'',session:profile.session||'',university:profile.university||'Jai Prakash University (JPU), Chapra',college:profile.college||''};

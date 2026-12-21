@@ -24,13 +24,198 @@ if (!db.accounts.legacy && (raw.documents || raw.profile || raw.formFlow || raw.
     googleSub: null, googleEmail: null, googleName: null, tokenHashes: [], createdAt: Date.now() };
 }
 db.watch = db.watch || { checkedAt: null, notices: [], seen: [] };
-const saveDb = () => fs.writeFileSync(DBF, JSON.stringify(db));
+const saveDb = () => { fs.writeFileSync(DBF, JSON.stringify(db)); scheduleDriveSync(); };
 const ACCESS_KEY = (process.env.APP_ACCESS_KEY || '').trim(); // sirf purane app ke restore ke liye
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
 const GOOGLE_CLIENT_SECRET = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
 const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://jpu-student-app.onrender.com').replace(/\/$/, '');
 const googleConfigured = () => !!(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
 const tokenHash = t => crypto.createHash('sha256').update(String(t)).digest('hex');
+const GOOGLE_API = (process.env.GOOGLE_API_BASE || 'https://www.googleapis.com').replace(/\/$/, '');
+const OAUTH_API = (process.env.OAUTH_API_BASE || 'https://oauth2.googleapis.com').replace(/\/$/, '');
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+
+// ---- Pakka backup: user ke apne Google Drive ke appDataFolder me ----
+// Render free disk temporary hai: har deploy/reset par server ka data mit jata
+// tha, isliye onboarding baar-baar aata tha aur documents gayab ho jate the.
+// Ab har Google account ka data (profile + documents + scanner + form status)
+// usi user ke Drive appData me save hota hai. Login karte hi wahan se wapas
+// aa jata hai — logout-login, naya APK, server reset, kisi par gayab nahi.
+// appDataFolder sirf is app ko dikhta hai, user ki Drive me bheed nahi hoti.
+async function googleAccessToken(acct) {
+  if (!acct?.refreshToken) return null;
+  const r = await fetch(OAUTH_API + '/token', { method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    signal: AbortSignal.timeout(20000),
+    body: new URLSearchParams({ refresh_token: acct.refreshToken,
+      client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET,
+      grant_type: 'refresh_token' }) });
+  if (!r.ok) return null;
+  return (await r.json()).access_token || null;
+}
+async function driveList(access) {
+  const r = await fetch(GOOGLE_API + '/drive/v3/files?spaces=appDataFolder&pageSize=200&fields=files(id,name,mimeType,size)',
+    { headers: { Authorization: 'Bearer ' + access }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error('drive-list-' + r.status);
+  return (await r.json()).files || [];
+}
+async function driveUpload(access, existingId, name, mime, buffer) {
+  if (existingId) {
+    const r = await fetch(GOOGLE_API + '/upload/drive/v3/files/' + existingId + '?uploadType=media',
+      { method: 'PATCH', headers: { Authorization: 'Bearer ' + access, 'Content-Type': mime },
+        signal: AbortSignal.timeout(60000), body: buffer });
+    if (!r.ok) throw new Error('drive-update-' + r.status);
+    return;
+  }
+  const boundary = 'jpu' + crypto.randomBytes(12).toString('hex');
+  const head = Buffer.from('--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'
+    + JSON.stringify({ name, parents: ['appDataFolder'] })
+    + '\r\n--' + boundary + '\r\nContent-Type: ' + mime + '\r\n\r\n');
+  const tail = Buffer.from('\r\n--' + boundary + '--');
+  const r = await fetch(GOOGLE_API + '/upload/drive/v3/files?uploadType=multipart', {
+    method: 'POST', signal: AbortSignal.timeout(60000),
+    headers: { Authorization: 'Bearer ' + access,
+      'Content-Type': 'multipart/related; boundary=' + boundary },
+    body: Buffer.concat([head, buffer, tail]) });
+  if (!r.ok) throw new Error('drive-upload-' + r.status);
+}
+async function driveDownload(access, id) {
+  const r = await fetch(GOOGLE_API + '/drive/v3/files/' + id + '?alt=media',
+    { headers: { Authorization: 'Bearer ' + access }, signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error('drive-download-' + r.status);
+  return Buffer.from(await r.arrayBuffer());
+}
+function docDriveName(doc) {
+  const ext = path.extname(doc.file || '') || (doc.mime === 'application/pdf' ? '.pdf' : '.jpg');
+  return (doc.clientId || doc.id) + ext;
+}
+function accountSnapshot(acct) {
+  return { version: 1, savedAt: Date.now(), googleEmail: acct.googleEmail || null,
+    profile: acct.profile || {}, formFlow: acct.formFlow || { status: 'not_started' },
+    shops: acct.shops || [], scannerDataUrl: acct.scannerDataUrl || null,
+    documents: (acct.documents || []).map(({ file, ...d }) => d) };
+}
+async function syncAccountToDrive(acct) {
+  if (!acct.refreshToken || !acct.googleSub) return false;
+  const snap = accountSnapshot(acct);
+  const indexBuf = Buffer.from(JSON.stringify(snap));
+  const hash = crypto.createHash('sha256').update(indexBuf).digest('hex');
+  // savedAt har baar badalta hai, isliye hash bina savedAt ke banao
+  const { savedAt, ...stable } = snap;
+  const stableHash = crypto.createHash('sha256').update(JSON.stringify(stable)).digest('hex');
+  if (acct._driveHash === stableHash) return true;
+  const access = await googleAccessToken(acct);
+  if (!access) return false;
+  const files = await driveList(access);
+  const byName = new Map(files.map(f => [f.name, f]));
+  for (const doc of acct.documents || []) {
+    const name = docDriveName(doc);
+    if (byName.has(name)) continue;
+    const fp = path.join(FILES, doc.file || '');
+    if (!doc.file || !fs.existsSync(fp)) continue;
+    await driveUpload(access, null, name, doc.mime || 'image/jpeg', fs.readFileSync(fp));
+  }
+  await driveUpload(access, byName.get('index.json')?.id || null,
+    'index.json', 'application/json', indexBuf);
+  acct._driveHash = stableHash;
+  return true;
+}
+let driveTimer = null;
+function scheduleDriveSync() {
+  if (!Object.values(db.accounts).some(a => a.refreshToken)) return;
+  clearTimeout(driveTimer);
+  driveTimer = setTimeout(() => {
+    for (const acct of Object.values(db.accounts))
+      if (acct.refreshToken) syncAccountToDrive(acct).catch(e =>
+        console.error('Drive sync failed', String(e.message || e)));
+  }, 4000);
+}
+const isEmptyVal = v => v == null || v === '' || v === 0;
+async function restoreAccountFromDrive(acct) {
+  const out = { restored: false, documents: 0 };
+  if (!acct.refreshToken) return out;
+  const access = await googleAccessToken(acct);
+  if (!access) return out;
+  const files = await driveList(access);
+  const byName = new Map(files.map(f => [f.name, f]));
+  const idx = byName.get('index.json');
+  if (!idx) return out;
+  const snap = JSON.parse((await driveDownload(access, idx.id)).toString('utf8'));
+  acct.profile = acct.profile || {};
+  const sp = snap.profile || {};
+  for (const [k, v] of Object.entries(sp)) {
+    if (k === 'backPapers') continue;
+    if (isEmptyVal(acct.profile[k]) && !isEmptyVal(v)) acct.profile[k] = v;
+  }
+  // Onboarding ek baar bhar diya to dobara kabhi nahi: Drive wala profile jeetega
+  if (sp.onboarded && !acct.profile.onboarded)
+    for (const k of ['course', 'semester', 'university', 'college', 'session', 'onboarded'])
+      if (!isEmptyVal(sp[k])) acct.profile[k] = sp[k];
+  const backs = acct.profile.backPapers || [];
+  for (const b of sp.backPapers || []) {
+    if (!b?.paper) continue;
+    const ex = backs.find(x => String(x.paper).toLowerCase() === String(b.paper).toLowerCase()
+      && (x.semester ?? null) === (b.semester ?? null));
+    if (ex) { if (b.reminderPermission === true) ex.reminderPermission = true; }
+    else backs.push(b);
+  }
+  if (backs.length) acct.profile.backPapers = backs;
+  if ((!acct.formFlow || acct.formFlow.status === 'not_started')
+      && snap.formFlow?.status && snap.formFlow.status !== 'not_started')
+    acct.formFlow = snap.formFlow;
+  if (!(acct.shops || []).length && (snap.shops || []).length) acct.shops = snap.shops;
+  if (!acct.scannerDataUrl && snap.scannerDataUrl) acct.scannerDataUrl = snap.scannerDataUrl;
+  const have = new Set((acct.documents || []).map(d => d.clientId || d.id));
+  for (const meta of snap.documents || []) {
+    const cid = meta.clientId || meta.id;
+    if (!cid || have.has(cid)) continue;
+    const ext = meta.mime === 'application/pdf' ? '.pdf'
+      : String(meta.mime || '').includes('png') ? '.png' : '.jpg';
+    const f = byName.get(cid + ext) || byName.get(cid + '.jpg') || byName.get(cid + '.pdf');
+    if (!f) continue;
+    const bytes = await driveDownload(access, f.id);
+    const id = crypto.randomUUID();
+    const file = id + path.extname(f.name);
+    fs.writeFileSync(path.join(FILES, file), bytes);
+    acct.documents.unshift({ ...meta, id, clientId: cid, file });
+    out.documents++;
+  }
+  out.restored = true;
+  saveDb();
+  return out;
+}
+// Google pehchan milne ke baad ka ek hi rasta (web login, native popup, Drive restore)
+async function finishGoogleLogin(info, linkToken, refreshToken) {
+  let acct = Object.values(db.accounts).find(a => a.googleSub === info.sub);
+  const linkAcct = linkToken ? accountForToken(linkToken) : null;
+  if (linkAcct && linkAcct.id !== 'legacy') {
+    if (acct && acct.id !== linkAcct.id) { // Google account dusre account se bandha tha: data mila do
+      const have = new Set(linkAcct.documents.map(d => d.clientId || d.id));
+      for (const d of acct.documents) if (!have.has(d.clientId || d.id)) linkAcct.documents.push(d);
+      for (const [k, v] of Object.entries(acct.profile || {}))
+        if (isEmptyVal(linkAcct.profile?.[k]) && !isEmptyVal(v)) linkAcct.profile[k] = v;
+      if (!linkAcct.scannerDataUrl && acct.scannerDataUrl) linkAcct.scannerDataUrl = acct.scannerDataUrl;
+      if (!linkAcct.refreshToken && acct.refreshToken) linkAcct.refreshToken = acct.refreshToken;
+      delete db.accounts[acct.id];
+    }
+    acct = linkAcct;
+  }
+  if (!acct) acct = newAccount();
+  acct.googleSub = info.sub; acct.googleEmail = info.email || acct.googleEmail || null;
+  acct.googleName = info.name || acct.googleName || null;
+  if (refreshToken) acct.refreshToken = refreshToken;
+  claimLegacy(acct);
+  // Server reset ke baad khaali account: Drive backup se profile+documents wapas
+  let restored = { restored: false, documents: 0 };
+  try { restored = await restoreAccountFromDrive(acct); }
+  catch (e) { console.error('Drive restore failed', String(e.message || e)); }
+  const token = crypto.randomBytes(32).toString('hex');
+  acct.tokenHashes = acct.tokenHashes || [];
+  acct.tokenHashes.push(tokenHash(token));
+  saveDb();
+  return { acct, token, restored };
+}
+
 function newAccount() {
   const acct = { id: crypto.randomUUID(), documents: [], profile: {},
     formFlow: { status: 'not_started' }, shops: [], googleSub: null,
@@ -423,7 +608,8 @@ const server = http.createServer(async (req, res) => {
       keyRequired: false, googleConfigured: googleConfigured(),
       geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim(),
       schedule: { everyHours: 2, lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot() } });
-    if (p === '/api/auth/config') return send(res, 200, { googleConfigured: googleConfigured() });
+    if (p === '/api/auth/config') return send(res, 200, { googleConfigured: googleConfigured(),
+      clientId: googleConfigured() ? GOOGLE_CLIENT_ID : null });
 
     // ---- Google login (OAuth): browser me Google account chunein, app me wapas ----
     if (p === '/auth/google/start') {
@@ -437,7 +623,8 @@ const server = http.createServer(async (req, res) => {
       saveDb();
       const q = new URLSearchParams({ client_id: GOOGLE_CLIENT_ID,
         redirect_uri: PUBLIC_URL + '/auth/google/callback', response_type: 'code',
-        scope: 'openid email profile', state, prompt: 'select_account' });
+        scope: 'openid email profile ' + DRIVE_SCOPE, state,
+        access_type: 'offline', prompt: 'select_account consent' });
       res.writeHead(302, { Location: 'https://accounts.google.com/o/oauth2/v2/auth?' + q });
       return res.end();
     }
@@ -450,35 +637,18 @@ const server = http.createServer(async (req, res) => {
         const st = db.oauthStates[url.searchParams.get('state') || ''];
         delete db.oauthStates[url.searchParams.get('state') || ''];
         if (!st || st.exp < Date.now()) return fail('Login ka samay khatam ho gaya.');
-        const tr = await fetch('https://oauth2.googleapis.com/token', { method: 'POST',
+        const tr = await fetch(OAUTH_API + '/token', { method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({ code: url.searchParams.get('code') || '',
             client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET,
             redirect_uri: PUBLIC_URL + '/auth/google/callback', grant_type: 'authorization_code' }) });
         if (!tr.ok) return fail('Google se jawab nahi aaya.');
         const tj = await tr.json();
-        const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tj.id_token || ''));
+        const vr = await fetch(OAUTH_API + '/tokeninfo?id_token=' + encodeURIComponent(tj.id_token || ''));
         if (!vr.ok) return fail('Google pehchan verify nahi hui.');
         const info = await vr.json();
         if (info.aud !== GOOGLE_CLIENT_ID || !info.sub) return fail('Google pehchan sahi nahi hai.');
-        let acct = Object.values(db.accounts).find(a => a.googleSub === info.sub);
-        const linkAcct = st.linkCode ? accountForToken(st.linkCode) : null;
-        if (linkAcct && linkAcct.id !== 'legacy') {
-          if (acct && acct.id !== linkAcct.id) { // Google account dusre account se bandha tha: data mila do
-            const have = new Set(linkAcct.documents.map(d => d.clientId || d.id));
-            for (const d of acct.documents) if (!have.has(d.clientId || d.id)) linkAcct.documents.push(d);
-            delete db.accounts[acct.id];
-          }
-          acct = linkAcct;
-        }
-        if (!acct) acct = newAccount();
-        acct.googleSub = info.sub; acct.googleEmail = info.email || null;
-        acct.googleName = info.name || null;
-        claimLegacy(acct);
-        const token = crypto.randomBytes(32).toString('hex');
-        acct.tokenHashes = acct.tokenHashes || [];
-        acct.tokenHashes.push(tokenHash(token));
-        saveDb();
+        const { acct, token } = await finishGoogleLogin(info, st.linkCode, tj.refresh_token || null);
         const back = 'jpustudent://auth?token=' + token +
           '&email=' + encodeURIComponent(acct.googleEmail || '');
         return send(res, 200,
@@ -490,11 +660,55 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return fail('Kuch dikkat aa gayi hai.'); }
     }
 
+    // ---- Native Google popup: app ke andar account chunein, id token yahan verify ----
+    if (p === '/api/auth/google-token' && req.method === 'POST') {
+      try {
+        if (!googleConfigured()) return send(res, 400, { error: 'google-setup-baki' });
+        const body = JSON.parse((await readBody(req)).toString() || '{}');
+        const vr = await fetch(OAUTH_API + '/tokeninfo?id_token=' + encodeURIComponent(body.idToken || ''));
+        if (!vr.ok) return send(res, 401, { error: 'google-pehchan-nahi-hui' });
+        const info = await vr.json();
+        if (info.aud !== GOOGLE_CLIENT_ID || !info.sub)
+          return send(res, 401, { error: 'google-pehchan-sahi-nahi' });
+        const { acct, token, restored } = await finishGoogleLogin(info, body.linkToken || null, null);
+        return send(res, 200, { token, email: acct.googleEmail, name: acct.googleName,
+          restored: restored.restored, restoredDocuments: restored.documents,
+          profileDone: !!(acct.profile?.onboarded && acct.profile?.course && acct.profile?.college),
+          documents: (acct.documents || []).length,
+          driveLinked: !!acct.refreshToken });
+      } catch (e) { return send(res, 500, { error: String(e.message || e) }); }
+    }
+    // ---- Server reset ke baad: phone me rakhi Drive chaabi se backup wapas ----
+    if (p === '/api/auth/drive-restore' && req.method === 'POST') {
+      try {
+        if (!googleConfigured()) return send(res, 400, { error: 'google-setup-baki' });
+        const body = JSON.parse((await readBody(req)).toString() || '{}');
+        if (!body.refreshToken) return send(res, 400, { error: 'drive-chaabi-nahi' });
+        const probe = { refreshToken: body.refreshToken };
+        const access = await googleAccessToken(probe);
+        if (!access) return send(res, 401, { error: 'drive-chaabi-kaam-nahi-kar-rahi' });
+        const ur = await fetch(GOOGLE_API + '/oauth2/v3/userinfo',
+          { headers: { Authorization: 'Bearer ' + access } });
+        if (!ur.ok) return send(res, 401, { error: 'google-pehchan-nahi-hui' });
+        const info = await ur.json();
+        if (!info.sub) return send(res, 401, { error: 'google-pehchan-sahi-nahi' });
+        const { acct, token, restored } = await finishGoogleLogin(info,
+          body.linkToken || null, body.refreshToken);
+        return send(res, 200, { token, email: acct.googleEmail, name: acct.googleName,
+          restored: restored.restored, restoredDocuments: restored.documents,
+          profileDone: !!(acct.profile?.onboarded && acct.profile?.course && acct.profile?.college),
+          documents: (acct.documents || []).length, driveLinked: true });
+      } catch (e) { return send(res, 500, { error: String(e.message || e) }); }
+    }
+
     const acct = p.startsWith('/api/') ? authAccount(req) : null;
     if (p.startsWith('/api/') && !acct) return send(res, 401, { error: 'login-required' });
     if (p === '/api/auth/me') return send(res, 200,
       { email: acct.googleEmail || null, name: acct.googleName || null,
         googleLinked: !!acct.googleSub, googleConfigured: googleConfigured() });
+    if (p === '/api/auth/drive-key' && req.method === 'GET')
+      return send(res, 200, { refreshToken: acct.refreshToken || null,
+        driveLinked: !!acct.refreshToken });
     if (p === '/api/auth/link-code' && req.method === 'POST') {
       // App apna token ek baar browser login se jodne ke liye bhejta hai
       const auth = String(req.headers.authorization || '');
@@ -577,7 +791,12 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/profile' && req.method === 'PUT') {
       const incoming = JSON.parse((await readBody(req)).toString());
       const oldBacks = acct.profile?.backPapers || [];
-      acct.profile = { ...(acct.profile || {}), ...incoming };
+      const oldProfile = acct.profile || {};
+      acct.profile = { ...oldProfile, ...incoming };
+      // Ek baar bhari onboarding jaankari khaali value se kabhi na ude
+      for (const k of ['course', 'semester', 'university', 'college', 'session', 'onboarded'])
+        if (isEmptyVal(acct.profile[k]) && !isEmptyVal(oldProfile[k]))
+          acct.profile[k] = oldProfile[k];
       const merged = [...oldBacks];
       for (const b of (Array.isArray(incoming.backPapers) ? incoming.backPapers : [])) {
         if (!b || !b.paper) continue;

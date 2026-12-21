@@ -118,6 +118,7 @@ public class MainActivity extends Activity {
     private Uri cameraUri;
     private File cameraFile;
     private boolean cameraHandled = true;
+    private boolean driveRestoreOffer = false;
     private boolean pendingCropped = false;
 
     private interface BgTask { void run() throws Exception; }
@@ -211,6 +212,7 @@ public class MainActivity extends Activity {
             if (u != null && "jpustudent".equals(u.getScheme()) && "auth".equals(u.getHost())) {
                 String t = u.getQueryParameter("token");
                 if (t != null && t.length() >= 32) {
+                    api.prefs().edit().putBoolean("loggedOut", false).apply();
                     api.setToken(t);
                     String email = u.getQueryParameter("email");
                     if (email != null && !email.isEmpty()) api.setGoogleEmail(email);
@@ -221,17 +223,38 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    /** Downloads backup se token/profile/flow wapas (uninstall ke baad bhi). */
+    /** Downloads backup se token/profile/flow wapas (uninstall ke baad bhi).
+        Token pehle se ho tab bhi profile merge hota hai — onboarding ek baar
+        bhar diya to dobara kabhi nahi poochha jayega. */
     private void restoreManifest() {
         try {
-            if (!api.token().isEmpty()) return;
             JSONObject m = store.readManifest();
             if (m == null) return;
-            String t = m.optString("token");
-            if (t.length() >= 32) api.setToken(t);
-            if (!m.optString("googleEmail").isEmpty()) api.setGoogleEmail(m.optString("googleEmail"));
-            if (m.has("profile") && api.prefs().getString("jpuProfile", "").isEmpty())
-                api.prefs().edit().putString("jpuProfile", m.optJSONObject("profile").toString()).apply();
+            boolean loggedOut = api.prefs().getBoolean("loggedOut", false);
+            if (api.token().isEmpty() && !loggedOut) {
+                String t = m.optString("token");
+                if (t.length() >= 32) api.setToken(t);
+                if (!m.optString("googleEmail").isEmpty()) api.setGoogleEmail(m.optString("googleEmail"));
+            }
+            if (!m.optString("driveKey").isEmpty()
+                    && api.prefs().getString("driveKey", "").isEmpty())
+                api.prefs().edit().putString("driveKey", m.optString("driveKey")).apply();
+            if (m.has("profile")) {
+                JSONObject mp = m.optJSONObject("profile");
+                String lp = api.prefs().getString("jpuProfile", "");
+                JSONObject local = lp.isEmpty() ? new JSONObject() : new JSONObject(lp);
+                boolean changed = false;
+                JSONArray keys = mp == null ? null : mp.names();
+                if (keys != null) for (int i = 0; i < keys.length(); i++) {
+                    String k = keys.getString(i);
+                    Object cur = local.opt(k);
+                    boolean curEmpty = cur == null || JSONObject.NULL.equals(cur)
+                            || "".equals(cur) || Integer.valueOf(0).equals(cur);
+                    if (curEmpty && !mp.isNull(k)) { local.put(k, mp.get(k)); changed = true; }
+                }
+                if (changed || lp.isEmpty())
+                    api.prefs().edit().putString("jpuProfile", local.toString()).apply();
+            }
             if (m.has("flow") && api.prefs().getString("jpuFlow", "").isEmpty())
                 api.prefs().edit().putString("jpuFlow", m.optJSONObject("flow").toString()).apply();
         } catch (Exception ignored) {}
@@ -245,6 +268,8 @@ public class MainActivity extends Activity {
             m.put("googleEmail", api.googleEmail());
             m.put("profile", profile);
             if (flow != null) m.put("flow", flow);
+            String dk = api.prefs().getString("driveKey", "");
+            if (!dk.isEmpty()) m.put("driveKey", dk);
             JSONArray arr = new JSONArray();
             for (JSONObject d : docs) arr.put(d);
             m.put("documents", arr);
@@ -401,7 +426,10 @@ public class MainActivity extends Activity {
                 if (keys != null) for (int i = 0; i < keys.length(); i++) {
                     String k = keys.getString(i);
                     if ("backPapers".equals(k)) continue; // neeche union hoga
-                    if (!profile.has(k) || profile.isNull(k)) { profile.put(k, local.get(k)); changed = true; }
+                    Object cur = profile.opt(k);
+                    boolean curEmpty = cur == null || JSONObject.NULL.equals(cur)
+                            || "".equals(cur) || Integer.valueOf(0).equals(cur);
+                    if (curEmpty && !local.isNull(k)) { profile.put(k, local.get(k)); changed = true; }
                 }
                 // Back-paper reminder: phone backup aur server dono ka union —
                 // server reset/deploy par reminder phone se wapas server par chala jayega
@@ -417,6 +445,33 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
         saveProfileLocal();
         try { flow = api.get("/api/form-flow"); } catch (Exception e) { flow = null; }
+        // Google account bandha hai to Drive chaabi phone me rakho (server reset ke liye)
+        try {
+            JSONObject dk = api.get("/api/auth/drive-key");
+            if (!dk.optString("refreshToken").isEmpty())
+                api.prefs().edit().putString("driveKey", dk.optString("refreshToken")).apply();
+        } catch (Exception ignored) {}
+        // Server reset/deploy ke baad account khaali dikhe to Drive backup se wapas lao:
+        // onboarding dobara nahi, documents gayab nahi.
+        if (!api.googleEmail().isEmpty() && !profileDone() && docs.isEmpty()) {
+            String key = api.prefs().getString("driveKey", "");
+            if (!key.isEmpty()) {
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("refreshToken", key);
+                    body.put("linkToken", api.token());
+                    JSONObject r = api.post("/api/auth/drive-restore", body);
+                    if (!r.optString("token").isEmpty()) api.setToken(r.optString("token"));
+                    JSONObject d2 = api.get("/api/documents");
+                    docs.clear();
+                    JSONArray a2 = d2.optJSONArray("documents");
+                    if (a2 != null) for (int i = 0; i < a2.length(); i++) docs.add(a2.getJSONObject(i));
+                    profile = api.get("/api/profile");
+                    saveProfileLocal();
+                    try { flow = api.get("/api/form-flow"); } catch (Exception ignored) {}
+                } catch (Exception ignored) {}
+            }
+        }
         restoreFromPhone();
         try { watch = api.get("/api/watch"); } catch (Exception e) { watch = null; }
     }
@@ -505,6 +560,22 @@ public class MainActivity extends Activity {
         screen = "main";
         async(this::syncManifest, null);
         render();
+        if (driveRestoreOffer && !profileDone() && docs.isEmpty()
+                && !api.googleEmail().isEmpty()) {
+            driveRestoreOffer = false;
+            new AlertDialog.Builder(this)
+                    .setTitle("Sir, aapka backup wapas layen?")
+                    .setMessage("Aapke Google account me save profile aur documents "
+                            + "wapas lane ke liye ek baar Google ki anumati chahiye. "
+                            + "Ye app ke andar hi khulega, website par nahi jana padega.")
+                    .setPositiveButton("Google anumati den", (dlg, w) -> openCustomTabLogin())
+                    .setNegativeButton("Baad me", (dlg, w) -> {
+                        if (!profileDone()) startOnboard(false);
+                    })
+                    .show();
+            return;
+        }
+        driveRestoreOffer = false;
         if (!profileDone()) startOnboard(false);
         else maybeLinkPopup(false);
     }
@@ -647,6 +718,9 @@ public class MainActivity extends Activity {
     }
 
     private boolean profileDone() {
+        if (profile.optBoolean("onboarded")
+                && !profile.optString("course").isEmpty()
+                && !profile.optString("college").isEmpty()) return true;
         return !profile.optString("course").isEmpty()
                 && profile.optInt("semester", 0) > 0
                 && !profile.optString("university").isEmpty()
@@ -670,6 +744,7 @@ public class MainActivity extends Activity {
         content.addView(g);
         Button skip = Ui.button(this, "Abhi bina login ke chalen", false);
         skip.setOnClickListener(v -> {
+            api.prefs().edit().putBoolean("loggedOut", false).apply();
             api.ensureToken();
             showLoading("JPU Student khul raha hai…", "Kripya pratiksha karen.");
             startLoad();
@@ -689,19 +764,157 @@ public class MainActivity extends Activity {
                         "Google login ka ek baar ka setup abhi baki hai. Tab tak aap bina login ke chalen — aapka data phone backup me surakshit rahega, PIN nahi lagega."));
                 return;
             }
-            String url;
-            if (!api.token().isEmpty()) {
-                // Maujooda data Google account se jodna hai
-                url = api.post("/api/auth/link-code", new JSONObject()).optString("url");
-            } else {
-                url = Api.BASE + "/auth/google/start";
-            }
-            final String open = url;
+            String clientId = cfg.optString("clientId");
             ui.post(() -> {
-                openUrl(open);
-                showLogin("Browser me Google account chunein. Login hote hi app khud khul jayega.");
+                // Pehle app ke andar wala native Google popup (account chunna yahin hoga,
+                // website nahi khulegi). Phone par na chale to app ke andar Custom Tab.
+                if (!tryNativeGoogle(clientId)) openCustomTabLogin();
             });
         }, null, e -> showLogin("Server tak pahunch nahi hua. Kripya internet janchkar dobara prayas karen."));
+    }
+
+    /** Native Google sign-in popup (Credential Manager, Android 14+).
+        Account chunne ka popup app ke andar neeche se aata hai.
+        Iske liye Google Cloud me Android OAuth client (package + SHA-1) hona
+        chahiye; na ho ya phone purana ho to false — phir Custom Tab khulega. */
+    private boolean tryNativeGoogle(String clientId) {
+        if (Build.VERSION.SDK_INT < 34 || clientId == null || clientId.isEmpty()) return false;
+        try {
+            String type = "com.google.android.libraries.identity.googleid.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL";
+            Bundle data = new Bundle();
+            data.putString("com.google.android.libraries.identity.googleid.BUNDLE_KEY_SERVER_CLIENT_ID", clientId);
+            data.putBoolean("com.google.android.libraries.identity.googleid.BUNDLE_KEY_FILTER_BY_AUTHORIZED_ACCOUNTS", false);
+            data.putBoolean("com.google.android.libraries.identity.googleid.BUNDLE_KEY_AUTO_SELECT_ENABLED", false);
+            Class<?> optCls = Class.forName("android.credentials.CredentialOption");
+            Object optBuilder = Class.forName("android.credentials.CredentialOption$Builder")
+                    .getConstructor(String.class, Bundle.class, Bundle.class)
+                    .newInstance(type, data, new Bundle());
+            Object option = optBuilder.getClass().getMethod("build").invoke(optBuilder);
+            Class<?> reqCls = Class.forName("android.credentials.GetCredentialRequest");
+            Object reqBuilder = Class.forName("android.credentials.GetCredentialRequest$Builder")
+                    .getConstructor(Bundle.class).newInstance(new Bundle());
+            reqBuilder.getClass().getMethod("addCredentialOption", optCls).invoke(reqBuilder, option);
+            Object request = reqBuilder.getClass().getMethod("build").invoke(reqBuilder);
+            Class<?> cmCls = Class.forName("android.credentials.CredentialManager");
+            Object cm = getSystemService("credential");
+            if (cm == null) return false;
+            Class<?> receiverCls = Class.forName("android.os.OutcomeReceiver");
+            Object receiver = java.lang.reflect.Proxy.newProxyInstance(
+                    getClassLoader(), new Class<?>[]{receiverCls},
+                    (proxy, method, args) -> {
+                        if ("onResult".equals(method.getName()) && args != null && args.length > 0) {
+                            try {
+                                Object credential = args[0].getClass()
+                                        .getMethod("getCredential").invoke(args[0]);
+                                Bundle out = (Bundle) credential.getClass()
+                                        .getMethod("getData").invoke(credential);
+                                String idToken = out == null ? null : out.getString(
+                                        "com.google.android.libraries.identity.googleid.BUNDLE_KEY_ID_TOKEN");
+                                if (idToken != null && !idToken.isEmpty()) {
+                                    nativeGoogleDone(idToken);
+                                    return null;
+                                }
+                            } catch (Exception ignored) {}
+                            openCustomTabLogin();
+                        } else if ("onError".equals(method.getName())) {
+                            // User ne popup band kiya ho sakta hai — zabardasti website nahi kholenge,
+                            // login screen par wapas, dobara dabane par phir popup aayega
+                            showLogin("Google login pura nahi hua. Kripya dobara prayas karen.");
+                        }
+                        return null;
+                    });
+            cmCls.getMethod("getCredential", Context.class, reqCls,
+                            android.os.CancellationSignal.class,
+                            java.util.concurrent.Executor.class, receiverCls)
+                    .invoke(cm, this, request, new android.os.CancellationSignal(),
+                            getMainExecutor(), receiver);
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private void nativeGoogleDone(String idToken) {
+        showLoading("Login ho raha hai…", "Kripya pratiksha karen.");
+        async(() -> {
+            JSONObject body = new JSONObject();
+            body.put("idToken", idToken);
+            if (!api.token().isEmpty()) body.put("linkToken", api.token());
+            JSONObject r = api.post("/api/auth/google-token", body);
+            api.prefs().edit().putBoolean("loggedOut", false).apply();
+            api.setToken(r.optString("token"));
+            if (!r.optString("email").isEmpty()) api.setGoogleEmail(r.optString("email"));
+            // Account khaali hai aur Drive backup bandha nahi: anumati wala rasta offer hoga
+            driveRestoreOffer = !r.optBoolean("driveLinked")
+                    && r.optInt("documents", 0) == 0 && !r.optBoolean("profileDone");
+            ui.post(() -> {
+                toast("Google login ho gaya hai ✓");
+                showLoading("JPU Student khul raha hai…", "Kripya pratiksha karen.");
+                startLoad();
+            });
+        }, null, e -> showLogin("Login nahi ho paya. Kripya dobara prayas karen."));
+    }
+
+    /** Custom Tab login: Google account chunna app ke andar wale tab me hota hai,
+        bahar browser/website par nahi jana padta. Isi raste se Drive backup bhi
+        Google account se bandhta hai (anumati screen yahin aati hai). */
+    private void openCustomTabLogin() {
+        async(() -> {
+            String url;
+            if (!api.token().isEmpty())
+                url = api.post("/api/auth/link-code", new JSONObject()).optString("url");
+            else url = Api.BASE + "/auth/google/start";
+            final String open = url;
+            ui.post(() -> {
+                openCustomTab(open);
+                showLogin("App ke andar hi Google account chunein. Login hote hi aap khud app me wapas aa jayenge.");
+            });
+        }, null, e -> showLogin("Server tak pahunch nahi hua. Kripya internet janchkar dobara prayas karen."));
+    }
+
+    private void openCustomTab(String url) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1);
+            intent.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", Ui.BLUE);
+            Bundle session = new Bundle();
+            session.putBinder("android.support.customtabs.extra.SESSION", null);
+            intent.putExtras(session);
+            // Custom Tab wala browser dhundho (Chrome pehle)
+            String pkg = null;
+            List<ResolveInfo> services = getPackageManager().queryIntentServices(
+                    new Intent("android.support.customtabs.action.CustomTabsService"), 0);
+            for (ResolveInfo ri : services) {
+                String pn = ri.serviceInfo.packageName;
+                if (pkg == null) pkg = pn;
+                if (pn.contains("chrome")) { pkg = pn; break; }
+            }
+            if (pkg != null) intent.setPackage(pkg);
+            startActivity(intent);
+        } catch (Exception e) { openUrl(url); }
+    }
+
+    /** Logout: sirf is phone se login hat-ta hai. Profile/documents Google
+        account ke backup me surakshit rehte hain — dobara login par wapas. */
+    private void logout() {
+        new AlertDialog.Builder(this)
+                .setTitle("Logout karen?")
+                .setMessage("Sir, aapki profile aur documents aapke Google account me "
+                        + "surakshit rahenge. Dobara login karte hi sab wapas aa jayega — "
+                        + "onboarding dobara nahi bharna padega.")
+                .setPositiveButton("Logout", (dlg, w) -> async(() -> {
+                    syncManifest();
+                    api.prefs().edit().putBoolean("loggedOut", true)
+                            .remove("driveKey").apply();
+                    api.setToken("");
+                    api.setGoogleEmail("");
+                    docs.clear();
+                    profile = new JSONObject();
+                    flow = null;
+                    ui.post(() -> showLogin("Logout ho gaya hai. Dobara login karne par aapka data wapas aa jayega."));
+                }, null))
+                .setNegativeButton("Nahi", null)
+                .show();
     }
 
     // ---------- Chhote helpers ----------
@@ -954,8 +1167,8 @@ public class MainActivity extends Activity {
                 gEmail.isEmpty() ? "Google login joden" : "Google account bandha hai",
                 gEmail.isEmpty()
                         ? "Login jodne se data aapke Google account se bandh jayega"
-                        : gEmail,
-                gEmail.isEmpty() ? this::googleLogin : null));
+                        : gEmail + "  ·  Logout ke liye dabayen",
+                gEmail.isEmpty() ? this::googleLogin : this::logout));
 
         LinearLayout courseCard = Ui.card(this);
         courseCard.setBackground(Ui.gradient(this, 20));
@@ -1407,6 +1620,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("dataUrl", Store.dataUrl("image/jpeg", bytes));
                 flow = api.post("/api/scanner", body);
+                syncManifest();
                 saveFlowLocal();
                 ui.post(() -> { toast("Scanner lag gaya hai ✓"); paymentDialog(); });
             }, null, e -> toast(friendly(e)));
@@ -2178,6 +2392,7 @@ public class MainActivity extends Activity {
                 try { profile = api.get("/api/profile"); saveProfileLocal(); } catch (Exception ignored) {}
                 store.backupDoc(d, fBytes);
                 docs.add(0, d);
+                syncManifest();
                 pendingBytes = null;
                 final List<String> savedLabels = new ArrayList<>(backLabels);
                 ui.post(() -> {
@@ -2634,6 +2849,7 @@ public class MainActivity extends Activity {
             saveProfileLocal();
             try { profile = api.put("/api/profile", profile); saveProfileLocal(); }
             catch (Exception ignored) {}
+            syncManifest();
             ui.post(() -> {
                 screen = "main";
                 render();
