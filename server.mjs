@@ -3,7 +3,17 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+// QR banana server par hi hota hai (public/qrcode.js, MIT license,
+// Kazuhiko Arase) — koi bahari QR site nahi, UPI ID kahin bahar nahi jati.
+const qrcode = (() => {
+  const sandbox = {};
+  vm.runInNewContext(fs.readFileSync(path.join(
+    path.dirname(fileURLToPath(import.meta.url)), 'public', 'qrcode.js'), 'utf8'), sandbox);
+  return sandbox.qrcode;
+})();
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.join(ROOT, 'public');
@@ -17,7 +27,11 @@ try { raw = JSON.parse(fs.readFileSync(DBF, 'utf8')); } catch {}
 // Account ya to Google login se banta hai, ya phone ke device token se (beech ka rasta).
 // Purana single-user data 'legacy' account me rehta hai aur pehle asli account me mil jata hai.
 let db = { watch: raw.watch || { checkedAt: null, notices: [], seen: [] },
-  accounts: raw.accounts || {}, oauthStates: raw.oauthStates || {} };
+  accounts: raw.accounts || {}, oauthStates: raw.oauthStates || {},
+  // Admin setting: owner ki ek hi UPI ID (admin panel se badalti hai)
+  admin: raw.admin || { upiId: null, upiName: null, updatedAt: null },
+  // Checking ke logs (user ke personal logs nahi, sirf system/checking)
+  watchLog: Array.isArray(raw.watchLog) ? raw.watchLog.slice(-200) : [] };
 if (!db.accounts.legacy && (raw.documents || raw.profile || raw.formFlow || raw.shops)) {
   db.accounts.legacy = { id: 'legacy', documents: raw.documents || [], profile: raw.profile || {},
     formFlow: raw.formFlow || { status: 'not_started' }, shops: raw.shops || [],
@@ -26,6 +40,23 @@ if (!db.accounts.legacy && (raw.documents || raw.profile || raw.formFlow || raw.
 db.watch = db.watch || { checkedAt: null, notices: [], seen: [] };
 const saveDb = () => { fs.writeFileSync(DBF, JSON.stringify(db)); scheduleDriveSync(); };
 const ACCESS_KEY = (process.env.APP_ACCESS_KEY || '').trim(); // sirf purane app ke restore ke liye
+// Admin kaun hai: sirf Render env ADMIN_EMAIL me likha email. Code/repo me
+// email hardcode nahi hota. Server par check hota hai — app me chhupana
+// kaafi nahi, admin API bhi sirf admin login par khulti hai.
+const ADMIN_EMAILS = (process.env.ADMIN_EMAIL || '').split(',')
+  .map(x => x.trim().toLowerCase()).filter(Boolean);
+const adminConfigured = () => ADMIN_EMAILS.length > 0;
+function isAdmin(acct) {
+  return !!(acct && acct.googleSub && acct.googleEmail
+    && acct.googleEmailVerified !== false
+    && ADMIN_EMAILS.includes(String(acct.googleEmail).trim().toLowerCase()));
+}
+function watchLog(level, source, message) {
+  db.watchLog = db.watchLog || [];
+  db.watchLog.push({ at: Date.now(), level, source: source || 'System',
+    message: String(message).slice(0, 300) });
+  if (db.watchLog.length > 200) db.watchLog = db.watchLog.slice(-200);
+}
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
 const GOOGLE_CLIENT_SECRET = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
 const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://jpu-student-app.onrender.com').replace(/\/$/, '');
@@ -93,6 +124,8 @@ function accountSnapshot(acct) {
   return { version: 1, savedAt: Date.now(), googleEmail: acct.googleEmail || null,
     profile: acct.profile || {}, formFlow: acct.formFlow || { status: 'not_started' },
     shops: acct.shops || [], scannerDataUrl: acct.scannerDataUrl || null,
+    // Admin ki UPI setting usi ke Drive backup me: server reset par bhi rahe
+    adminSettings: isAdmin(acct) ? db.admin : null,
     documents: (acct.documents || []).map(({ file, ...d }) => d) };
 }
 async function syncAccountToDrive(acct) {
@@ -165,6 +198,8 @@ async function restoreAccountFromDrive(acct) {
     acct.formFlow = snap.formFlow;
   if (!(acct.shops || []).length && (snap.shops || []).length) acct.shops = snap.shops;
   if (!acct.scannerDataUrl && snap.scannerDataUrl) acct.scannerDataUrl = snap.scannerDataUrl;
+  if (isAdmin(acct) && snap.adminSettings?.upiId && !db.admin.upiId)
+    db.admin = snap.adminSettings;
   const have = new Set((acct.documents || []).map(d => d.clientId || d.id));
   for (const meta of snap.documents || []) {
     const cid = meta.clientId || meta.id;
@@ -202,6 +237,9 @@ async function finishGoogleLogin(info, linkToken, refreshToken) {
   }
   if (!acct) acct = newAccount();
   acct.googleSub = info.sub; acct.googleEmail = info.email || acct.googleEmail || null;
+  acct.googleEmailVerified = info.email_verified === true
+    || info.email_verified === 'true' || info.email_verified == null
+    ? acct.googleEmailVerified !== false : false;
   acct.googleName = info.name || acct.googleName || null;
   if (refreshToken) acct.refreshToken = refreshToken;
   claimLegacy(acct);
@@ -530,11 +568,17 @@ async function fetchText(u, timeoutMs = 20000) {
 }
 async function checkJpuWatch() {
   const found = new Map();
+  const sourceStatus = [];
+  watchLog('info', 'System', 'Website check shuru hua (har 2 ghante wala)');
   for (const { source, urls } of WATCH_SOURCES) {
+    const st = { source, ok: false, urlsChecked: 0, urlsOk: 0,
+      noticesFound: 0, error: null, checkedAt: Date.now() };
     for (const u of urls) {
+      st.urlsChecked++;
       try {
         const page = await fetchText(u);
-        if (!page) continue;
+        if (!page) { st.error = 'Site ne jawab nahi diya: ' + u; continue; }
+        st.urlsOk++; st.ok = true;
         const { html } = page;
         // Har link ka text + URL dono dekho: college site par notice ka
         // message text me hota hai, sirf URL ke slug me nahi.
@@ -547,12 +591,22 @@ async function checkJpuWatch() {
           // Samarth ke login/registration page khud notice nahi hain
           if (/studentlogin|reset-password|\/login\b/i.test(href)) continue;
           if (!NOTICE_KEYWORDS.test(hay)) continue;
-          if (!found.has(href))
+          if (!found.has(href)) {
             found.set(href, { url: href, title: title || href.split('/').pop().replace(/-/g, ' '),
               source });
+            st.noticesFound++;
+          }
         }
-      } catch (e) { console.error('Watch fetch failed', source, u, String(e.message || e)); }
+      } catch (e) {
+        console.error('Watch fetch failed', source, u, String(e.message || e));
+        st.error = String(e.message || e);
+        watchLog('error', source, 'Check fail: ' + u + ' — ' + String(e.message || e));
+      }
     }
+    sourceStatus.push(st);
+    watchLog(st.ok ? 'info' : 'error', source,
+      st.ok ? `Check ho gaya: ${st.urlsOk}/${st.urlsChecked} page khule, ${st.noticesFound} notice mile`
+            : 'Check nahi ho paya: ' + (st.error || 'site band lagti hai'));
   }
   // Naye notice ke andar jaakar details nikalo (paper/documents, last date).
   // Sirf naye notice par, taaki har check me site par bojh na pade.
@@ -564,7 +618,10 @@ async function checkJpuWatch() {
     try {
       const page = await fetchText(n.url, 12000);
       if (page) Object.assign(n, noticeDetails(stripHtml(page.html)));
-    } catch (e) { console.error('Notice detail fetch failed', n.url, String(e.message || e)); }
+    } catch (e) {
+      console.error('Notice detail fetch failed', n.url, String(e.message || e));
+      watchLog('error', n.source || 'JPU', 'Notice ki details nahi mili: ' + n.title);
+    }
   }
   // Purane notice ki details bani rahen (seen wale dobara fetch nahi hote)
   for (const old of db.watch.notices || []) {
@@ -577,7 +634,12 @@ async function checkJpuWatch() {
   const seen = new Set(db.watch.seen || []);
   const fresh = notices.filter(n => !seen.has(n.url));
   db.watch = { checkedAt: Date.now(), notices, seen: [...seen, ...fresh.map(n => n.url)],
-    newUrls: fresh.map(n => n.url) };
+    newUrls: fresh.map(n => n.url), sources: sourceStatus };
+  for (const n of fresh)
+    watchLog('notice', n.source || 'JPU', 'Naya notice mila: ' + n.title
+      + (n.lastDate ? ' (aakhri taareekh ' + n.lastDate + ')' : '')
+      + (n.fee ? ' (fee ₹' + n.fee + ')' : ''));
+  watchLog('info', 'System', `Check poora hua: kul ${notices.length} notice, ${fresh.length} naye`);
   saveDb();
   return db.watch;
 }
@@ -691,6 +753,54 @@ function documentChecklist(acct, notice) {
   });
 }
 const PRINT_RATE_PER_PAGE = 5; // xerox wala: ₹5/page (user ka rate)
+// ---- UPI scanner: admin ki UPI ID se QR automatic banta hai, amount bhara hua ----
+const UPI_RE = /^[a-zA-Z0-9._-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,}$/;
+function upiUri(amount) {
+  if (!db.admin?.upiId) return null;
+  let u = 'upi://pay?pa=' + db.admin.upiId
+    + '&pn=' + encodeURIComponent(db.admin.upiName || 'JPU Student')
+    + '&cu=INR&tn=' + encodeURIComponent('JPU exam form');
+  if (amount > 0) u += '&am=' + amount;
+  return u;
+}
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type), data]);
+  let crc = 0xFFFFFFFF;
+  for (const b of body) crc = CRC_TABLE[(crc ^ b) & 0xFF] ^ (crc >>> 8);
+  const crcBuf = Buffer.alloc(4); crcBuf.writeUInt32BE((crc ^ 0xFFFFFFFF) >>> 0);
+  return Buffer.concat([len, body, crcBuf]);
+}
+function qrPngDataUrl(text) {
+  try {
+    const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+    const n = qr.getModuleCount(), scale = 8, margin = 4;
+    const size = (n + margin * 2) * scale;
+    const rawRows = [];
+    for (let y = 0; y < size; y++) {
+      const row = Buffer.alloc(1 + size); // filter byte + grayscale pixels
+      const my = Math.floor(y / scale) - margin;
+      for (let x = 0; x < size; x++) {
+        const mx = Math.floor(x / scale) - margin;
+        row[1 + x] = (mx >= 0 && my >= 0 && mx < n && my < n && qr.isDark(my, mx)) ? 0 : 255;
+      }
+      rawRows.push(row);
+    }
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4);
+    ihdr[8] = 8; ihdr[9] = 0; // 8-bit grayscale
+    const png = Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      pngChunk('IHDR', ihdr),
+      pngChunk('IDAT', zlib.deflateSync(Buffer.concat(rawRows), { level: 9 })),
+      pngChunk('IEND', Buffer.alloc(0))]);
+    return 'data:image/png;base64,' + png.toString('base64');
+  } catch (e) { console.error('QR banana fail', String(e.message || e)); return null; }
+}
 function flowView(acct) {
   const f = acct.formFlow || { status: 'not_started' };
   const notice = (db.watch.notices || []).find(n => n.url === f.noticeUrl) || null;
@@ -717,7 +827,14 @@ function flowView(acct) {
     documentChecklist: checklist,
     missingDocuments: checklist.filter(d => !d.saved),
     savedDocuments: checklist.filter(d => d.saved),
-    scannerDataUrl: acct.scannerDataUrl || null,
+    // Admin ki UPI lagi ho to scanner amount ke saath automatic banta hai;
+    // warna purani upload ki hui QR photo (ho to) dikhti hai.
+    scannerDataUrl: db.admin?.upiId
+      ? qrPngDataUrl(upiUri(examFee + serviceCharge + xeroxCharge))
+      : (acct.scannerDataUrl || null),
+    upiId: db.admin?.upiId || null,
+    upiName: db.admin?.upiName || null,
+    upiUri: upiUri(examFee + serviceCharge + xeroxCharge),
     shops: acct.shops || [], formSite: 'https://jpv.bihar-ums.com/' };
 }
 function saveUploadedDoc(acct, dataUrl, meta) {
@@ -751,6 +868,7 @@ const server = http.createServer(async (req, res) => {
       docs: Object.values(db.accounts).reduce((n, a) => n + (a.documents || []).length, 0),
       keyRequired: false, googleConfigured: googleConfigured(),
       geminiConfigured: !!(process.env.GEMINI_API_KEY || '').trim(),
+      adminConfigured: adminConfigured(), upiConfigured: !!db.admin?.upiId,
       schedule: { everyHours: 2, lastCheckedAt: db.watch.checkedAt, nextCheckAt: nextSlot(),
         sources: WATCH_SOURCES.map(s => s.source) } });
     if (p === '/api/auth/config') return send(res, 200, { googleConfigured: googleConfigured(),
@@ -862,7 +980,96 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/') && !acct) return send(res, 401, { error: 'login-required' });
     if (p === '/api/auth/me') return send(res, 200,
       { email: acct.googleEmail || null, name: acct.googleName || null,
-        googleLinked: !!acct.googleSub, googleConfigured: googleConfigured() });
+        googleLinked: !!acct.googleSub, googleConfigured: googleConfigured(),
+        isAdmin: isAdmin(acct) });
+
+    // ---- Admin panel: sirf admin email wale login par khulta hai ----
+    // Server par check hai; koi aur user admin API ko haath lagaye to 403.
+    if (p.startsWith('/api/admin/')) {
+      if (!isAdmin(acct)) return send(res, 403,
+        { error: 'Ye hissa sirf admin ke liye hai. Kripya admin email se login karen.' });
+      if (p === '/api/admin/overview' && req.method === 'GET') {
+        const orders = Object.values(db.accounts)
+          .filter(a => a.formFlow && a.formFlow.status && a.formFlow.status !== 'not_started')
+          .map(a => {
+            const fv = flowView(a);
+            return { accountId: a.id, name: a.profile?.name || a.googleName || null,
+              email: a.googleEmail || null, college: a.profile?.college || null,
+              course: a.profile?.course || null, semester: a.profile?.semester || null,
+              session: a.profile?.session || null,
+              backPapers: (a.profile?.backPapers || []).map(b => b.paper),
+              status: fv.status, total: fv.total, breakup: fv.breakup,
+              paidAt: fv.paidAt || null, confirmedAt: fv.confirmedAt || null,
+              submittedAt: fv.submittedAt || null,
+              print: fv.print || null,
+              hasScreenshot: !!fv.paymentScreenshotDocId,
+              notice: fv.notice };
+          })
+          .sort((x, y) => (y.paidAt || 0) - (x.paidAt || 0));
+        return send(res, 200, {
+          watch: { checkedAt: db.watch.checkedAt, nextCheckAt: nextSlot(),
+            everyHours: 2, sources: db.watch.sources
+              || WATCH_SOURCES.map(x => ({ source: x.source, ok: null,
+                   urlsChecked: x.urls.length, urlsOk: 0, noticesFound: 0,
+                   error: null, checkedAt: db.watch.checkedAt })),
+            notices: (db.watch.notices || []).map(n => ({ title: n.title,
+              url: n.url, source: n.source || 'JPU', lastDate: n.lastDate || null,
+              fee: n.fee || null })) },
+          logs: [...(db.watchLog || [])].reverse().slice(0, 100),
+          upi: { upiId: db.admin?.upiId || null, upiName: db.admin?.upiName || null,
+            updatedAt: db.admin?.updatedAt || null,
+            previewDataUrl: db.admin?.upiId ? qrPngDataUrl(upiUri(0)) : null },
+          orders,
+          users: Object.values(db.accounts).filter(a => a.googleSub).length });
+      }
+      if (p === '/api/admin/upi' && req.method === 'POST') {
+        const body = JSON.parse((await readBody(req)).toString() || '{}');
+        const upiId = String(body.upiId || '').trim();
+        if (!UPI_RE.test(upiId)) return send(res, 400,
+          { error: 'UPI ID sahi nahi lag rahi. Kripya aisi ID dalen: naam@bank — beech me space na ho.' });
+        db.admin = { upiId, upiName: String(body.upiName || '').trim() || null,
+          updatedAt: Date.now() };
+        watchLog('info', 'Admin', 'UPI ID badli gayi, scanner automatic naya banega');
+        saveDb();
+        return send(res, 200, { ok: true, upi: { upiId: db.admin.upiId,
+          upiName: db.admin.upiName, updatedAt: db.admin.updatedAt,
+          previewDataUrl: qrPngDataUrl(upiUri(0)) } });
+      }
+      if (p === '/api/admin/check-now' && req.method === 'POST') {
+        watchLog('info', 'Admin', 'Admin ne abhi check chalaya');
+        try { await checkJpuWatch(); } catch (e) {
+          watchLog('error', 'System', 'Check fail: ' + String(e.message || e)); }
+        saveDb();
+        return send(res, 200, { ok: true, checkedAt: db.watch.checkedAt,
+          nextCheckAt: nextSlot() });
+      }
+      const ordMatch = p.match(/^\/api\/admin\/orders\/([\w-]+)\/(confirm-payment|screenshot)$/);
+      if (ordMatch) {
+        const target = db.accounts[ordMatch[1]];
+        if (!target) return send(res, 404, { error: 'Order nahi mila.' });
+        if (ordMatch[2] === 'confirm-payment' && req.method === 'POST') {
+          const f = target.formFlow || {};
+          if (f.status !== 'payment_submitted') return send(res, 400,
+            { error: 'Is order me paisa abhi dala nahi gaya hai, confirm nahi ho sakta.' });
+          Object.assign(f, { status: 'payment_confirmed', confirmedAt: Date.now() });
+          target.formFlow = f;
+          watchLog('info', 'Admin', 'Payment confirm hua: '
+            + (target.profile?.name || target.googleName || 'student')
+            + ' (₹' + flowView(target).total + ')');
+          saveDb();
+          return send(res, 200, { ok: true, status: f.status });
+        }
+        if (ordMatch[2] === 'screenshot' && req.method === 'GET') {
+          const doc = (target.documents || [])
+            .find(d => d.id === target.formFlow?.paymentScreenshotDocId);
+          if (!doc) return send(res, 404, { error: 'Screenshot nahi mila.' });
+          const fp = path.join(FILES, doc.file);
+          if (!fs.existsSync(fp)) return send(res, 404, { error: 'Screenshot file nahi mili.' });
+          return send(res, 200, fs.readFileSync(fp), doc.mime || 'image/jpeg');
+        }
+      }
+      return send(res, 404, { error: 'not-found' });
+    }
     if (p === '/api/auth/drive-key' && req.method === 'GET')
       return send(res, 200, { refreshToken: acct.refreshToken || null,
         driveLinked: !!acct.refreshToken });
@@ -1011,8 +1218,10 @@ const server = http.createServer(async (req, res) => {
       saveDb();
       return send(res, 200, { ok: true, granted, backPapers: acct.profile.backPapers });
     }
-    // ---- Payment scanner (QR): asal QR user/admin upload karega, jhootha QR nahi ----
+    // ---- Payment scanner (QR) photo: sirf admin (UPI wala scanner admin panel se) ----
     if (p === '/api/scanner' && req.method === 'POST') {
+      if (!isAdmin(acct)) return send(res, 403,
+        { error: 'Scanner sirf admin laga sakta hai.' });
       const body = JSON.parse((await readBody(req)).toString() || '{}');
       if (!body.dataUrl || !String(body.dataUrl).startsWith('data:image/'))
         return send(res, 400, { error: 'scanner-photo-chahiye' });
@@ -1044,6 +1253,7 @@ const server = http.createServer(async (req, res) => {
         saveDb(); return send(res, 200, flowView(acct));
       }
       if (act === 'fee') { // asli fee; service charge fee ka 30% khud judta hai
+        if (!isAdmin(acct)) return send(res, 403, { error: 'Fee sirf admin bhar sakta hai.' });
         f.examFee = body.examFee === '' || body.examFee == null ? null : +body.examFee;
         delete f.serviceCharge;
         saveDb(); return send(res, 200, flowView(acct));
@@ -1078,13 +1288,16 @@ const server = http.createServer(async (req, res) => {
         Object.assign(f, { status: 'payment_submitted', paidAt: Date.now() });
         saveDb(); return send(res, 200, flowView(acct));
       }
-      if (act === 'confirm-payment') { // paisa confirm ho tab aage
+      if (act === 'confirm-payment') { // paisa confirm admin kare tab aage
+        if (!isAdmin(acct)) return send(res, 403,
+          { error: 'Paisa sirf admin confirm kar sakta hai.' });
         if (f.status !== 'payment_submitted')
           return send(res, 400, { error: 'paisa-abhi-dala-nahi-gaya' });
         Object.assign(f, { status: 'payment_confirmed', confirmedAt: Date.now() });
         saveDb(); return send(res, 200, flowView(acct));
       }
       if (act === 'submit') { // payment confirm ke baad company payment + submit
+        if (!isAdmin(acct)) return send(res, 403, { error: 'Submit sirf admin mark kar sakta hai.' });
         if (!['payment_confirmed','submitted'].includes(f.status))
           return send(res, 400, { error: 'pehle-paisa-confirm-ho' });
         f.submittedAt = f.submittedAt || Date.now();
@@ -1098,6 +1311,7 @@ const server = http.createServer(async (req, res) => {
         saveDb(); return send(res, 200, flowView(acct));
       }
       if (act === 'receipt') { // submit ke baad receipt semester folder me
+        if (!isAdmin(acct)) return send(res, 403, { error: 'Receipt sirf admin add kar sakta hai.' });
         if (!['submitted','document_added'].includes(f.status))
           return send(res, 400, { error: 'pehle-submit-ho' });
         const doc = saveUploadedDoc(acct, body.receiptDataUrl,
@@ -1140,7 +1354,8 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res, 404, { error: 'not-found' });
     }
-    if (p === '/api/shops' && req.method === 'POST') { // print shop baad me add hogi
+    if (p === '/api/shops' && req.method === 'POST') { // print shop admin add karega
+      if (!isAdmin(acct)) return send(res, 403, { error: 'Shop sirf admin add kar sakta hai.' });
       const body = JSON.parse((await readBody(req)).toString() || '{}');
       if (!body.name) return send(res, 400, { error: 'shop-naam-chahiye' });
       const shop = { id: crypto.randomUUID(), name: body.name, area: body.area || '',

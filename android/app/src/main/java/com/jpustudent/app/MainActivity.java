@@ -87,6 +87,10 @@ public class MainActivity extends Activity {
     private LinearLayout content;
     private ScrollView scroll;
     private TextView badge;
+    private LinearLayout headerView;
+    private LinearLayout navView;
+    private TextView headerTitle;
+    private TextView headerSub;
     private final List<Button> navBtns = new ArrayList<>();
 
     private JSONObject course;
@@ -120,6 +124,9 @@ public class MainActivity extends Activity {
     private boolean cameraHandled = true;
     private boolean driveRestoreOffer = false;
     private boolean pendingCropped = false;
+    private boolean isAdmin = false;
+    private boolean awaitingUpiReturn = false;
+    private boolean pendingReturnConfirm = false;
 
     private interface BgTask { void run() throws Exception; }
 
@@ -279,80 +286,132 @@ public class MainActivity extends Activity {
     }
 
     private void buildRoot() {
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(new Ui.GlowBackground(this), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout root = Ui.col(this);
-        root.setBackgroundColor(Ui.BG);
+        frame.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        LinearLayout header = Ui.row(this);
-        header.setPadding(Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 6));
-        TextView logo = Ui.text(this, "🎓", 24, Color.WHITE, false);
+        headerView = Ui.row(this);
+        headerView.setPadding(Ui.dp(this, 20), Ui.dp(this, 22), Ui.dp(this, 20), Ui.dp(this, 8));
+        TextView logo = Ui.text(this, "🎓", 30, Color.WHITE, false);
         logo.setGravity(Gravity.CENTER);
-        logo.setBackground(Ui.gradient(this, 26));
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52));
-        llp.setMargins(0, 0, Ui.dp(this, 12), 0);
+        logo.setBackground(Ui.round(Color.parseColor("#2563EB"), 32, this));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64));
+        llp.setMargins(0, 0, Ui.dp(this, 14), 0);
         logo.setLayoutParams(llp);
-        header.addView(logo);
+        headerView.addView(logo);
         LinearLayout titles = Ui.col(this);
-        titles.addView(Ui.text(this, "JPU Student", 21, Ui.NAVY, true));
-        titles.addView(Ui.text(this, "Jai Prakash University\nPadhai · Course · Documents", 12, Ui.MUT, false));
+        headerTitle = Ui.text(this, "JPU Student", 24, Color.WHITE, true);
+        headerSub = Ui.text(this, "Padhai · Course · Documents", 14, Ui.MUT, false);
+        titles.addView(headerTitle);
+        titles.addView(headerSub);
         titles.setLayoutParams(Ui.weight());
-        header.addView(titles);
+        headerView.addView(titles);
 
         FrameLayout bellWrap = new FrameLayout(this);
         bellWrap.setClipChildren(false);
         bellWrap.setClipToPadding(false);
-        TextView bell = Ui.text(this, "🗓️", 18, Ui.INK, false);
+        TextView bell = Ui.text(this, "🗓️", 24, Color.WHITE, false);
         bell.setGravity(Gravity.CENTER);
-        bell.setBackground(Ui.roundStroke(Color.WHITE, Ui.LINE, 19, this));
-        bell.setElevation(Ui.dp(this, 2));
-        FrameLayout.LayoutParams bellLp = new FrameLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
+        bell.setBackground(Ui.roundStroke(Ui.GLASS, Ui.LINE, 18, this));
+        FrameLayout.LayoutParams bellLp = new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52));
         bellLp.gravity = Gravity.BOTTOM | Gravity.START;
         bellWrap.addView(bell, bellLp);
         badge = Ui.text(this, "0", 11, Color.WHITE, true);
         badge.setGravity(Gravity.CENTER);
         badge.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
-        badge.setBackground(Ui.round(Ui.RED, 9, this));
+        badge.setBackground(Ui.round(Color.parseColor("#EF4444"), 11, this));
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 18));
+                Ui.dp(this, 22), Ui.dp(this, 22));
         blp.gravity = Gravity.TOP | Gravity.END;
         badge.setLayoutParams(blp);
         badge.setVisibility(View.GONE);
         bellWrap.addView(badge);
         bellWrap.setOnClickListener(v -> { if ("main".equals(screen)) showReminders(); });
-        header.addView(bellWrap, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
-        root.addView(header);
+        headerView.addView(bellWrap, new LinearLayout.LayoutParams(Ui.dp(this, 60), Ui.dp(this, 60)));
+        root.addView(headerView);
 
         scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         content = Ui.col(this);
-        content.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 24));
+        content.setPadding(Ui.dp(this, 20), Ui.dp(this, 10), Ui.dp(this, 20), Ui.dp(this, 24));
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout nav = Ui.row(this);
-        nav.setBackgroundColor(Color.WHITE);
-        nav.setElevation(Ui.dp(this, 6));
-        String[][] tabs = {{"home", "🏠\nHome"}, {"course", "📚\nCourse"}, {"docs", "🗂️\nDocuments"}};
+        // Floating glass rounded bottom bar (mockup jaisa)
+        LinearLayout navWrap = Ui.col(this);
+        navWrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 4), Ui.dp(this, 20), Ui.dp(this, 18));
+        navView = Ui.row(this);
+        navView.setBackground(Ui.roundStroke(Color.parseColor("#3A3F63"), Ui.LINE, 36, this));
+        navView.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+        navView.setElevation(Ui.dp(this, 10));
+        String[][] tabs = {{"home", "⌂\nHome"}, {"course", "▦\nCourse"}, {"docs", "🗂\nDocuments"}};
         for (String[] t : tabs) {
             Button b = new Button(this);
             b.setText(t[1]);
             b.setAllCaps(false);
-            b.setTextSize(12);
+            b.setTextSize(13);
             b.setBackgroundColor(Color.TRANSPARENT);
             b.setOnClickListener(v -> {
                 tab = t[0]; folder = null; subject = null; screen = "main"; render();
             });
             navBtns.add(b);
-            nav.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            navView.addView(b, new LinearLayout.LayoutParams(0, Ui.dp(this, 58), 1f));
         }
-        root.addView(nav);
-        setContentView(root);
+        navWrap.addView(navView);
+        root.addView(navWrap);
+        setContentView(frame);
+    }
+
+    private void setHeader(String title, String sub, boolean showChrome) {
+        if (headerTitle != null) headerTitle.setText(title);
+        if (headerSub != null) headerSub.setText(sub);
+        if (headerView != null) headerView.setVisibility(showChrome ? View.VISIBLE : View.GONE);
+        if (navView != null && navView.getParent() instanceof View)
+            ((View) navView.getParent()).setVisibility(showChrome ? View.VISIBLE : View.GONE);
+    }
+
+    private String firstName() {
+        String name = profile.optString("name");
+        if (name.isEmpty()) return "Student";
+        return name.trim().split("\\s+")[0];
+    }
+
+    private int currentSemester() {
+        int sem = profile.optInt("semester", 1);
+        return sem >= 1 && sem <= 8 ? sem : 1;
+    }
+
+    private LinearLayout progressBar(int pct, int color) {
+        LinearLayout track = Ui.row(this);
+        track.setBackground(Ui.round(Color.WHITE, 6, this));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 10));
+        tlp.setMargins(0, Ui.dp(this, 14), 0, Ui.dp(this, 6));
+        track.setLayoutParams(tlp);
+        int fill = Math.max(0, Math.min(100, pct));
+        View f = new View(this);
+        f.setBackground(Ui.round(color, 6, this));
+        f.setLayoutParams(new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(fill, 1)));
+        track.addView(f);
+        View rest = new View(this);
+        rest.setLayoutParams(new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(100 - fill, 1)));
+        track.addView(rest);
+        return track;
     }
 
     private void setNav() {
         String[] order = {"home", "course", "docs"};
         for (int i = 0; i < navBtns.size(); i++) {
             boolean on = order[i].equals(tab) && "main".equals(screen);
-            navBtns.get(i).setTextColor(on ? Ui.BLUE : Ui.MUT);
+            navBtns.get(i).setTextColor(on ? Color.WHITE : Ui.MUT);
+            navBtns.get(i).setBackground(on
+                    ? Ui.round(Ui.BLUE, 30, this) : null);
         }
     }
 
@@ -366,6 +425,7 @@ public class MainActivity extends Activity {
 
     private void showLoading(String title, String sub) {
         screen = "loading";
+        setHeader("", "", false);
         clearContent();
         content.addView(Ui.spacer(this, 60));
         content.addView(new ProgressBar(this));
@@ -417,6 +477,10 @@ public class MainActivity extends Activity {
         JSONArray arr = d.optJSONArray("documents");
         if (arr != null) for (int i = 0; i < arr.length(); i++) docs.add(arr.getJSONObject(i));
         profile = api.get("/api/profile");
+        // Admin hai ya nahi, ye server batata hai (admin email env me hai).
+        // Kisi aur user ko admin panel dikhega hi nahi.
+        try { isAdmin = api.get("/api/auth/me").optBoolean("isAdmin"); }
+        catch (Exception e) { isAdmin = false; }
         try {
             String lp = api.prefs().getString("jpuProfile", "");
             if (!lp.isEmpty()) {
@@ -583,15 +647,43 @@ public class MainActivity extends Activity {
     // ---------- Formal popup: fail reminder permission / link aaya ----------
     private void showFailPopup(List<String> labels, Integer sem) {
         String list = String.join(", ", labels);
-        new AlertDialog.Builder(this)
-                .setTitle("Sir, ek zaroori baat")
-                .setMessage("Sir, aap " + list + " me fail hain. Aapko iska exam form "
-                        + "dobara bharna padega.\n\nKya aap mujhe permission dete hain ki jab "
-                        + "exam form ka link aaye, main aapko reminder kar dun?")
-                .setCancelable(false)
-                .setPositiveButton("Yes", (dlg, w) -> failConsent(true, labels, sem))
-                .setNegativeButton("No", (dlg, w) -> failConsent(false, labels, sem))
-                .show();
+        LinearLayout box = Ui.col(this);
+        box.setPadding(Ui.dp(this, 24), Ui.dp(this, 24), Ui.dp(this, 24), Ui.dp(this, 20));
+        TextView bang = Ui.text(this, "!", 34, Color.parseColor("#1A1207"), true);
+        bang.setGravity(Gravity.CENTER);
+        bang.setBackground(Ui.round(Ui.AMBER, 40, this));
+        LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(Ui.dp(this, 76), Ui.dp(this, 76));
+        blp2.gravity = Gravity.CENTER_HORIZONTAL;
+        blp2.setMargins(0, 0, 0, Ui.dp(this, 16));
+        bang.setLayoutParams(blp2);
+        box.addView(bang);
+        TextView title = Ui.text(this, "Sir, ek zaroori baat", 23, Color.WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+        box.addView(Ui.spacer(this, 12));
+        box.addView(Ui.text(this, "Aap " + list + " me fail hain. Aapko iska exam form "
+                + "dobara bharna padega.", 17, Ui.MUT, false));
+        box.addView(Ui.spacer(this, 10));
+        box.addView(Ui.text(this, "Kya aap permission dete hain ki link aate hi main aapko "
+                + "reminder kar dun?", 17, Ui.INK, false));
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setView(box).setCancelable(false).create();
+        LinearLayout row = Ui.row(this);
+        row.setPadding(0, Ui.dp(this, 18), 0, 0);
+        Button no = Ui.button(this, "No", false);
+        no.setLayoutParams(new LinearLayout.LayoutParams(0, Ui.dp(this, 58), 1f));
+        no.setOnClickListener(v -> { dlg.dismiss(); failConsent(false, labels, sem); });
+        Button yes = Ui.button(this, "Yes", true);
+        yes.setTextColor(Color.parseColor("#06281A"));
+        yes.setBackground(Ui.round(Ui.GREEN, 30, this));
+        LinearLayout.LayoutParams ylp = new LinearLayout.LayoutParams(0, Ui.dp(this, 58), 1f);
+        ylp.setMargins(Ui.dp(this, 12), 0, 0, 0);
+        yes.setLayoutParams(ylp);
+        yes.setOnClickListener(v -> { dlg.dismiss(); failConsent(true, labels, sem); });
+        row.addView(no);
+        row.addView(yes);
+        box.addView(row);
+        dlg.show();
     }
 
     private void failConsent(boolean granted, List<String> labels, Integer sem) {
@@ -752,58 +844,88 @@ public class MainActivity extends Activity {
 
     /** Payment screen: poora breakup + scanner. Print na ho to xerox nahi judta. */
     private void paymentDialog() {
-        int fee = flow == null ? 600 : flow.optInt("examFee", 600);
-        int svc = flow == null ? 180 : flow.optInt("serviceCharge", Math.round(fee * 0.30f));
-        int xerox = flow == null ? 0 : flow.optInt("xeroxCharge", 0);
-        int pages = flow == null ? 4 : flow.optInt("printPages", 4);
-        int rate = flow == null ? 5 : flow.optInt("printRatePerPage", 5);
-        boolean printWanted = flow != null && flow.optBoolean("printWanted");
-        int total = flow == null ? fee + svc : flow.optInt("total", fee + svc + xerox);
-        LinearLayout box = Ui.col(this);
-        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 4));
-        box.addView(Ui.text(this, "Form main bhar dunga. Pehle kul paisa scanner par bhej dijiye:", 14, Ui.INK, false));
-        box.addView(feeRow("(a) University ko jaane wala paisa (fee)", "₹" + fee));
+        if (flow == null) return;
+        screen = "payment";
+        setHeader("", "", false);
+        clearContent();
+        int fee = flow.optInt("examFee", 600);
+        int commission = flow.optInt("serviceCharge", 0);
+        int xerox = flow.optInt("xeroxCharge", 0);
+        int total = flow.optInt("total", 0);
+        boolean printWanted = flow.optBoolean("printWanted");
+        int pages = flow.optInt("printPages", 4);
+        LinearLayout titleRow = Ui.row(this);
+        TextView back = Ui.text(this, "<", 30, Color.WHITE, true);
+        back.setPadding(0, 0, Ui.dp(this, 16), 0);
+        back.setOnClickListener(v -> { screen = "main"; tab = "home"; render(); });
+        titleRow.addView(back);
+        titleRow.addView(Ui.text(this, "Payment", 32, Color.WHITE, true));
+        content.addView(titleRow);
+        content.addView(Ui.spacer(this, 8));
+        content.addView(Ui.text(this, "Sir, form bharne ke liye kul itna lagega:",
+                17, Ui.MUT, false));
+        content.addView(Ui.spacer(this, 14));
+        LinearLayout card = Ui.card(this);
+        card.addView(breakupRow("University fee", "₹" + fee, false));
         if (printWanted)
-            box.addView(feeRow("(b) Xerox wale ka paisa (" + pages + " page × ₹" + rate + ")", "₹" + xerox));
-        box.addView(feeRow("(" + (printWanted ? "c" : "b") + ") Hamara commission (fee ka 30%)", "₹" + svc));
-        box.addView(feeRow("Kul dalna hai", "₹" + total));
-        if (!printWanted)
-            box.addView(Ui.text(this, "Print nahi chahiye, isliye xerox ka paisa nahi joda gaya hai.", 12, Ui.MUT, false));
-        String scanner = flow == null ? "" : flow.optString("scannerDataUrl");
-        if (!scanner.isEmpty() && scanner.contains(",")) {
+            card.addView(breakupRow("Xerox print (" + pages + " page × ₹5)", "₹" + xerox, false));
+        card.addView(breakupRow("Hamari service (30%)", "₹" + commission, false));
+        View line = new View(this);
+        line.setBackgroundColor(Ui.MUT);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1));
+        llp.setMargins(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+        line.setLayoutParams(llp);
+        card.addView(line);
+        LinearLayout totalRow = Ui.row(this);
+        TextView kul = Ui.text(this, "Kul", 24, Color.WHITE, true);
+        kul.setLayoutParams(Ui.weight());
+        totalRow.addView(kul);
+        totalRow.addView(Ui.text(this, "₹" + total, 34, Ui.LIME, true));
+        card.addView(totalRow);
+        if (printWanted)
+            card.addView(Ui.text(this, "Print na chahiye to kul ₹"
+                    + (fee + commission) + " lagega.", 14, Ui.MUT, false));
+        content.addView(card);
+        content.addView(Ui.spacer(this, 18));
+        addScannerBox(content, total);
+        content.addView(Ui.spacer(this, 10));
+        if (payshotName != null)
+            content.addView(Ui.text(this, "✓ Payment screenshot chuna gaya hai",
+                    14, Ui.GREEN, true));
+        Button shot = Ui.button(this, "📷 Payment screenshot lagayen", false);
+        shot.setOnClickListener(v -> openGallery(REQ_PAYSHOT));
+        content.addView(shot);
+        Button paid = Ui.button(this, "Maine paisa daal diya", true);
+        paid.setTextColor(Color.parseColor("#06281A"));
+        paid.setBackground(Ui.round(Ui.GREEN, 34, this));
+        paid.setTextSize(19);
+        paid.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 68)));
+        paid.setOnClickListener(v -> {
+            JSONObject body = new JSONObject();
             try {
-                byte[] img = android.util.Base64.decode(
-                        scanner.substring(scanner.indexOf(',') + 1), android.util.Base64.DEFAULT);
-                Bitmap bmp = BitmapFactory.decodeByteArray(img, 0, img.length);
-                if (bmp != null) {
-                    ImageView iv = new ImageView(this);
-                    iv.setImageBitmap(bmp);
-                    iv.setAdjustViewBounds(true);
-                    box.addView(iv);
-                    box.addView(Ui.text(this, "Scanner scan karke ₹" + total + " bhej dijiye", 13, Ui.MUT, false));
+                if (payshotBytes != null) {
+                    body.put("screenshot", dataUrl(payshotMime, payshotBytes));
+                    body.put("screenshotName", payshotName == null ? "payment.jpg" : payshotName);
                 }
             } catch (Exception ignored) {}
-        } else {
-            box.addView(Ui.text(this, "▦  Scanner jald lagega", 17, Ui.NAVY, true));
-            box.addView(Ui.text(this,
-                    "Sir, apni QR photo bhej dijiye — scanner yahin lag jayega. "
-                            + "Tab tak paisa mat dalen, jhootha scanner nahi dikhaya jayega.",
-                    13, Ui.MUT, false));
-        }
-        Button up = Ui.button(this, "Scanner ki QR photo lagayen (admin)", false);
-        up.setOnClickListener(v -> openGallery(REQ_SCANNER));
-        box.addView(up);
-        box.addView(Ui.text(this,
-                "Paisa confirm hote hi aapki saved details se form bhara jayega. "
-                        + "Login OTP / captcha aaye to wo aapka lagega.", 12, Ui.MUT, false));
-        new AlertDialog.Builder(this)
-                .setTitle("Sir, paisa dalna hai")
-                .setView(box)
-                .setPositiveButton("✓ Maine paisa daal diya hai", (dlg, w) ->
-                        flowCall("/api/form-flow/payment", new JSONObject(),
-                                "Dhanyavaad Sir ✓ Paisa confirm ho raha hai."))
-                .setNegativeButton("Baad me", null)
-                .show();
+            flowCall("/api/form-flow/payment", body);
+        });
+        content.addView(paid);
+        content.addView(Ui.text(this,
+                "Paisa dalne ke baad yahan confirm karen. Admin confirm karega, tab form aage badhega.",
+                13, Ui.MUT, false));
+    }
+
+    private LinearLayout breakupRow(String label, String amount, boolean bold) {
+        LinearLayout row = Ui.row(this);
+        row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        TextView l = Ui.text(this, label, 17, Ui.MUT, bold);
+        l.setLayoutParams(Ui.weight());
+        row.addView(l);
+        row.addView(Ui.text(this, amount, 19, Color.WHITE, true));
+        return row;
     }
 
     private boolean profileDone() {
@@ -820,18 +942,49 @@ public class MainActivity extends Activity {
         data phone backup se bandha rehta hai, dobara dalna nahi padta. */
     private void showLogin(String error) {
         screen = "login";
+        setHeader("", "", false);
         clearContent();
-        content.addView(Ui.spacer(this, 40));
-        content.addView(Ui.text(this, "Login karen", 26, Ui.NAVY, true));
-        if (error != null && !error.isEmpty())
-            content.addView(Ui.banner(this, error, Ui.WARN_BG, Color.parseColor("#9A3412")));
+        content.addView(Ui.spacer(this, 54));
+        TextView logo = Ui.text(this, "🎓", 52, Color.WHITE, false);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(Ui.round(Color.parseColor("#2563EB"), 60, this));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(Ui.dp(this, 120), Ui.dp(this, 120));
+        llp.gravity = Gravity.CENTER_HORIZONTAL;
+        logo.setLayoutParams(llp);
+        content.addView(logo);
+        content.addView(Ui.spacer(this, 22));
+        TextView title = Ui.text(this, "JPU Student", 38, Color.WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        content.addView(title);
+        TextView tag = Ui.text(this, "Padhai · Course · Documents", 17, Ui.CYAN, true);
+        tag.setGravity(Gravity.CENTER);
+        content.addView(tag);
+        content.addView(Ui.spacer(this, 26));
         content.addView(Ui.text(this,
-                "Google account se login karne par aapke documents, profile aur reminder usi account se bandh jayenge. App dobara lagane par bhi data khud wapas aa jayega — PIN nahi hai, kuch dobara dalna nahi padega.",
-                14, Ui.MUT, false));
-        Button g = Ui.button(this, "Google se login karen", true);
-        g.setOnClickListener(v -> googleLogin());
-        content.addView(g);
-        Button skip = Ui.button(this, "Abhi bina login ke chalen", false);
+                "Sir, aapka saara kaam ek hi app me — documents, lectures aur exam form ka reminder.",
+                17, Ui.MUT, false));
+        if (error != null && !error.isEmpty()) {
+            content.addView(Ui.spacer(this, 12));
+            content.addView(Ui.banner(this, error, Ui.WARN_BG, Ui.AMBER));
+        }
+        content.addView(Ui.spacer(this, 20));
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.text(this, "Login karen", 24, Color.WHITE, true));
+        card.addView(Ui.text(this,
+                "Google account se login karne par aapka data usi account se bandh jayega.",
+                15, Ui.MUT, false));
+        Button g = Ui.button(this, "G  Google se login karen", true);
+        g.setTextColor(Color.parseColor("#0D1B3E"));
+        g.setBackground(Ui.round(Color.WHITE, 32, this));
+        g.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 62)));
+        g.setOnClickListener(v -> showAccountSheet());
+        card.addView(g);
+        content.addView(card);
+        content.addView(Ui.spacer(this, 22));
+        TextView skip = Ui.text(this, "Abhi bina login ke chalen  >", 17, Ui.MUT, true);
+        skip.setGravity(Gravity.CENTER);
+        skip.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
         skip.setOnClickListener(v -> {
             api.prefs().edit().putBoolean("loggedOut", false).apply();
             api.ensureToken();
@@ -839,9 +992,71 @@ public class MainActivity extends Activity {
             startLoad();
         });
         content.addView(skip);
-        content.addView(Ui.text(this,
-                "Bina login ke bhi aapka data is phone ke backup me surakshit rahega. Google login baad me Home screen se bhi joda ja sakta hai.",
-                13, Ui.MUT, false));
+        content.addView(Ui.spacer(this, 44));
+        TextView foot = Ui.text(this, "Jai Prakash University, Chapra", 14, Ui.MUT, false);
+        foot.setGravity(Gravity.CENTER);
+        content.addView(foot);
+    }
+
+    /** Account chunne wala sheet (mockup jaisa, neeche se aata hai).
+        Asli account chunna Google ke popup/Custom Tab me hota hai —
+        yahan sirf jaana-pehchana account dikhta hai, jhootha account nahi. */
+    private void showAccountSheet() {
+        LinearLayout box = Ui.col(this);
+        box.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 20));
+        View handle = new View(this);
+        handle.setBackground(Ui.round(Color.WHITE, 4, this));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 6));
+        hlp.gravity = Gravity.CENTER_HORIZONTAL;
+        hlp.setMargins(0, 0, 0, Ui.dp(this, 18));
+        handle.setLayoutParams(hlp);
+        box.addView(handle);
+        box.addView(Ui.text(this, "Account chunen", 26, Color.WHITE, true));
+        box.addView(Ui.text(this, "JPU Student me aage badhne ke liye", 15, Ui.MUT, false));
+        box.addView(Ui.spacer(this, 16));
+        AlertDialog dlg = new AlertDialog.Builder(this).setView(box).create();
+        String email = api.googleEmail();
+        String name = profile.optString("name");
+        if (!email.isEmpty() || !name.isEmpty()) {
+            LinearLayout row = Ui.row(this);
+            row.setBackground(Ui.roundStroke(Color.parseColor("#2E3560"), Color.WHITE, 24, this));
+            row.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+            String initial = (name.isEmpty() ? email : name).substring(0, 1).toUpperCase(Locale.US);
+            TextView av = Ui.text(this, initial, 22, Color.parseColor("#06202B"), true);
+            av.setGravity(Gravity.CENTER);
+            av.setBackground(Ui.round(Ui.CYAN, 30, this));
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 58), Ui.dp(this, 58));
+            alp.setMargins(0, 0, Ui.dp(this, 14), 0);
+            av.setLayoutParams(alp);
+            row.addView(av);
+            LinearLayout mid = Ui.col(this);
+            mid.addView(Ui.text(this, name.isEmpty() ? "Google account" : name, 19, Color.WHITE, true));
+            if (!email.isEmpty()) {
+                String masked = email.length() > 6
+                        ? email.substring(0, 4) + " •••" + email.substring(email.indexOf('@'))
+                        : email;
+                mid.addView(Ui.text(this, masked, 14, Ui.MUT, false));
+            }
+            mid.setLayoutParams(Ui.weight());
+            row.addView(mid);
+            row.setOnClickListener(v -> { dlg.dismiss(); googleLogin(); });
+            box.addView(row);
+            box.addView(Ui.spacer(this, 12));
+        }
+        Button add = Ui.button(this, "+  Dusra account joden", false);
+        add.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 62)));
+        add.setOnClickListener(v -> { dlg.dismiss(); googleLogin(); });
+        box.addView(add);
+        box.addView(Ui.spacer(this, 18));
+        box.addView(Ui.text(this,
+                "Aapka data aapke Google account me surakshit rahega", 13, Ui.MUT, false));
+        dlg.show();
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setGravity(Gravity.BOTTOM);
+            dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     private void googleLogin() {
@@ -1011,6 +1226,7 @@ public class MainActivity extends Activity {
                             .remove("driveKey").apply();
                     api.setToken("");
                     api.setGoogleEmail("");
+                    isAdmin = false;
                     docs.clear();
                     profile = new JSONObject();
                     flow = null;
@@ -1219,6 +1435,18 @@ public class MainActivity extends Activity {
     // ---------- Render ----------
     private void render() {
         if (!"main".equals(screen)) return;
+        if ("home".equals(tab)) {
+            String sub = (profile.optString("course").isEmpty() ? "B.Sc" : profile.optString("course"))
+                    + " · Semester " + currentSemester()
+                    + (profile.optString("college").isEmpty() ? ""
+                        : " · " + profile.optString("college"));
+            setHeader("Namaste, " + firstName(), sub, true);
+        } else if ("course".equals(tab)) {
+            setHeader("Course", "Semester " + currentSemester() + " · "
+                    + (profile.optString("course").isEmpty() ? "B.Sc" : profile.optString("course")), true);
+        } else {
+            setHeader("Documents", "Sab save, sab surakshit", true);
+        }
         clearContent();
         if ("home".equals(tab)) homeView();
         else if ("course".equals(tab)) courseView();
@@ -1250,11 +1478,95 @@ public class MainActivity extends Activity {
             if (lp != null && lp.optBoolean("done")) done++;
             else if (next == null) next = l;
         }
-        TextView hello = Ui.text(this, "Namaste 👋", 15, Ui.BLUE, true);
-        content.addView(hello);
-        content.addView(Ui.text(this, "Aaj kya padhna hai?", 27, Ui.NAVY, true));
-        content.addView(Ui.text(this, "Aapka course aur saare documents ek jagah.", 14, Ui.MUT, false));
+        int pct = lecs.isEmpty() ? 0 : done * 100 / lecs.size();
+        content.addView(Ui.text(this, "Aaj kya karna hai?", 30, Color.WHITE, true));
+        content.addView(Ui.spacer(this, 8));
 
+        // Aaj ki class card (mockup: COURSE pill, bada title, play gola)
+        LinearLayout classCard = Ui.card(this);
+        TextView pill = Ui.pill(this, "COURSE", Ui.LIME, Color.parseColor("#1A2E05"));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.setMargins(0, 0, 0, Ui.dp(this, 12));
+        pill.setLayoutParams(plp);
+        classCard.addView(pill);
+        LinearLayout crow = Ui.row(this);
+        LinearLayout cmid = Ui.col(this);
+        if (next != null) {
+            String subj = next.optString("subject").split(" ")[0];
+            String unit = next.optString("unit");
+            String topic = unit.contains("·") ? unit.substring(unit.indexOf('·') + 1).trim() : unit;
+            cmid.addView(Ui.text(this, subj + " — " + topic, 27, Color.WHITE, true));
+            cmid.addView(Ui.text(this, "Lecture " + next.optInt("n") + " · "
+                    + Math.max(1, next.optInt("durationSec") / 60) + " minute", 15, Ui.MUT, false));
+            cmid.addView(progressBar(pct, Ui.CYAN));
+        } else {
+            cmid.addView(Ui.text(this, "Saare lectures complete 🎉", 24, Color.WHITE, true));
+            cmid.addView(Ui.text(this, "Revision ke liye Course kholen", 15, Ui.MUT, false));
+            cmid.addView(progressBar(100, Ui.CYAN));
+        }
+        cmid.setLayoutParams(Ui.weight());
+        crow.addView(cmid);
+        TextView play = Ui.text(this, "▶", 26, Ui.BLUE, true);
+        play.setGravity(Gravity.CENTER);
+        play.setBackground(Ui.round(Color.WHITE, 36, this));
+        LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(Ui.dp(this, 68), Ui.dp(this, 68));
+        playLp.setMargins(Ui.dp(this, 14), 0, 0, 0);
+        play.setLayoutParams(playLp);
+        crow.addView(play);
+        classCard.addView(crow);
+        final JSONObject nx = next;
+        classCard.setOnClickListener(v -> {
+            if (nx != null) playLecture(nx);
+            else { tab = "course"; subject = null; render(); }
+        });
+        content.addView(classCard);
+
+        // Do tile: Documents / Exam form
+        LinearLayout tiles = Ui.row(this);
+        LinearLayout docTile = Ui.card(this);
+        TextView docDot = Ui.text(this, "", 10, Color.WHITE, false);
+        docDot.setBackground(Ui.round(Ui.CYAN, 24, this));
+        docDot.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        docTile.addView(docDot);
+        docTile.addView(Ui.spacer(this, 14));
+        docTile.addView(Ui.text(this, "Documents", 21, Color.WHITE, true));
+        docTile.addView(Ui.text(this, docs.size() + " save hain", 14, Ui.MUT, false));
+        docTile.setLayoutParams(new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        docTile.setOnClickListener(v -> { tab = "docs"; folder = null; render(); });
+        tiles.addView(docTile);
+        View gap = new View(this);
+        gap.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 14), 1));
+        tiles.addView(gap);
+        LinearLayout formTile = Ui.card(this);
+        TextView formDot = Ui.text(this, "", 10, Color.WHITE, false);
+        formDot.setBackground(Ui.round(Ui.AMBER, 24, this));
+        formDot.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        formTile.addView(formDot);
+        formTile.addView(Ui.spacer(this, 14));
+        formTile.addView(Ui.text(this, "Exam form", 21, Color.WHITE, true));
+        formTile.addView(Ui.text(this, "Link aate hi batayenge", 14, Ui.MUT, false));
+        formTile.setLayoutParams(new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        formTile.setOnClickListener(v -> showHelper());
+        tiles.addView(formTile);
+        content.addView(tiles);
+
+        // Semester progress card
+        LinearLayout progCard = Ui.card(this);
+        progCard.addView(Ui.text(this, "Semester 1 progress", 16, Ui.MUT, true));
+        progCard.addView(Ui.text(this, pct + "%  complete", 27, Color.WHITE, true));
+        progCard.addView(progressBar(pct, Ui.LIME));
+        progCard.setOnClickListener(v -> { tab = "course"; subject = null; render(); });
+        content.addView(progCard);
+
+        content.addView(Ui.spacer(this, 10));
+        content.addView(Ui.text(this, "Bas itna hi — baaki sab apne section me hai.",
+                15, Ui.MUT, false));
+
+        // Zaroori raste neeche (mockup ke neeche, bheed nahi)
+        content.addView(Ui.spacer(this, 18));
         if (profileDone()) {
             content.addView(rowCard("🎓", Ui.SOFT,
                     profile.optString("course") + " • Semester " + profile.optInt("semester"),
@@ -1272,140 +1584,108 @@ public class MainActivity extends Activity {
                         ? "Login jodne se data aapke Google account se bandh jayega"
                         : gEmail + "  ·  Logout ke liye dabayen",
                 gEmail.isEmpty() ? this::googleLogin : this::logout));
-
-        LinearLayout courseCard = Ui.card(this);
-        courseCard.setBackground(Ui.gradient(this, 20));
-        LinearLayout crow = Ui.row(this);
-        crow.addView(Ui.iconBox(this, "📖", Color.WHITE, 56));
-        LinearLayout cmid = Ui.col(this);
-        cmid.addView(Ui.text(this, "Course", 19, Color.WHITE, true));
-        cmid.addView(Ui.text(this, "Botany MJC-1, Physics MIC-1 lectures", 13, Color.parseColor("#C9D9FB"), false));
-        cmid.addView(Ui.pill(this, "▶ " + lecs.size() + " Lectures Available",
-                Color.parseColor("#3355B8"), Color.WHITE));
-        cmid.setLayoutParams(Ui.weight());
-        crow.addView(cmid);
-        crow.addView(Ui.chevron(this, true));
-        courseCard.addView(crow);
-        courseCard.setOnClickListener(v -> { tab = "course"; subject = null; render(); });
-        content.addView(courseCard);
-
-        LinearLayout docCard = Ui.card(this);
-        LinearLayout drow = Ui.row(this);
-        drow.addView(Ui.iconBox(this, "🗂️", Ui.SOFT, 56));
-        LinearLayout dmid = Ui.col(this);
-        dmid.addView(Ui.text(this, "Mere Documents", 19, Ui.NAVY, true));
-        dmid.addView(Ui.text(this, "Semester 1–8 documents", 13, Ui.MUT, false));
-        dmid.addView(Ui.pill(this, "📁 " + docs.size() + " Files", Ui.SOFT, Ui.BLUE));
-        dmid.setLayoutParams(Ui.weight());
-        drow.addView(dmid);
-        drow.addView(Ui.chevron(this, false));
-        docCard.addView(drow);
-        docCard.setOnClickListener(v -> { tab = "docs"; folder = null; render(); });
-        content.addView(docCard);
-
-        content.addView(Ui.text(this, "Aaj ki Class", 19, Ui.NAVY, true));
-        if (next != null) {
-            final JSONObject nx = next;
-            boolean bot = nx.optString("subject").startsWith("Botany");
-            content.addView(rowCard(bot ? "🌿" : "⚛️", Ui.GREEN_BG, nx.optString("subject"),
-                    "Lecture " + nx.optInt("n") + ": " + nx.optString("title")
-                            + " · " + fmtDur(nx.optInt("durationSec")) + " min",
-                    () -> playLecture(nx)));
-        } else {
-            content.addView(rowCard("🎉", Ui.GREEN_BG, "Saare lectures complete ho gaye hain",
-                    "Revision ke liye Course kholen.", () -> { tab = "course"; render(); }));
+        if (isAdmin) {
+            content.addView(rowCard("🛠️", Ui.WARN_BG, "Admin Panel",
+                    "Website checking, logs, UPI scanner aur payment orders",
+                    this::showAdmin));
         }
-        int pct = lecs.isEmpty() ? 0 : done * 100 / lecs.size();
-        content.addView(rowCard("🎓", Ui.SOFT, "Semester 1 Active",
-                done + "/" + lecs.size() + " lectures complete (" + pct + "%) · Exam Form Helper",
-                this::showHelper));
     }
 
     private void courseView() {
         JSONObject p = lecProg();
         if (subject == null) {
-            content.addView(Ui.text(this, "Course", 26, Ui.NAVY, true));
-            content.addView(Ui.text(this, "Botany + Physics · Semester 1", 14, Ui.MUT, false));
             if ((!profile.optString("course").isEmpty() && !"B.Sc".equals(profile.optString("course")))
                     || (profile.optInt("semester", 1) != 1)) {
                 content.addView(Ui.banner(this,
                         "📚 Aap " + profile.optString("course") + " Semester " + profile.optInt("semester")
                                 + " me hain. Uske lectures jald aayenge — abhi sirf B.Sc Semester 1 (Botany + Physics) ke lectures hain, wo neeche dekh sakte hain.",
-                        Ui.WARN_BG, Color.parseColor("#9A3412")));
+                        Ui.WARN_BG, Ui.AMBER));
             }
+            // Chips sirf current semester tak (mockup rule)
             LinearLayout chips = Ui.row(this);
-            for (int n = 1; n <= 8; n++) {
+            int cur = currentSemester();
+            for (int n = 1; n <= cur; n++) {
                 final int sem = n;
                 Button chip = new Button(this);
                 chip.setText("Sem " + n);
                 chip.setAllCaps(false);
-                chip.setTextSize(13);
-                chip.setTextColor(n == 1 ? Color.WHITE : Ui.INK);
-                chip.setBackground(n == 1 ? Ui.round(Ui.BLUE, 12, this)
-                        : Ui.roundStroke(Color.WHITE, Ui.LINE, 12, this));
-                if (n > 1) chip.setOnClickListener(v ->
+                chip.setTextSize(15);
+                chip.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                boolean on = n == cur;
+                chip.setTextColor(on ? Color.WHITE : Ui.MUT);
+                chip.setBackground(on ? Ui.round(Ui.BLUE, 28, this)
+                        : Ui.roundStroke(Ui.GLASS, Ui.LINE, 28, this));
+                if (n != 1) chip.setOnClickListener(v ->
                         toast("Semester " + sem + " ka course baad me aayega."));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.setMargins(0, Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+                        0, Ui.dp(this, 52), 1f);
+                lp.setMargins(0, Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 10));
                 chips.addView(chip, lp);
             }
             content.addView(chips);
 
             JSONArray subjects = course == null ? null : course.optJSONArray("subjects");
+            JSONObject nextLec = null;
             if (subjects != null) for (int i = 0; i < subjects.length(); i++) {
-                String s = subjects.optString(i);
+                String subj = subjects.optString(i);
                 List<JSONObject> ls = new ArrayList<>();
-                for (JSONObject l : lectures()) if (s.equals(l.optString("subject"))) ls.add(l);
+                for (JSONObject l : lectures()) if (subj.equals(l.optString("subject"))) ls.add(l);
                 int d = 0;
                 for (JSONObject l : ls) {
                     JSONObject lp = p.optJSONObject(l.optString("id"));
                     if (lp != null && lp.optBoolean("done")) d++;
+                    else if (nextLec == null) nextLec = l;
                 }
-                int pct = ls.isEmpty() ? 0 : Math.round(d * 100f / ls.size());
-                boolean bot = s.startsWith("Botany");
+                int pct = ls.isEmpty() ? 0 : d * 100 / ls.size();
+                boolean bot = subj.startsWith("Botany");
                 LinearLayout card = Ui.card(this);
                 LinearLayout row = Ui.row(this);
-                row.addView(Ui.iconBox(this, bot ? "🌿" : "⚛️",
-                        bot ? Color.parseColor("#34C46E") : Ui.BLUE2, 56));
+                TextView av = Ui.text(this, bot ? "B" : "P", 26,
+                        Color.parseColor("#06281A"), true);
+                av.setGravity(Gravity.CENTER);
+                av.setBackground(Ui.round(bot ? Ui.GREEN
+                        : Color.parseColor("#38BDF8"), 34, this));
+                LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 68), Ui.dp(this, 68));
+                alp.setMargins(0, 0, Ui.dp(this, 16), 0);
+                av.setLayoutParams(alp);
+                row.addView(av);
                 LinearLayout mid = Ui.col(this);
-                mid.addView(Ui.text(this, s, 19, Ui.NAVY, true));
-                mid.addView(Ui.text(this, (bot ? "Major Core Course" : "Minor Core Course")
-                        + " · Semester 1", 13, Ui.MUT, false));
+                mid.addView(Ui.text(this, subj.split(" ")[0], 27, Color.WHITE, true));
+                mid.addView(Ui.text(this, bot ? "MJC-1 · Phycology" : "MIC-1 · Mechanics",
+                        15, Ui.MUT, false));
+                mid.addView(Ui.text(this, ls.size() + " lectures", 14, Ui.MUT, false));
                 mid.setLayoutParams(Ui.weight());
                 row.addView(mid);
-                row.addView(Ui.text(this, pct + "%", 16, Ui.NAVY, true));
                 card.addView(row);
-                ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-                bar.setMax(100);
-                bar.setProgress(pct);
-                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 10));
-                blp.setMargins(0, Ui.dp(this, 12), 0, Ui.dp(this, 8));
-                bar.setLayoutParams(blp);
-                card.addView(bar);
-                LinearLayout foot = Ui.row(this);
-                TextView ft = Ui.text(this, d + " of " + ls.size() + " Lectures Complete", 13, Ui.MUT, false);
-                ft.setLayoutParams(Ui.weight());
-                foot.addView(ft);
-                Button cont = Ui.button(this, "Continue ›", true);
-                cont.setLayoutParams(new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                cont.setOnClickListener(v -> { subject = s; render(); });
-                foot.addView(cont);
-                card.addView(foot);
+                card.addView(progressBar(pct, bot ? Ui.GREEN : Color.parseColor("#38BDF8")));
+                TextView pctT = Ui.text(this, pct + "%", 15, Ui.MUT, true);
+                pctT.setGravity(Gravity.END);
+                card.addView(pctT);
+                card.setOnClickListener(v -> { subject = subj; render(); });
                 content.addView(card);
             }
+            LinearLayout cont = Ui.card(this);
+            cont.addView(Ui.text(this, "Continue karen  >", 21, Color.WHITE, true));
+            cont.addView(Ui.text(this, nextLec == null
+                    ? "Saare lectures complete ho gaye hain"
+                    : nextLec.optString("subject").split(" ")[0] + " Lecture "
+                        + nextLec.optInt("n") + " se aage", 15, Ui.MUT, false));
+            final JSONObject nx = nextLec;
+            cont.setOnClickListener(v -> {
+                if (nx != null) playLecture(nx);
+                else toast("Saare lectures complete ho gaye hain 🎉");
+            });
+            content.addView(cont);
             return;
         }
         content.addView(backBtn("← Subject", () -> { subject = null; render(); }));
-        content.addView(Ui.text(this, subject, 20, Ui.NAVY, true));
+        content.addView(Ui.text(this, subject, 22, Color.WHITE, true));
         String lastUnit = "";
         for (JSONObject l : lectures()) {
             if (!subject.equals(l.optString("subject"))) continue;
             if (!l.optString("unit").equals(lastUnit)) {
                 lastUnit = l.optString("unit");
-                content.addView(Ui.text(this, lastUnit, 17, Ui.NAVY, true));
+                content.addView(Ui.text(this, lastUnit, 17, Color.WHITE, true));
             }
             JSONObject lp = p.optJSONObject(l.optString("id"));
             boolean done = lp != null && lp.optBoolean("done");
@@ -1517,9 +1797,7 @@ public class MainActivity extends Activity {
     // ---------- Documents ----------
     private void docsView() {
         if (folder == null) {
-            content.addView(Ui.text(this, "Mere Documents", 26, Ui.NAVY, true));
-            content.addView(Ui.text(this, "Semester-wise aapki saari files yahan hain.", 14, Ui.MUT, false));
-            EditText q = Ui.input(this, "🔍 Document khojen…", "");
+            EditText q = Ui.input(this, "Document dhundhen...", "");
             content.addView(q);
             LinearLayout searchOut = Ui.col(this);
             content.addView(searchOut);
@@ -1541,44 +1819,77 @@ public class MainActivity extends Activity {
                             "Kuch nahi mila.", 13, Ui.MUT, false));
                 }
             });
+            // Semester box sirf current semester tak + Personal (mockup rule)
+            int[] folderColors = {Ui.CYAN, Ui.PURPLE, Ui.LIME, Ui.PINK,
+                    Ui.AMBER, Ui.GREEN, Color.parseColor("#38BDF8"), Ui.PURPLE};
+            int cur = currentSemester();
+            for (int sem = 1; sem <= cur; sem++) {
+                final int fs = sem;
+                int count = 0;
+                for (JSONObject d : docs)
+                    if (!d.isNull("semester") && d.optInt("semester") == sem) count++;
+                LinearLayout card = Ui.card(this);
+                LinearLayout row = Ui.row(this);
+                TextView icon = Ui.text(this, "🗂", 30, Color.parseColor("#0B1530"), false);
+                icon.setGravity(Gravity.CENTER);
+                icon.setBackground(Ui.round(folderColors[(sem - 1) % folderColors.length], 20, this));
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 74), Ui.dp(this, 74));
+                ilp.setMargins(0, 0, Ui.dp(this, 16), 0);
+                icon.setLayoutParams(ilp);
+                row.addView(icon);
+                LinearLayout mid = Ui.col(this);
+                mid.addView(Ui.text(this, "Semester " + sem, 23, Color.WHITE, true));
+                String sub = count > 0 ? count + " documents"
+                        : (sem == cur ? "Abhi chal raha hai" : "Marksheet · Admit card");
+                mid.addView(Ui.text(this, sub, 15, Ui.MUT, false));
+                mid.setLayoutParams(Ui.weight());
+                row.addView(mid);
+                row.addView(Ui.text(this, ">", 24, Ui.MUT, true));
+                card.addView(row);
+                card.setOnClickListener(v -> { folder = String.valueOf(fs); render(); });
+                content.addView(card);
+            }
+            int personal = 0;
+            for (JSONObject d : docs) if ("personal".equals(d.optString("section"))) personal++;
+            LinearLayout pcard = Ui.card(this);
+            LinearLayout prow = Ui.row(this);
+            TextView picon = Ui.text(this, "🗂", 30, Color.parseColor("#0B1530"), false);
+            picon.setGravity(Gravity.CENTER);
+            picon.setBackground(Ui.round(Ui.PINK, 20, this));
+            LinearLayout.LayoutParams pilp = new LinearLayout.LayoutParams(Ui.dp(this, 74), Ui.dp(this, 74));
+            pilp.setMargins(0, 0, Ui.dp(this, 16), 0);
+            picon.setLayoutParams(pilp);
+            prow.addView(picon);
+            LinearLayout pmid = Ui.col(this);
+            pmid.addView(Ui.text(this, "Personal", 23, Color.WHITE, true));
+            pmid.addView(Ui.text(this, personal > 0
+                    ? personal + " documents" : "Aadhaar · Photo · Sign", 15, Ui.MUT, false));
+            pmid.setLayoutParams(Ui.weight());
+            prow.addView(pmid);
+            prow.addView(Ui.text(this, ">", 24, Ui.MUT, true));
+            pcard.addView(prow);
+            pcard.setOnClickListener(v -> { folder = "personal"; render(); });
+            content.addView(pcard);
+
             LinearLayout up = Ui.row(this);
-            Button cam = Ui.button(this, "📷 Photo khinchen", true);
-            cam.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button cam = Ui.button(this, "Photo\nkhinchen", true);
+            cam.setTextSize(19);
+            cam.setLayoutParams(new LinearLayout.LayoutParams(0, Ui.dp(this, 78), 1f));
             cam.setOnClickListener(v -> { slipSemester = null; openCamera(); });
-            Button gal = Ui.button(this, "⬆️ Upload karen", true);
-            gal.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button gal = Ui.button(this, "Upload\nkaren", false);
+            gal.setTextSize(19);
+            LinearLayout.LayoutParams glp2 = new LinearLayout.LayoutParams(0, Ui.dp(this, 78), 1f);
+            glp2.setMargins(Ui.dp(this, 14), 0, 0, 0);
+            gal.setLayoutParams(glp2);
             gal.setOnClickListener(v -> { slipSemester = null; openGallery(REQ_GALLERY); });
             up.addView(cam);
             up.addView(gal);
             content.addView(up);
+            content.addView(Ui.spacer(this, 12));
             content.addView(Ui.text(this,
-                    "Photo dalte hi app pehchanega ki kaun-sa document hai, semester padhega aur sahi folder me rakhega.",
-                    13, Ui.MUT, false));
-
-            GridLayout grid = new GridLayout(this);
-            grid.setColumnCount(2);
-            for (int s = 1; s <= 8; s++) {
-                final int sem = s;
-                int count = 0;
-                for (JSONObject d : docs) if (!d.isNull("semester") && d.optInt("semester") == s) count++;
-                LinearLayout f = Ui.card(this);
-                f.addView(Ui.text(this, "📁", 36, Ui.INK, false));
-                f.addView(Ui.text(this, "Semester " + s, 16, Ui.NAVY, true));
-                f.addView(Ui.text(this, count + " Files", 12, Ui.MUT, false));
-                GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
-                glp.width = 0;
-                glp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
-                glp.setMargins(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-                f.setLayoutParams(glp);
-                f.setOnClickListener(v -> { folder = String.valueOf(sem); render(); });
-                grid.addView(f);
-            }
-            content.addView(grid);
-            int personal = 0;
-            for (JSONObject d : docs) if ("personal".equals(d.optString("section"))) personal++;
-            content.addView(rowCard("🪪", Ui.SOFT, "Personal Details",
-                    "Aadhaar, PAN, Voter ID aur adhik — " + personal + " Files",
-                    () -> { folder = "personal"; render(); }));
+                    "Photo khinchte hi document khud crop hokar sahi folder me save ho jayega.",
+                    15, Ui.MUT, false));
+            content.addView(Ui.spacer(this, 14));
             content.addView(rowCard("📝", Ui.SOFT, "Exam Form Helper",
                     "App form bharega — save, paisa, submit, print", this::showHelper));
             return;
@@ -1747,7 +2058,10 @@ public class MainActivity extends Activity {
                 else { receiptBytes = bytes; receiptMime = mime; }
                 ui.post(() -> {
                     toast("File chun li gayi hai ✓");
-                    if ("form".equals(screen)) showFormFlow();
+                    if (req == REQ_PAYSHOT && pendingReturnConfirm) {
+                        pendingReturnConfirm = false;
+                        paymentReturnDialog();
+                    } else if ("form".equals(screen)) showFormFlow();
                 });
             }, null, e -> toast(friendly(e)));
             return;
@@ -3261,29 +3575,7 @@ public class MainActivity extends Activity {
             content.addView(feeRow("Exam fee (university)", "₹" + feeAmt));
             content.addView(feeRow("Service charge (fee ka 30%)", "₹" + svcAmt));
             content.addView(feeRow("Kul dalna hai", "₹" + totAmt));
-            String scanner = flow == null ? "" : flow.optString("scannerDataUrl");
-            if (!scanner.isEmpty() && scanner.contains(",")) {
-                try {
-                    byte[] img = android.util.Base64.decode(
-                            scanner.substring(scanner.indexOf(',') + 1), android.util.Base64.DEFAULT);
-                    Bitmap bmp = BitmapFactory.decodeByteArray(img, 0, img.length);
-                    if (bmp != null) {
-                        ImageView iv = new ImageView(this);
-                        iv.setImageBitmap(bmp);
-                        iv.setAdjustViewBounds(true);
-                        content.addView(iv);
-                        content.addView(Ui.text(this,
-                                "Scanner scan karke ₹" + totAmt + " bhej dijiye.", 13, Ui.MUT, false));
-                    }
-                } catch (Exception ignored) {}
-            } else {
-                content.addView(Ui.banner(this,
-                        "▦ Scanner jald lagega — Sir, apni QR photo bhej dijiye, scanner yahin lag jayega. Tab tak paisa mat dalen.",
-                        Ui.SOFT, Ui.INK));
-            }
-            Button scanUp = Ui.button(this, "Scanner ki QR photo lagayen (admin)", false);
-            scanUp.setOnClickListener(v -> openGallery(REQ_SCANNER));
-            content.addView(scanUp);
+            addScannerBox(content, totAmt);
             if ("payment_due".equals(st)) {
                 Button pick = Ui.button(this, payShotBytes != null
                         ? "✓ Payment screenshot chun liya gaya hai" : "Payment ka screenshot chunen (ho to)", false);
@@ -3309,14 +3601,17 @@ public class MainActivity extends Activity {
         }
 
         content.addView(Ui.text(this, "3. Company confirm", 17, Ui.NAVY, true));
-        content.addView(Ui.text(this,
-                "Ye company/admin ke liye hai — paisa milne par yahan se confirm hoga, tabhi aage badhega.",
+        content.addView(Ui.text(this, isAdmin
+                ? "Aap admin hain — paisa milne par yahan se confirm karen, tabhi aage badhega."
+                : "Paisa milne par company confirm karegi, tabhi aage badhega.",
                 13, Ui.MUT, false));
         Button confirm = Ui.button(this, "Paisa confirm karen (company)", false);
+        confirm.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
         confirm.setOnClickListener(v -> flowCall("/api/form-flow/confirm-payment", new JSONObject(),
                 "Paisa confirm ho gaya hai ✓ Ab payment aur submit hoga."));
         content.addView(confirm);
         Button fee = Ui.button(this, "Fee bharen (company)", false);
+        fee.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
         fee.setOnClickListener(v ->
                 textPrompt("Exam fee (₹)", "Service charge iska 30% khud jud jayega", examFee -> {
                     JSONObject body = new JSONObject();
@@ -3332,7 +3627,11 @@ public class MainActivity extends Activity {
         Button site = Ui.button(this, "JPU Exam Form site kholen", false);
         site.setOnClickListener(v -> openUrl("https://jpv.bihar-ums.com/"));
         content.addView(site);
-        if ("payment_confirmed".equals(st) || "submitted".equals(st)) {
+        if (("payment_confirmed".equals(st) || "submitted".equals(st)) && !isAdmin) {
+            content.addView(Ui.text(this,
+                    "Company payment karke form submit karegi. Receipt yahin semester folder me dikhegi.",
+                    13, Ui.MUT, false));
+        } else if ("payment_confirmed".equals(st) || "submitted".equals(st)) {
             Button pick = Ui.button(this, receiptBytes != null
                     ? "✓ Receipt chun li gayi hai" : "Receipt / acknowledgement chunen (photo ya PDF)", false);
             pick.setOnClickListener(v -> openGallery(REQ_RECEIPT));
@@ -3425,7 +3724,8 @@ public class MainActivity extends Activity {
         printRow.addView(yes);
         printRow.addView(no);
         content.addView(printRow);
-        Button addShop = Ui.button(this, "Print shop add karen (baad ke liye jagah)", false);
+        Button addShop = Ui.button(this, "Print shop add karen (admin)", false);
+        addShop.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
         addShop.setOnClickListener(v ->
                 textPrompt("Shop ka naam", "", name -> {
                     if (name.trim().isEmpty()) return;
@@ -3480,7 +3780,8 @@ public class MainActivity extends Activity {
             return;
         }
         if ("reminders".equals(screen) || "details".equals(screen)
-                || "form".equals(screen) || "helper".equals(screen)) {
+                || "form".equals(screen) || "helper".equals(screen)
+                || "admin".equals(screen)) {
             screen = "main"; render();
             return;
         }
@@ -3493,6 +3794,360 @@ public class MainActivity extends Activity {
             if ("course".equals(tab) && subject != null) { subject = null; render(); return; }
         }
         super.onBackPressed();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        // UPI app se wapas aaye hain to status screen dikhao. Sach ye hai:
+        // bina payment gateway ke app pakka nahi jaan sakta ki payment ho
+        // gaya — isliye "paisa daal diya" confirm + screenshot ka rasta hai.
+        boolean waiting = awaitingUpiReturn
+                || api.prefs().getBoolean("awaitingUpiReturn", false);
+        if (waiting && flow != null && ("main".equals(screen) || "form".equals(screen))) {
+            awaitingUpiReturn = false;
+            api.prefs().edit().putBoolean("awaitingUpiReturn", false).apply();
+            ui.postDelayed(this::paymentReturnDialog, 600);
+        }
+    }
+
+    private byte[] scannerBytes() {
+        String scanner = flow == null ? "" : flow.optString("scannerDataUrl");
+        if (scanner.isEmpty() || !scanner.contains(",")) return null;
+        try {
+            return android.util.Base64.decode(
+                    scanner.substring(scanner.indexOf(',') + 1), android.util.Base64.DEFAULT);
+        } catch (Exception e) { return null; }
+    }
+
+    /** Scanner photo + chhota download icon + UPI app kholne ka button. */
+    private void addScannerBox(LinearLayout box, int total) {
+        byte[] img = scannerBytes();
+        Bitmap bmp = img == null ? null : BitmapFactory.decodeByteArray(img, 0, img.length);
+        if (bmp == null) {
+            box.addView(Ui.text(this, "▦  Scanner jald lagega", 17, Ui.NAVY, true));
+            box.addView(Ui.text(this,
+                    "Admin UPI ID lagayega to scanner yahin automatic ban jayega. "
+                            + "Tab tak paisa mat dalen, jhootha scanner nahi dikhaya jayega.",
+                    13, Ui.MUT, false));
+            return;
+        }
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(bmp);
+        iv.setAdjustViewBounds(true);
+        box.addView(iv);
+        LinearLayout row = Ui.row(this);
+        TextView cap = Ui.text(this, "Scanner scan karke ₹" + total + " bhej dijiye",
+                13, Ui.MUT, false);
+        cap.setLayoutParams(Ui.weight());
+        row.addView(cap);
+        Button dl = new Button(this);
+        dl.setText("⬇️");
+        dl.setTextSize(17);
+        dl.setAllCaps(false);
+        dl.setBackground(Ui.roundStroke(Color.WHITE, Ui.LINE, 12, this));
+        dl.setContentDescription("Scanner photo download karen");
+        dl.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 44)));
+        dl.setOnClickListener(v -> async(() -> {
+            boolean ok = store.saveToDownloads("jpu-payment-scanner.png", "image/png", img);
+            ui.post(() -> toast(ok ? "Scanner photo Downloads me save ho gayi hai ✓"
+                    : "Download nahi hua. Kripya dobara prayas karen."));
+        }, null));
+        row.addView(dl);
+        box.addView(row);
+        String upiId = flow == null ? "" : flow.optString("upiId");
+        if (!upiId.isEmpty())
+            box.addView(Ui.text(this, "UPI ID: " + upiId, 13, Ui.NAVY, true));
+        String upiUri = flow == null ? "" : flow.optString("upiUri");
+        if (!upiUri.isEmpty()) {
+            Button pay = Ui.button(this, "📱 UPI app se paisa bhejen (₹" + total + ")", true);
+            pay.setOnClickListener(v -> openUpiApp(upiUri));
+            box.addView(pay);
+            box.addView(Ui.text(this,
+                    "Phone me jo UPI/payment app hain, unme se chunen — amount aur UPI ID pehle se bhara milega.",
+                    12, Ui.MUT, false));
+        }
+    }
+
+    private void openUpiApp(String upiUri) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(upiUri));
+            awaitingUpiReturn = true;
+            api.prefs().edit().putBoolean("awaitingUpiReturn", true).apply();
+            startActivity(Intent.createChooser(i, "UPI app chunen"));
+        } catch (Exception e) {
+            awaitingUpiReturn = false;
+            api.prefs().edit().putBoolean("awaitingUpiReturn", false).apply();
+            toast("Phone me koi UPI app nahi mila. Scanner download karke kisi UPI app se scan karen.");
+        }
+    }
+
+    /** UPI app se wapas aane par status screen — jhootha "payment ho gaya"
+        nahi dikhaya jata, admin confirm kare tab aage badhega. */
+    private void paymentReturnDialog() {
+        if (flow != null && !"payment_due".equals(flow.optString("status"))
+                && !"payment_submitted".equals(flow.optString("status"))) {
+            screen = "form";
+            showFormFlow();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Payment app se wapas aa gaye hain")
+                .setMessage("Kya aapne paisa daal diya hai?\n\n"
+                        + "Sach ye hai: app khud pakka nahi jaan sakta ki payment ho gaya. "
+                        + "Aap confirm karen aur ho sake to payment ka screenshot dalen — "
+                        + "admin confirm kare tab form aage badhega.")
+                .setPositiveButton("✓ Maine paisa daal diya hai", (dlg, w) -> {
+                    JSONObject body = new JSONObject();
+                    try {
+                        if (payShotBytes != null)
+                            body.put("screenshotDataUrl", Store.dataUrl(payShotMime, payShotBytes));
+                    } catch (Exception ignored) {}
+                    flowCall("/api/form-flow/payment", body,
+                            "Theek hai ✓ Paisa confirm ho raha hai. Admin confirm kare tab form aage badhega.");
+                })
+                .setNeutralButton(payShotBytes != null
+                        ? "✓ Screenshot chun liya gaya hai" : "Payment screenshot chunen", (dlg, w) -> {
+                    pendingReturnConfirm = true;
+                    openGallery(REQ_PAYSHOT);
+                })
+                .setNegativeButton("Abhi nahi dala", (dlg, w) -> {
+                    screen = "form";
+                    showFormFlow();
+                })
+                .show();
+    }
+
+    private String fmtDateTime(long t) {
+        if (t <= 0) return "abhi nahi";
+        return new SimpleDateFormat("d MMM, h:mm a", Locale.US).format(new Date(t));
+    }
+
+    private String statusHindi(String st) {
+        switch (st == null ? "" : st) {
+            case "payment_due": return "Paisa dalna hai";
+            case "payment_submitted": return "Paisa dala gaya — confirm baki hai";
+            case "payment_confirmed": return "Paisa confirm ho gaya";
+            case "submitted": return "Form submit ho gaya";
+            case "document_added": return "Receipt add ho gayi";
+            case "completed": return "Poora ho gaya";
+            case "documents_needed": return "Document kam hai";
+            case "print_ask": return "Print poochhna hai";
+            default: return st == null || st.isEmpty() ? "—" : st;
+        }
+    }
+
+    // ---------- Admin Panel (sirf admin email par) ----------
+    private void showAdmin() {
+        screen = "admin";
+        clearContent();
+        content.addView(backBtn("← Wapas", () -> { screen = "main"; render(); }));
+        content.addView(Ui.text(this, "🛠️ Admin Panel", 24, Ui.NAVY, true));
+        content.addView(Ui.text(this, "Sirf aapko dikhta hai — checking, logs, UPI aur orders.",
+                13, Ui.MUT, false));
+        content.addView(Ui.text(this, "Jaankari aa rahi hai…", 14, Ui.MUT, false));
+        async(() -> {
+            JSONObject data = api.get("/api/admin/overview");
+            ui.post(() -> renderAdmin(data));
+        }, null, e -> {
+            toast(friendly(e));
+            ui.post(() -> {
+                if (!"admin".equals(screen)) return;
+                content.addView(Ui.banner(this,
+                        "Admin jaankari nahi aayi. Kripya internet janchkar dobara kholen.",
+                        Ui.WARN_BG, Color.parseColor("#9A3412")));
+            });
+        });
+    }
+
+    private void renderAdmin(JSONObject data) {
+        if (!"admin".equals(screen)) return;
+        clearContent();
+        content.addView(backBtn("← Wapas", () -> { screen = "main"; render(); }));
+        content.addView(Ui.text(this, "🛠️ Admin Panel", 24, Ui.NAVY, true));
+        content.addView(Ui.text(this, "Kul Google user: " + data.optInt("users"), 13, Ui.MUT, false));
+
+        // 1. Checking ki halat
+        JSONObject watch = data.optJSONObject("watch");
+        content.addView(Ui.text(this, "🌐 Website checking", 18, Ui.NAVY, true));
+        LinearLayout wc = Ui.card(this);
+        wc.addView(Ui.text(this, "Har 2 ghante JPU website, Samarth aur college site check hoti hai.",
+                13, Ui.MUT, false));
+        wc.addView(feeRow("Aakhri check", fmtDateTime(watch == null ? 0 : watch.optLong("checkedAt"))));
+        wc.addView(feeRow("Agli check", fmtDateTime(watch == null ? 0 : watch.optLong("nextCheckAt"))));
+        JSONArray sources = watch == null ? null : watch.optJSONArray("sources");
+        if (sources != null) for (int i = 0; i < sources.length(); i++) {
+            JSONObject src = sources.optJSONObject(i);
+            if (src == null) continue;
+            String halat = src.isNull("ok") ? "abhi check nahi hua"
+                    : src.optBoolean("ok")
+                        ? "✓ chal raha hai · " + src.optInt("noticesFound") + " notice mile"
+                        : "✗ dikkat hai";
+            wc.addView(feeRow(src.optString("source"), halat));
+            if (!src.optString("error").isEmpty() && !src.optBoolean("ok"))
+                wc.addView(Ui.text(this, src.optString("error"), 12, Ui.RED, false));
+        }
+        Button checkNow = Ui.button(this, "Abhi check karen", false);
+        checkNow.setOnClickListener(v -> async(() -> {
+            api.post("/api/admin/check-now", new JSONObject());
+            ui.post(() -> { toast("Check ho gaya hai ✓"); showAdmin(); });
+        }, null, e -> toast(friendly(e))));
+        wc.addView(checkNow);
+        content.addView(wc);
+
+        JSONArray notices = watch == null ? null : watch.optJSONArray("notices");
+        if (notices != null && notices.length() > 0) {
+            content.addView(Ui.text(this, "Mile hue notice (" + notices.length() + ")",
+                    16, Ui.NAVY, true));
+            for (int i = 0; i < Math.min(notices.length(), 10); i++) {
+                JSONObject n = notices.optJSONObject(i);
+                if (n == null) continue;
+                String sub = n.optString("source")
+                        + (n.optString("lastDate").isEmpty() ? "" : " · Aakhri taareekh " + n.optString("lastDate"))
+                        + (n.optInt("fee") > 0 ? " · Fee ₹" + n.optInt("fee") : "");
+                content.addView(rowCard("📢", Ui.SOFT, n.optString("title"), sub,
+                        () -> openUrl(n.optString("url"))));
+            }
+        }
+
+        // 2. UPI setting
+        JSONObject upi = data.optJSONObject("upi");
+        content.addView(Ui.text(this, "💳 Payment UPI (scanner)", 18, Ui.NAVY, true));
+        LinearLayout uc = Ui.card(this);
+        uc.addView(Ui.text(this,
+                "Aapki ek hi UPI ID rahegi. ID dalte hi payment page ka scanner "
+                        + "automatic ban jayega, amount bhara hua. ID badlenge to scanner badal jayega.",
+                13, Ui.MUT, false));
+        String preview = upi == null ? "" : upi.optString("previewDataUrl");
+        if (!preview.isEmpty() && preview.contains(",")) {
+            try {
+                byte[] img = android.util.Base64.decode(
+                        preview.substring(preview.indexOf(',') + 1), android.util.Base64.DEFAULT);
+                Bitmap bmp = BitmapFactory.decodeByteArray(img, 0, img.length);
+                if (bmp != null) {
+                    ImageView iv = new ImageView(this);
+                    iv.setImageBitmap(bmp);
+                    iv.setAdjustViewBounds(true);
+                    uc.addView(iv);
+                    uc.addView(Ui.text(this, "Abhi wala scanner (amount payment page par bharega)",
+                            12, Ui.MUT, false));
+                }
+            } catch (Exception ignored) {}
+        } else {
+            uc.addView(Ui.banner(this, "Abhi UPI ID nahi lagi hai — payment page par scanner nahi dikh raha.",
+                    Ui.WARN_BG, Color.parseColor("#9A3412")));
+        }
+        EditText upiIn = Ui.input(this, "UPI ID — jaise naam@okaxis",
+                upi == null ? "" : upi.optString("upiId"));
+        upiIn.setSingleLine(true);
+        uc.addView(Ui.label(this, "UPI ID"));
+        uc.addView(upiIn);
+        EditText nameIn = Ui.input(this, "Naam jo payment par dikhe (ho to)",
+                upi == null ? "" : upi.optString("upiName"));
+        nameIn.setSingleLine(true);
+        uc.addView(Ui.label(this, "Naam"));
+        uc.addView(nameIn);
+        Button saveUpi = Ui.button(this, "UPI save karen — scanner automatic banega", true);
+        saveUpi.setOnClickListener(v -> async(() -> {
+            JSONObject body = new JSONObject();
+            body.put("upiId", upiIn.getText().toString().trim());
+            body.put("upiName", nameIn.getText().toString().trim());
+            api.post("/api/admin/upi", body);
+            try { flow = api.get("/api/form-flow"); saveFlowLocal(); } catch (Exception ignored) {}
+            ui.post(() -> { toast("UPI save ho gayi hai ✓ Scanner automatic ban gaya hai."); showAdmin(); });
+        }, null, e -> toast(friendly(e))));
+        uc.addView(saveUpi);
+        content.addView(uc);
+
+        // 3. Payment orders
+        JSONArray orders = data.optJSONArray("orders");
+        content.addView(Ui.text(this, "🧾 Payment orders ("
+                + (orders == null ? 0 : orders.length()) + ")", 18, Ui.NAVY, true));
+        if (orders == null || orders.length() == 0) {
+            content.addView(Ui.text(this, "Abhi koi order nahi aaya hai.", 13, Ui.MUT, false));
+        } else for (int i = 0; i < orders.length(); i++) {
+            JSONObject o = orders.optJSONObject(i);
+            if (o == null) continue;
+            LinearLayout oc = Ui.card(this);
+            oc.addView(Ui.text(this, o.optString("name", "Student"), 16, Ui.NAVY, true));
+            oc.addView(Ui.text(this, o.optString("email") + "\n"
+                    + o.optString("course") + " Semester " + o.optInt("semester")
+                    + " · " + o.optString("college"), 13, Ui.MUT, false));
+            JSONArray backs = o.optJSONArray("backPapers");
+            if (backs != null && backs.length() > 0) {
+                StringBuilder sb = new StringBuilder("Back paper: ");
+                for (int j = 0; j < backs.length(); j++)
+                    sb.append(j > 0 ? ", " : "").append(backs.optString(j));
+                oc.addView(Ui.text(this, sb.toString(), 13, Ui.MUT, false));
+            }
+            JSONObject br = o.optJSONObject("breakup");
+            if (br != null) {
+                oc.addView(feeRow("University fee", "₹" + br.optInt("universityFee")));
+                if (br.optInt("xerox") > 0)
+                    oc.addView(feeRow("Xerox (" + br.optInt("printPages") + " page)",
+                            "₹" + br.optInt("xerox")));
+                oc.addView(feeRow("Commission (30%)", "₹" + br.optInt("commission")));
+                oc.addView(feeRow("Kul", "₹" + br.optInt("total")));
+            }
+            oc.addView(feeRow("Haalat", statusHindi(o.optString("status"))));
+            if (o.optLong("paidAt") > 0)
+                oc.addView(feeRow("Paisa dala", fmtDateTime(o.optLong("paidAt"))));
+            if (o.optBoolean("hasScreenshot")) {
+                Button shot = Ui.button(this, "Payment screenshot dekhen", false);
+                shot.setOnClickListener(v -> async(() -> {
+                    byte[] bytes = api.getBytes(
+                            "/api/admin/orders/" + o.optString("accountId") + "/screenshot");
+                    Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    ui.post(() -> {
+                        if (bmp == null) { toast("Screenshot nahi khula."); return; }
+                        ImageView iv = new ImageView(this);
+                        iv.setImageBitmap(bmp);
+                        iv.setAdjustViewBounds(true);
+                        new AlertDialog.Builder(this)
+                                .setTitle("Payment screenshot")
+                                .setView(iv)
+                                .setPositiveButton("Band karen", null)
+                                .show();
+                    });
+                }, null, e -> toast(friendly(e))));
+                oc.addView(shot);
+            }
+            if ("payment_submitted".equals(o.optString("status"))) {
+                Button conf = Ui.button(this, "✓ Paisa mil gaya — confirm karen", true);
+                conf.setOnClickListener(v -> new AlertDialog.Builder(this)
+                        .setTitle("Payment confirm karen?")
+                        .setMessage(o.optString("name") + " ka ₹" + o.optInt("total")
+                                + " mil gaya hai? Confirm karte hi form aage badhega.")
+                        .setPositiveButton("Haan, confirm karen", (dlg, w) -> async(() -> {
+                            api.post("/api/admin/orders/" + o.optString("accountId")
+                                    + "/confirm-payment", new JSONObject());
+                            ui.post(() -> { toast("Payment confirm ho gaya hai ✓"); showAdmin(); });
+                        }, null, e -> toast(friendly(e))))
+                        .setNegativeButton("Nahi", null)
+                        .show());
+                oc.addView(conf);
+            }
+            content.addView(oc);
+        }
+
+        // 4. Checking logs
+        JSONArray logs = data.optJSONArray("logs");
+        content.addView(Ui.text(this, "📜 Checking logs", 18, Ui.NAVY, true));
+        content.addView(Ui.text(this, "Kis time par kya check hua, kya mila, koi error aaya to wo.",
+                13, Ui.MUT, false));
+        if (logs == null || logs.length() == 0) {
+            content.addView(Ui.text(this, "Abhi koi log nahi hai — pehle check ke baad dikhega.",
+                    13, Ui.MUT, false));
+        } else for (int i = 0; i < logs.length(); i++) {
+            JSONObject log = logs.optJSONObject(i);
+            if (log == null) continue;
+            boolean err = "error".equals(log.optString("level"));
+            LinearLayout lc = Ui.card(this);
+            lc.addView(Ui.text(this, fmtDateTime(log.optLong("at")) + " · "
+                    + log.optString("source"), 12, Ui.MUT, true));
+            lc.addView(Ui.text(this, log.optString("message"), 14,
+                    err ? Ui.RED : Ui.INK, false));
+            content.addView(lc);
+        }
     }
 
     @Override protected void onPause() {

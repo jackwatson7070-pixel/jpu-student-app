@@ -14,3 +14,7 @@ services:
       # Create at aistudio.google.com, paste ONLY in Render dashboard env vars.
       - key: GEMINI_API_KEY
         sync: false
+      # Admin email: sirf is email se Google login karne par Admin panel
+      # khulega. Value ONLY Render dashboard env vars me dalen, code me nahi.
+      - key: ADMIN_EMAIL
+        sync: false

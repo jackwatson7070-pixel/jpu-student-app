@@ -3,119 +3,157 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>JPU Student</title>
 <style>
-:root{--blue:#0b3fa8;--blue2:#1559d6;--navy:#0a2472;--bg:#f3f6fd;--card:#fff;--ink:#0d1b3e;--mut:#5b6b8c;--line:#e2e9f7;--ok:#16a34a;--warn:#d97706;--green:#22a35a}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
-header{background:transparent;color:var(--ink);padding:18px 16px 6px;display:flex;gap:12px;align-items:center;max-width:720px;margin:auto}
-header .logo{width:52px;height:52px;background:linear-gradient(145deg,var(--navy),var(--blue2));color:#fff;border-radius:50%;display:grid;place-items:center;font-size:24px;box-shadow:0 4px 14px rgba(11,63,168,.35);flex:none}
-header h1{font-size:21px;margin:0;color:var(--navy)}header p{margin:1px 0 0;font-size:12px;color:var(--mut)}
-.bellbtn{margin-left:auto;position:relative;width:52px;height:52px;border-radius:50%;background:#fff;border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 12px rgba(13,27,62,.08);flex:none}
-.bellbtn svg{width:28px;height:28px}
-.bellbadge{position:absolute;top:-3px;right:-3px;min-width:22px;height:22px;border-radius:11px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;display:none;place-items:center;padding:0 5px;border:2px solid #fff}
+:root{--blue:#2f7dff;--blue2:#22d3ee;--navy:#fff;--bg:#070b24;--card:#2b3054;--ink:#e8ecfa;--mut:#aeb8d8;--line:#454b73;--ok:#4ade80;--warn:#fbbf24;--green:#4ade80;--lime:#a3e635;--cyan:#22d3ee;--amber:#fbbf24;--pink:#f472b6;--purple:#a78bfa}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);padding-bottom:118px;min-height:100vh;
+background:
+ radial-gradient(560px 420px at 4% -4%,rgba(109,40,217,.55),transparent 65%),
+ radial-gradient(520px 460px at 104% 26%,rgba(8,145,178,.5),transparent 65%),
+ radial-gradient(620px 480px at 50% 108%,rgba(190,24,93,.42),transparent 65%),
+ #070b24;background-attachment:fixed}
+a{color:var(--cyan)}
+header{padding:22px 20px 6px;display:flex;gap:14px;align-items:center;max-width:560px;margin:auto}
+header .logo{width:64px;height:64px;background:#2563eb;color:#fff;border-radius:50%;display:grid;place-items:center;font-size:30px;flex:none;border:2px solid rgba(255,255,255,.35)}
+header h1{font-size:24px;margin:0;color:#fff;white-space:nowrap}header p{margin:2px 0 0;font-size:14px;color:var(--mut)}
+.bellbtn{margin-left:auto;position:relative;width:56px;height:56px;border-radius:18px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;flex:none}
+.bellbtn svg{width:34px;height:34px}
+.bellbadge{position:absolute;top:-7px;right:-7px;min-width:24px;height:24px;border-radius:12px;background:#ef4444;color:#fff;font-size:12px;font-weight:800;display:none;place-items:center;padding:0 5px}
 .bellbadge.on{display:grid}
 @keyframes bellshake{0%,100%{transform:rotate(0)}25%{transform:rotate(14deg)}75%{transform:rotate(-14deg)}}
 .bellbtn.fresh svg{animation:bellshake .5s ease 3}
-.remrow{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;cursor:pointer;box-shadow:0 2px 10px rgba(13,27,62,.04)}
+.remrow{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;margin:10px 0;cursor:pointer}
 .remrow .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none}
-.remrow h3{margin:0 0 2px;font-size:16px}.remrow p{margin:0;color:var(--mut);font-size:13px}
-main{padding:8px 16px 16px;max-width:720px;margin:auto}
-.hello{font-size:15px;color:var(--blue);font-weight:600;margin:14px 0 2px}
-.bigq{font-size:27px;font-weight:800;color:var(--navy);margin:0 0 4px}
-.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
-.bigcard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer;box-shadow:0 3px 14px rgba(13,27,62,.06)}
-.bigcard.dark{background:linear-gradient(135deg,var(--navy),var(--blue2));color:#fff;border:0}
-.bigcard .ic{width:56px;height:56px;border-radius:16px;background:#e7eefc;display:grid;place-items:center;font-size:28px;flex:none}
-.bigcard.dark .ic{background:#fff}
-.bigcard h2{margin:0 0 3px;font-size:19px}.bigcard p{margin:0;color:var(--mut);font-size:13px}
-.bigcard.dark p{color:#c9d9fb}
-.pill{display:inline-block;margin-top:10px;background:rgba(255,255,255,.18);color:#fff;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600}
-.pill.light{background:#e7eefc;color:var(--blue)}
-.chev{margin-left:auto;width:32px;height:32px;border-radius:50%;background:#eef3fd;color:var(--blue);display:grid;place-items:center;font-weight:800;flex:none}
-.bigcard.dark .chev{background:rgba(255,255,255,.2);color:#fff}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.folder{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;cursor:pointer;box-shadow:0 3px 12px rgba(13,27,62,.05)}
-.folder .ic{font-size:40px;line-height:1}.folder h3{margin:8px 0 2px;font-size:16px;color:var(--navy)}.folder p{margin:0;color:var(--mut);font-size:12px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
-.chip{flex:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer}
+.remrow h3{margin:0 0 2px;font-size:16px;color:#fff}.remrow p{margin:0;color:var(--mut);font-size:13px}
+main{padding:8px 20px 16px;max-width:560px;margin:auto}
+.hello{font-size:15px;color:var(--cyan);font-weight:600;margin:14px 0 2px}
+.bigq{font-size:30px;font-weight:800;color:#fff;margin:10px 0 4px}
+.sub{color:var(--mut);font-size:15px;margin:0 0 14px}
+.bigcard{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:20px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer}
+.bigcard.dark{background:linear-gradient(120deg,#2b3054,#274b63)}
+.bigcard .ic{width:56px;height:56px;border-radius:16px;background:#232847;display:grid;place-items:center;font-size:28px;flex:none}
+.bigcard h2{margin:0 0 3px;font-size:19px;color:#fff}.bigcard p{margin:0;color:var(--mut);font-size:13px}
+.pill{display:inline-block;background:var(--lime);color:#1a2e05;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:800;letter-spacing:.4px}
+.pill.light{background:#232847;color:var(--cyan)}
+.chev{margin-left:auto;color:var(--mut);font-size:24px;font-weight:800;flex:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.folder{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:16px;cursor:pointer}
+.folder .ic{font-size:40px;line-height:1}.folder h3{margin:8px 0 2px;font-size:16px;color:#fff}.folder p{margin:0;color:var(--mut);font-size:12px}
+.chips{display:flex;gap:10px;padding:4px 0 12px}
+.chip{flex:1;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:28px;padding:14px 8px;font-size:15px;font-weight:700;cursor:pointer}
 .chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
-.subj{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:12px 0;box-shadow:0 3px 14px rgba(13,27,62,.06)}
-.subj .top{display:flex;gap:14px;align-items:center}
-.subj .ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:28px;color:#fff;flex:none}
-.subj h2{margin:0;font-size:19px;color:var(--navy)}.subj p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.subj{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:20px;margin:12px 0;cursor:pointer}
+.subj .top{display:flex;gap:16px;align-items:center}
+.subj .ic{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;font-size:28px;font-weight:800;color:#06281a;flex:none}
+.subj h2{margin:0;font-size:27px;color:#fff}.subj p{margin:2px 0 0;color:var(--mut);font-size:15px}
 .code{font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px;vertical-align:2px}
-.ring{margin-left:auto;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--navy);flex:none}
-.ring i{width:46px;height:46px;background:#fff;border-radius:50%;display:grid;place-items:center;font-style:normal}
-.progress{height:8px;background:#e6ecf8;border-radius:8px;overflow:hidden;margin:14px 0 10px}.progress i{display:block;height:100%;background:var(--blue);border-radius:8px}
-.subj .foot{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px}
-.cont{margin-left:auto;background:var(--blue);color:#fff;border:0;border-radius:20px;padding:9px 20px;font-size:14px;font-weight:700;cursor:pointer}
-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border:0;padding:9px 0 11px;font-size:12px;color:var(--mut);cursor:pointer}
-nav button.on{color:var(--blue);font-weight:700}nav .nic{display:block;font-size:21px}
-nav button.on .nic{filter:none}
-.btn{background:var(--blue);color:#fff;border:0;border-radius:14px;padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer}
-.btn.ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+.progress{height:10px;background:#fff;border-radius:8px;overflow:hidden;margin:16px 0 8px}.progress i{display:block;height:100%;border-radius:8px}
+.subj .foot{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px}
+.cont{margin-left:auto;background:var(--blue);color:#fff;border:0;border-radius:24px;padding:9px 20px;font-size:14px;font-weight:700;cursor:pointer}
+nav{position:fixed;left:20px;right:20px;bottom:18px;max-width:520px;margin:auto;background:rgba(58,63,99,.92);border:1px solid var(--line);border-radius:36px;display:flex;z-index:5;padding:8px;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+nav button{flex:1;background:none;border:0;border-radius:30px;padding:8px 0 10px;font-size:13px;color:var(--mut);cursor:pointer}
+nav button.on{background:var(--blue);color:#fff;font-weight:700}nav .nic{display:block;font-size:22px;line-height:1.15}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:28px;padding:14px 18px;font-size:15px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.green{background:var(--green);color:#06281a}
 .btn:disabled{opacity:.5}
-.fab{position:fixed;right:18px;bottom:100px;width:60px;height:60px;border-radius:50%;background:var(--blue);color:#fff;font-size:30px;border:0;box-shadow:0 8px 20px rgba(11,63,168,.45);cursor:pointer;z-index:6}
-.upbar{display:flex;gap:12px;margin:14px 0}
-.upbar button{flex:1;border:0;border-radius:16px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(13,27,62,.12)}
-.upbar .cam{background:var(--blue);color:#fff}.upbar .gal{background:var(--navy);color:#fff}
-.row{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px;margin:10px 0;display:flex;gap:12px;align-items:center;cursor:pointer;box-shadow:0 2px 10px rgba(13,27,62,.04)}
-.row img{width:52px;height:52px;object-fit:cover;border-radius:10px;background:#e8eefc}
-.row h3{margin:0 0 2px;font-size:15px;color:var(--navy)}.row p{margin:0;color:var(--mut);font-size:12px}
-.play{width:46px;height:46px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:17px;flex:none}
-.play.done{background:var(--green)}
-.tag{display:inline-block;background:#e0eaff;color:var(--blue);border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
-.tag.done{background:#dcfce7;color:var(--ok)}.tag.back{background:#fef3c7;color:var(--warn)}
-input,select,textarea{width:100%;padding:13px;border:1px solid var(--line);border-radius:14px;font-size:15px;margin:6px 0 12px;background:#fff;color:var(--ink)}
+.fab{position:fixed;right:22px;bottom:116px;width:60px;height:60px;border-radius:50%;background:var(--blue);color:#fff;font-size:30px;border:0;box-shadow:0 8px 20px rgba(0,0,0,.5);cursor:pointer;z-index:6}
+.upbar{display:flex;gap:14px;margin:14px 0}
+.upbar button{flex:1;border:0;border-radius:24px;padding:16px 8px;font-size:19px;font-weight:800;cursor:pointer;line-height:1.25}
+.upbar button small{display:block;font-size:14px;font-weight:400;color:rgba(255,255,255,.75)}
+.upbar .cam{background:var(--blue);color:#fff}.upbar .gal{background:var(--card);color:#fff;border:1px solid var(--line)}
+.row{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;margin:10px 0;display:flex;gap:12px;align-items:center;cursor:pointer}
+.row img{width:52px;height:52px;object-fit:cover;border-radius:10px;background:#232847}
+.row h3{margin:0 0 2px;font-size:16px;color:#fff}.row p{margin:0;color:var(--mut);font-size:13px}
+.play{width:68px;height:68px;border-radius:50%;background:#fff;color:var(--blue);display:grid;place-items:center;font-size:26px;flex:none}
+.play.done{background:var(--green);color:#06281a}
+.tag{display:inline-block;background:#232847;color:var(--cyan);border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
+.tag.done{background:#1e3a34;color:var(--ok)}.tag.back{background:#3a2e1a;color:var(--warn)}
+input,select,textarea{width:100%;padding:16px 20px;border:1px solid var(--line);border-radius:28px;font-size:16px;margin:6px 0 12px;background:var(--card);color:#fff}
+input::placeholder{color:var(--mut)}
 label{font-size:13px;font-weight:600;color:var(--mut)}
-.modal{position:fixed;inset:0;background:rgba(10,20,50,.55);display:none;place-items:end center;z-index:20}
-.modal.open{display:grid}.sheet{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px}
-.banner{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:16px;padding:13px;margin:12px 0;font-size:14px}
-video{width:100%;border-radius:16px;background:#000}
-.mut{color:var(--mut);font-size:13px}.hidden{display:none}
-.viewer img{width:100%;border-radius:12px;transition:transform .2s}
+.modal{position:fixed;inset:0;background:rgba(3,6,24,.66);display:none;place-items:end center;z-index:20}
+.modal.open{display:grid}.sheet{background:#1c2145;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:32px 32px 0 0;padding:20px;border:1px solid var(--line)}
+.sheet .handle{width:56px;height:6px;border-radius:4px;background:#fff;margin:0 auto 16px}
+.banner{background:#3a2e1a;border:1px solid #6b5518;color:#fde68a;border-radius:20px;padding:14px;margin:12px 0;font-size:14px}
+video{width:100%;border-radius:20px;background:#000}
+.mut{color:var(--mut);font-size:14px}.hidden{display:none}
+.viewer img{width:100%;border-radius:16px;transition:transform .2s}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-.kv b{text-align:right;word-break:break-all}
+.kv b{text-align:right;word-break:break-all;color:#fff}
 .copyrow{display:flex;gap:8px;align-items:center}.copyrow input{margin:6px 0}
-h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
-.pagetitle{font-size:26px;font-weight:800;color:var(--navy);margin:10px 0 2px}
-
-.ob{position:fixed;inset:0;background:var(--bg);z-index:50;overflow:auto;padding:20px 16px 40px}
-.obin{max-width:560px;margin:auto}
-.obprog{display:flex;gap:6px;margin:16px 0}.obprog i{flex:1;height:6px;border-radius:6px;background:#dbe5f7}.obprog i.on{background:var(--blue)}
-.obopt{background:#fff;border:2px solid var(--line);border-radius:18px;padding:18px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer;font-size:17px;font-weight:700;color:var(--navy)}
-.obopt.sel{border-color:var(--blue);background:#eaf1ff}
-.obopt .ic{width:52px;height:52px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:26px;flex:none}
+h2.sec{font-size:20px;margin:18px 0 8px;color:#fff}
+.pagetitle{font-size:28px;font-weight:800;color:#fff;margin:10px 0 2px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:20px;cursor:pointer}
+.tile .dot{width:46px;height:46px;border-radius:50%;margin-bottom:16px}
+.tile h3{margin:0 0 4px;font-size:21px;color:#fff}.tile p{margin:0;color:var(--mut);font-size:14px}
+.classcard{background:linear-gradient(120deg,#2b3054,#274b63);border:1px solid var(--line);border-radius:28px;padding:20px;margin:12px 0;cursor:pointer}
+.folderrow{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:18px;margin:12px 0;display:flex;gap:16px;align-items:center;cursor:pointer}
+.folderrow .fic{width:74px;height:74px;border-radius:20px;display:grid;place-items:center;font-size:34px;flex:none}
+.folderrow h3{margin:0 0 3px;font-size:23px;color:#fff}.folderrow p{margin:0;color:var(--mut);font-size:15px}
+.loginwrap{max-width:460px;margin:auto;padding:44px 4px 20px;text-align:center}
+.loginwrap .biglogo{width:120px;height:120px;background:#2563eb;border:2px solid rgba(255,255,255,.4);border-radius:50%;display:grid;place-items:center;font-size:56px;margin:0 auto 20px}
+.loginwrap h1{font-size:38px;color:#fff;margin:0}
+.loginwrap .tagline{color:var(--cyan);font-weight:700;font-size:17px;margin:4px 0 26px}
+.loginwrap .lead{text-align:left;color:var(--mut);font-size:17px;line-height:1.45;margin:0 6px 22px}
+.logincard{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:22px;text-align:left}
+.logincard h2{color:#fff;font-size:24px;margin:0 0 6px}
+.gbtn{width:100%;background:#fff;color:#0d1b3e;border:0;border-radius:32px;padding:18px;font-size:17px;font-weight:800;cursor:pointer;margin-top:14px}
+.gbtn .g{color:#4285f4;font-size:20px}
+.skiplink{color:var(--mut);font-weight:700;font-size:17px;margin:26px 0;cursor:pointer;background:none;border:0}
+.acctrow{display:flex;gap:14px;align-items:center;background:#2e3560;border:1.5px solid #fff;border-radius:24px;padding:14px 16px;margin:12px 0;cursor:pointer;text-align:left}
+.acctrow .av{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;color:#06202b;flex:none}
+.acctrow h3{margin:0;color:#fff;font-size:19px}.acctrow p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.paycard{background:linear-gradient(120deg,#2b3054,#274b63);border:1px solid var(--line);border-radius:28px;padding:20px;margin:14px 0}
+.feerow{display:flex;justify-content:space-between;gap:12px;padding:12px 0;font-size:17px;color:var(--mut)}
+.feerow b{color:#fff}
+.feerow.total{border-top:1px solid var(--mut);margin-top:8px;padding-top:16px;color:#fff;font-weight:800;font-size:22px}
+.feerow.total b{color:var(--lime);font-size:32px}
+.scanwrap{text-align:center;margin:20px 0}
+.scanbox{display:inline-block;border:1px solid var(--line);border-radius:28px;padding:20px;background:var(--card);position:relative}
+.scanbox img{max-width:230px;width:100%;border-radius:16px;background:#fff}
+.dlbtn{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:19px;text-decoration:none;border:2px solid #fff}
+.biggreen{width:100%;background:var(--green);color:#06281a;border:0;border-radius:34px;padding:20px;font-size:19px;font-weight:800;cursor:pointer;margin:14px 0}
+.ob{position:fixed;inset:0;z-index:50;overflow:auto;padding:20px 16px 40px;background:
+ radial-gradient(560px 420px at 4% -4%,rgba(109,40,217,.55),transparent 65%),
+ radial-gradient(520px 460px at 104% 26%,rgba(8,145,178,.5),transparent 65%),
+ radial-gradient(620px 480px at 50% 108%,rgba(190,24,93,.42),transparent 65%),#070b24}
+.obin{max-width:520px;margin:auto}
+.obprog{display:flex;gap:6px;margin:16px 0}.obprog i{flex:1;height:6px;border-radius:6px;background:#2b3054}.obprog i.on{background:var(--blue)}
+.obopt{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:18px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer;font-size:17px;font-weight:700;color:#fff}
+.obopt.sel{border-color:var(--blue);background:#2e3560}
+.obopt .ic{width:52px;height:52px;border-radius:14px;background:#232847;display:grid;place-items:center;font-size:26px;flex:none}
 .obgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .obgrid .obopt{justify-content:center;padding:22px 10px}
-.obnav{display:flex;gap:12px;margin-top:20px}.obnav .btn{flex:1;padding:15px}
-.steps{margin:12px 0}.step{display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border:1px solid var(--line);border-radius:14px;margin:8px 0;background:#fff}
-.step .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;background:#e7eefc;color:var(--blue)}
-.step.done .dot{background:var(--green);color:#fff}.step.now{border-color:var(--blue);background:#eaf1ff}.step.now .dot{background:var(--blue);color:#fff}
-.step h3{margin:2px 0;font-size:15px}.step p{margin:0;color:var(--mut);font-size:13px}
-.feerow{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.obnav{display:flex;gap:12px;margin-top:20px}.obnav .btn{flex:1;padding:16px}
+.steps{margin:12px 0}.step{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:20px;margin:8px 0;background:var(--card)}
+.step .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;background:#232847;color:var(--cyan)}
+.step.done .dot{background:var(--green);color:#06281a}.step.now{border-color:var(--blue)}.step.now .dot{background:var(--blue);color:#fff}
+.step h3{margin:2px 0;font-size:15px;color:#fff}.step p{margin:0;color:var(--mut);font-size:13px}
 .collist{max-height:46vh;overflow:auto}
-.collist .row{margin:8px 0}.collist .row.sel{border-color:var(--blue);background:#eaf1ff}
-.centerpop{position:fixed;inset:0;background:rgba(10,20,50,.55);display:none;place-items:center;z-index:60;padding:18px}
+.collist .row{margin:8px 0}.collist .row.sel{border-color:var(--blue);background:#2e3560}
+.centerpop{position:fixed;inset:0;background:rgba(3,6,24,.66);display:none;place-items:center;z-index:60;padding:18px}
 .centerpop.open{display:grid}
-.popcard{background:#fff;border-radius:22px;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:0 18px 50px rgba(10,20,50,.35);text-align:center}
-.popcard .popic{width:58px;height:58px;border-radius:50%;background:#e7eefc;display:grid;place-items:center;font-size:28px;margin:0 auto 10px}
-.popcard h2{margin:4px 0 8px;color:var(--navy);font-size:19px}
-.popcard p{color:var(--ink);font-size:15px;line-height:1.55;margin:6px 0}
-.popbtns{display:flex;gap:10px;margin-top:16px}.popbtns .btn{flex:1;padding:14px 8px}
-.scanbox{border:2px dashed var(--line);border-radius:16px;padding:18px;margin:12px 0;background:#f8faff}
-.scanbox img{max-width:240px;width:100%;border-radius:12px}
+.popcard{background:linear-gradient(160deg,#3a4066,#232847);border:1px solid var(--line);border-radius:32px;max-width:430px;width:100%;max-height:92vh;overflow:auto;padding:26px;box-shadow:0 18px 50px rgba(0,0,0,.5);text-align:center}
+.popcard .popic{width:76px;height:76px;border-radius:50%;background:var(--amber);color:#1a1207;display:grid;place-items:center;font-size:38px;font-weight:800;margin:0 auto 16px}
+.popcard h2{margin:4px 0 10px;color:#fff;font-size:23px}
+.popcard p{color:var(--mut);font-size:16px;line-height:1.5;margin:6px 0;text-align:left}
+.popcard p b{color:#fff}
+.popbtns{display:flex;gap:12px;margin-top:18px}.popbtns .btn{flex:1;padding:16px 8px;border-radius:30px;font-size:17px}
+.logrow{background:#1c2145;border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin:8px 0;font-size:13px}
+.logrow.err{border-color:#7f1d3a;color:#fda4af}
 </style></head><body>
-<header><div class="logo">🎓</div><div><h1>JPU Student</h1><p>Jai Prakash University<br>Padhai · Course · Documents</p></div>
+<header id="hdr"><div class="logo">🎓</div><div style="min-width:0"><h1 id="hTitle">JPU Student</h1><p id="hSub">Padhai · Course · Documents</p></div>
 <button class="bellbtn" id="bellBtn" title="Reminder — kya-kya karna hai" onclick="openReminders()" aria-label="Reminder">
 <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="5" width="18" height="16" rx="3" fill="#ffffff" stroke="#0b3fa8" stroke-width="1.6"/><path d="M3 9.5h18" stroke="#0b3fa8" stroke-width="1.6"/><path d="M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v1.5H3V8Z" fill="#dc2626"/><rect x="7" y="2.8" width="2.4" height="4.4" rx="1.2" fill="#0b3fa8"/><rect x="14.6" y="2.8" width="2.4" height="4.4" rx="1.2" fill="#0b3fa8"/><circle cx="7.5" cy="13" r="1.3" fill="#f59e0b"/><circle cx="12" cy="13" r="1.3" fill="#0b6fd6"/><circle cx="16.5" cy="13" r="1.3" fill="#dbe5f7"/><circle cx="7.5" cy="17" r="1.3" fill="#dbe5f7"/><circle cx="12" cy="17" r="1.3" fill="#dc2626"/><circle cx="16.5" cy="17" r="1.3" fill="#dbe5f7"/></svg>
 <span class="bellbadge" id="bellBadge">0</span></button></header>
 <main id="app"></main>
 <div id="onboard"></div>
 <button class="fab hidden" id="fab" title="Document upload karen">+</button>
-<nav>
- <button data-tab="home" class="on"><span class="nic">🏠</span>Home</button>
- <button data-tab="course"><span class="nic">📚</span>Course</button>
- <button data-tab="docs"><span class="nic">🗂️</span>Documents</button>
+<nav id="mainNav">
+ <button data-tab="home" class="on"><span class="nic">⌂</span>Home</button>
+ <button data-tab="course"><span class="nic">▦</span>Course</button>
+ <button data-tab="docs"><span class="nic">🗂</span>Documents</button>
 </nav>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div class="centerpop" id="centerPop"><div class="popcard" id="popCard"></div></div>
@@ -126,6 +164,9 @@ h2.sec{font-size:19px;margin:18px 0 8px;color:var(--navy)}
 <script>
 const $=s=>document.querySelector(s), app=$('#app');
 let tab='home', course=null, docs=[], profile={}, folder=null, subject=null, slipSemester=null, watch=null, flow=null;
+let isAdmin=false, googleEmail='', googleName='', googleLinked=false, screen='main';
+const curSem=()=>{const n=+profile.semester||1;return n>=1&&n<=8?n:1};
+const firstName=()=>((profile.name||googleName||'Student').trim().split(/\s+/)[0]||'Student');
 // PIN nahi hai: browser ka apna account token (Google login app se judta hai)
 const TOKEN=()=>{let t=localStorage.getItem('accountToken')||'';
   if(t.length<32){t=[...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -267,6 +308,42 @@ async function obNext(edit){
   alert('Profile save ho gayi ✓\n'+profile.course+' • Semester '+profile.semester+'\n'+profile.college);
 }
 
+function setChrome(show,title,sub){
+  document.querySelector('#hdr').style.display=show?'flex':'none';
+  document.querySelector('#mainNav').style.display=show?'flex':'none';
+  if(title)$('#hTitle').textContent=title;
+  if(sub!=null)$('#hSub').textContent=sub;
+}
+function loginView(){
+  screen='login';setChrome(false);
+  app.innerHTML=`<div class="loginwrap">
+   <div class="biglogo">🎓</div>
+   <h1>JPU Student</h1>
+   <p class="tagline">Padhai · Course · Documents</p>
+   <p class="lead">Sir, aapka saara kaam ek hi app me — documents, lectures aur exam form ka reminder.</p>
+   <div class="logincard"><h2>Login karen</h2>
+    <p class="mut" style="margin:0">Google account se login karne par aapka data usi account se bandh jayega.</p>
+    <button class="gbtn" onclick="accountSheet()"><span class="g">G</span> Google se login karen</button>
+   </div>
+   <button class="skiplink" onclick="localStorage.setItem('loginSkip','1');screen='main';render();if(!profileDone())startOnboard(false)">Abhi bina login ke chalen &nbsp;&gt;</button>
+   <p class="mut">Jai Prakash University, Chapra</p>
+  </div>`;
+}
+function accountSheet(){
+  const name=profile.name||googleName||'';
+  const masked=googleEmail?(googleEmail.length>6?googleEmail.slice(0,4)+' •••'+googleEmail.slice(googleEmail.indexOf('@')):googleEmail):'';
+  openSheet(`<div class="handle"></div>
+   <h2 style="color:#fff;font-size:26px;margin:0 0 4px">Account chunen</h2>
+   <p class="mut" style="margin:0 0 8px">JPU Student me aage badhne ke liye</p>
+   ${name||googleEmail?`<div class="acctrow" onclick="googleLoginWeb()">
+     <div class="av" style="background:var(--cyan)">${esc((name||googleEmail).slice(0,1).toUpperCase())}</div>
+     <div><h3>${esc(name||'Google account')}</h3>${masked?`<p>${esc(masked)}</p>`:''}</div></div>`:''}
+   <button class="btn ghost" style="width:100%;padding:18px;border-radius:24px;font-size:17px" onclick="googleLoginWeb()">+ &nbsp;Dusra account joden</button>
+   <p class="mut" style="margin-top:18px">Aapka data aapke Google account me surakshit rahega</p>`);
+}
+function googleLoginWeb(){
+  location.href='/auth/google/start?code='+encodeURIComponent(TOKEN());
+}
 async function load(){
   course=await (await fetch('/course.json')).json();
   try{docs=(await api('/api/documents')).documents}catch{docs=[]}
@@ -282,10 +359,14 @@ async function load(){
     if(union.length)profile.backPapers=union;
     if(union.length!==sb.length||consentChanged)try{profile=await api('/api/profile',{method:'PUT',body:profile})}catch{}}catch{}
   try{flow=await api('/api/form-flow')}catch{flow=null}
+  try{const me=await api('/api/auth/me');isAdmin=!!me.isAdmin;
+    googleEmail=me.email||'';googleName=me.name||'';googleLinked=!!me.googleLinked}catch{}
   await restoreFromPhone();
+  if(!googleLinked&&!localStorage.getItem('loginSkip')){loginView();loadWatch();return}
   render();
   if(!profileDone())startOnboard(false);
   loadWatch();
+  checkUpiReturn();
 }
 function backPapers(){const out=[];docs.forEach(d=>{if(d.docType!=='Marksheet')return;(d.backPapers||[]).forEach(b=>{if(!out.some(o=>o.paper.toLowerCase()===String(b).toLowerCase()&&o.sem===d.semester))out.push({sem:d.semester,paper:b})})});
   (profile.backPapers||[]).forEach(b=>{if(!out.some(o=>o.paper.toLowerCase()===String(b.paper).toLowerCase()&&o.sem===b.semester))out.push({sem:b.semester,paper:b.paper})});return out}
@@ -344,8 +425,8 @@ function openReminders(){
 async function loadWatch(){
   try{watch=await api('/api/watch')}catch{watch=null}
   updateBell();
-  if(tab==='home')render();
-  maybeLinkPopup();
+  if(screen==='main'&&tab==='home')render();
+  if(screen==='main')maybeLinkPopup();
 }
 /* ---- Beech screen wala formal popup ---- */
 function showCenterPop(html){$('#popCard').innerHTML=html;$('#centerPop').classList.add('open')}
@@ -442,35 +523,77 @@ async function printChoice(wanted){
   catch(e){alert('Nahi hua: '+e.message)}
 }
 /* ---- Payment screen: fee + 30% service, scanner ---- */
+function scannerBoxHtml(total){
+  if(flow?.scannerDataUrl)return `<div class="scanwrap"><div class="scanbox">
+    <img src="${flow.scannerDataUrl}" alt="Payment scanner">
+    <a class="dlbtn" href="${flow.scannerDataUrl}" download="jpu-payment-scanner.png" title="Scanner photo download karen" aria-label="Scanner download">⬇</a>
+    <p class="mut" style="margin:12px 0 0">Scanner scan karke ₹${total} bhej dijiye</p>
+    ${flow.upiId?`<p class="mut" style="margin:4px 0 0">UPI ID: <b style="color:#fff">${esc(flow.upiId)}</b></p>`:''}
+    </div></div>
+    ${flow.upiUri?`<a href="${esc(flow.upiUri)}" onclick="markUpiReturn()" style="text-decoration:none">
+      <button class="btn" style="width:100%;padding:18px;border-radius:30px;font-size:17px">📱 UPI app se paisa bhejen (₹${total})</button></a>
+      <p class="mut" style="text-align:center">Phone ke UPI/payment app khulenge, amount aur UPI ID pehle se bhara milega.</p>`:''}`;
+  return `<div class="scanwrap"><div class="scanbox">
+    <div style="font-size:52px">▦</div>
+    <p style="color:#fff;font-weight:700;margin:8px 0 4px">Scanner yahan lagega</p>
+    <p class="mut" style="margin:0">Admin apni UPI ID dalega to scanner khud ban jayega.<br>Tab tak paisa mat dalen — jhootha scanner nahi dikhaya jayega.</p>
+    </div></div>`;
+}
+function markUpiReturn(){try{sessionStorage.setItem('upiReturn','1')}catch{}}
+function checkUpiReturn(){
+  let waiting=false;try{waiting=sessionStorage.getItem('upiReturn')==='1'}catch{}
+  if(!waiting)return;
+  try{sessionStorage.removeItem('upiReturn')}catch{}
+  if(!flow||!['payment_due','payment_submitted'].includes(flow.status)){formPrep();return}
+  showCenterPop(`<div class="popic">💰</div>
+   <h2>Kya aapne paisa daal diya hai?</h2>
+   <p>Sach ye hai: bina payment gateway ke app khud pakka nahi jaan sakta ki payment ho gaya. Isliye yahan confirm karen, ho sake to screenshot bhi laga den.</p>
+   <p>Admin paisa dekhkar confirm karega, tab form aage badhega.</p>
+   <label style="text-align:left;display:block">Payment ka screenshot (ho to dalen)</label>
+   <input type="file" id="payShotRet" accept="image/*,application/pdf">
+   <div class="popbtns">
+     <button class="btn green" onclick="flowPaidReturn()">✓ Maine paisa daal diya hai</button>
+     <button class="btn ghost" onclick="closeCenterPop();paymentSheet()">Abhi nahi dala</button>
+   </div>`);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')checkUpiReturn();
+});
+async function flowPaidReturn(){
+  const screenshotDataUrl=await fileToDataUrl($('#payShotRet'));
+  try{flow=await api('/api/form-flow/payment',{method:'POST',body:{screenshotDataUrl}});
+    saveFlowLocal();closeCenterPop();updateBell();formPrep();
+    alert('Dhanyavaad Sir ✓ Paisa confirm ho raha hai. Admin confirm karega, tab form bhara jayega.')}
+  catch(e){alert('Nahi hua: '+e.message)}
+}
 function paymentSheet(){
+  closeCenterPop();closeSheet();
+  screen='payment';setChrome(false);
   const fee=flow?.examFee??600, svc=flow?.serviceCharge??Math.round(fee*0.30),
     xerox=flow?.xeroxCharge??0, pages=flow?.printPages||4,
     rate=flow?.printRatePerPage||5, printWanted=!!flow?.printWanted,
     total=flow?.total??(fee+svc+xerox);
-  showCenterPop(`<div class="popic">💰</div>
-  <h2>Sir, paisa dalna hai</h2>
-  <p>Form main bhar dunga. Pehle kul paisa scanner par bhej dijiye:</p>
-  <div style="text-align:left">
-  <div class="feerow"><span>(a) University ko jaane wala paisa (fee)</span><b>₹${fee}</b></div>
-  ${printWanted?`<div class="feerow"><span>(b) Xerox wale ka paisa (${pages} page × ₹${rate})</span><b>₹${xerox}</b></div>`:''}
-  <div class="feerow"><span>(${printWanted?'c':'b'}) Hamara commission (fee ka 30%)</span><b>₹${svc}</b></div>
-  <div class="feerow"><span><b>Kul dalna hai</b></span><b>₹${total}</b></div></div>
-  ${printWanted?'':'<p class="mut">Print nahi chahiye, isliye xerox ka paisa nahi joda gaya hai.</p>'}
-  ${flow?.scannerDataUrl
-    ?`<div class="scanbox"><img src="${flow.scannerDataUrl}" alt="Payment scanner"><p class="mut">Scanner scan karke ₹${total} bhej dijiye</p></div>`
-    :`<div class="scanbox"><div style="font-size:40px">▦</div>
-      <p><b>Scanner jald lagega</b></p>
-      <p class="mut">Sir, apni QR photo bhej dijiye — scanner yahin lag jayega. Tab tak paisa mat dalen, jhootha scanner nahi dikhaya jayega.</p></div>`}
-  <label style="text-align:left;display:block">Scanner ki QR photo lagayen (admin)</label>
-  <input type="file" id="scannerFile" accept="image/*">
-  <button class="btn ghost" style="width:100%" onclick="uploadScanner()">Scanner lagayen</button>
-  <label style="text-align:left;display:block;margin-top:10px">Payment ka screenshot (ho to dalen)</label>
-  <input type="file" id="payShotPop" accept="image/*,application/pdf">
-  <div class="popbtns">
-    <button class="btn" onclick="flowPaidPop()">✓ Maine paisa daal diya</button>
-    <button class="btn ghost" onclick="closeCenterPop()">Baad me</button>
+  app.innerHTML=`
+  <div style="display:flex;gap:16px;align-items:center">
+    <button class="btn ghost" style="border:0;background:none;font-size:30px;padding:4px 8px" onclick="tab='home';render()" aria-label="Peeche">&lt;</button>
+    <h2 style="color:#fff;font-size:32px;margin:0">Payment</h2>
   </div>
-  <p class="mut">Paisa confirm hote hi aapki saved details se form bhara jayega. Login OTP / captcha aaye to wo aapka lagega.</p>`);
+  <p class="mut" style="font-size:17px;margin:10px 2px 0">Sir, form bharne ke liye kul itna lagega:</p>
+  <div class="paycard">
+    <div class="feerow"><span>University fee</span><b>₹${fee}</b></div>
+    ${printWanted?`<div class="feerow"><span>Xerox print (${pages} page × ₹${rate})</span><b>₹${xerox}</b></div>`:''}
+    <div class="feerow"><span>Hamari service (30%)</span><b>₹${svc}</b></div>
+    <div class="feerow total"><span>Kul</span><b>₹${total}</b></div>
+    ${printWanted?`<p class="mut" style="margin:8px 0 0">Print na chahiye to kul ₹${fee+svc} lagega.</p>`
+      :'<p class="mut" style="margin:8px 0 0">Print nahi chahiye, isliye xerox ka paisa nahi joda gaya hai.</p>'}
+  </div>
+  ${scannerBoxHtml(total)}
+  <label>Payment ka screenshot (ho to dalen)</label>
+  <input type="file" id="payShotPop" accept="image/*,application/pdf">
+  <button class="biggreen" onclick="flowPaidPop()">Maine paisa daal diya</button>
+  <p class="mut" style="text-align:center">Paisa dalne ke baad yahan confirm karen. Admin confirm karega, tab form aage badhega.</p>
+  <button class="btn ghost" style="width:100%" onclick="formPrep()">Form ki poori details dekhen</button>`;
+  window.scrollTo(0,0);
 }
 async function uploadScanner(){
   const dataUrl=await fileToDataUrl($('#scannerFile'));
@@ -483,20 +606,20 @@ async function flowPaidPop(){
   const screenshotDataUrl=await fileToDataUrl($('#payShotPop'));
   try{flow=await api('/api/form-flow/payment',{method:'POST',body:{screenshotDataUrl}});
     saveFlowLocal();closeCenterPop();updateBell();
-    alert('Dhanyavaad Sir ✓ Paisa confirm ho raha hai. Confirm hote hi form bhara jayega.');render()}
+    alert('Dhanyavaad Sir ✓ Paisa confirm ho raha hai. Admin confirm karega, tab form bhara jayega.');formPrep()}
   catch(e){alert('Nahi hua: '+e.message)}
 }
 /* ---- Fail pata chalte hi formal permission popup ---- */
 function showFailPopup(labels,sem){
   window._failLabels=labels;window._failSem=sem;
   const list=labels.join(', ');
-  showCenterPop(`<div class="popic">📝</div>
+  showCenterPop(`<div class="popic">!</div>
   <h2>Sir, ek zaroori baat</h2>
-  <p>Sir, aap <b>${esc(list)}</b> me fail hain. Aapko iska exam form dobara bharna padega.</p>
-  <p>Kya aap mujhe permission dete hain ki jab exam form ka link aaye, main aapko reminder kar dun?</p>
+  <p>Aap <b>${esc(list)}</b> me fail hain. Aapko iska exam form dobara bharna padega.</p>
+  <p style="color:#fff">Kya aap permission dete hain ki link aate hi main aapko reminder kar dun?</p>
   <div class="popbtns">
-    <button class="btn" onclick="failConsent(true)">Yes</button>
     <button class="btn ghost" onclick="failConsent(false)">No</button>
+    <button class="btn green" onclick="failConsent(true)">Yes</button>
   </div>`);
 }
 async function failConsent(granted){
@@ -518,64 +641,86 @@ async function ackWatch(){try{await api('/api/watch/ack',{method:'POST',body:{}}
 function fmtTime(t){return t?new Date(t).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'abhi nahi'}
 
 function render(){
+  screen='main';
   updateBell();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  $('#fab').classList.toggle('hidden',tab!=='docs');
+  $('#fab').classList.add('hidden');
+  if(tab==='home')setChrome(true,'Namaste, '+firstName(),
+    (profile.course||'B.Sc')+' · Semester '+curSem()+(profile.college?' · '+profile.college:''));
+  else if(tab==='course')setChrome(true,'Course','Semester '+curSem()+' · '+(profile.course||'B.Sc'));
+  else setChrome(true,'Documents','Sab save, sab surakshit');
   if(tab==='home')return home(); if(tab==='course')return courseView(); docsView();
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;folder=null;subject=null;render()});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;folder=null;subject=null;closeSheet();render()});
 $('#fab').onclick=uploadChoice;
 function uploadChoice(){openSheet(`<h2 class="sec">Document dalen</h2><p class="mut">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega. Pehchan na ho to sirf kam detail maangi jayegi.</p><div class="upbar"><button class="cam" onclick="closeSheet();document.querySelector('#camPick').click()">📷 Photo khincho</button><button class="gal" onclick="closeSheet();document.querySelector('#filePick').click()">🖼️ Gallery se chunen</button></div><button class="btn ghost" onclick="closeSheet()">Band karen</button>`)}
 $('#camPick').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)handleFile(f)};
 
 function home(){
   const p=prog(), done=course.lectures.filter(l=>p[l.id]?.done).length;
-  const backs=backPapers();
+  const pct=course.lectures.length?Math.round(done/course.lectures.length*100):0;
   const next=course.lectures.find(l=>!p[l.id]?.done);
+  const topic=next?(next.unit.includes('·')?next.unit.split('·').slice(1).join('·').trim():next.unit):'';
   app.innerHTML=`
-  <p class="hello">Namaste, Student 👋</p>
-  <h2 class="bigq">Kya padhna hai aaj?</h2>
-  <p class="sub">Course aur saare documents ek jagah.</p>
-  ${profileDone()?`<div class="row" onclick="window._obEdit=true;startOnboard(true)"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:24px">🎓</div>
-    <div style="flex:1"><h3>${esc(profile.course)} • Semester ${profile.semester}</h3><p>${esc(profile.college)}</p></div>
-    <span class="tag">Badlo ✏️</span></div>`:''}
-  <div class="row" onclick="meriDetails()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7f6ec;display:grid;place-items:center;font-size:24px">🪪</div>
-    <div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+(esc(profile.rollNumber||'—')):'Document dalen, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
-  <div class="bigcard dark" onclick="tab='course';render()"><div class="ic">📖</div><div>
-    <h2>Course</h2><p>Botany MJC-1, Physics MIC-1 lectures</p>
-    <span class="pill">▶ ${course.lectures.length} Lectures Available</span></div><div class="chev">›</div></div>
-  <div class="bigcard" onclick="tab='docs';render()"><div class="ic">🗂️</div><div>
-    <h2>Mere Documents</h2><p>Semester 1–8 documents</p>
-    <span class="pill light">📁 ${docs.length} Files</span></div><div class="chev">›</div></div>
-  <h2 class="sec">Aaj ki Class</h2>
-  ${next?`<div class="row" onclick="tab='course';subject='${next.subject}';playLecture('${next.id}')">
-    <div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7f6ec;display:grid;place-items:center;font-size:24px">${next.subject.startsWith('Botany')?'🌿':'⚛️'}</div>
-    <div style="flex:1"><h3>${next.subject}</h3><p>Lecture ${next.n}: ${esc(next.title)} · ${fmtDur(next.durationSec)} min</p></div>
-    <button class="btn" style="border-radius:20px">Padho ›</button></div>`
-  :'<div class="row"><div style="flex:1"><h3>Sab lectures complete 🎉</h3><p>Revision ke liye Course kholen</p></div></div>'}
-  <div class="row" onclick="examHelper()"><div class="ic" style="width:48px;height:48px;border-radius:14px;background:#e7eefc;display:grid;place-items:center;font-size:24px">🎓</div>
-    <div style="flex:1"><h3>Semester 1 Active</h3><p>${done}/${course.lectures.length} lectures complete · Exam Form Helper</p>
-    <div class="progress"><i style="width:${course.lectures.length?done/course.lectures.length*100:0}%"></i></div></div><div class="chev">›</div></div>`;
+  <h2 class="bigq">Aaj kya karna hai?</h2>
+  <div class="classcard" onclick="${next?`tab='course';subject='${next.subject}';playLecture('${next.id}')`:"tab='course';render()"}">
+    <span class="pill">COURSE</span>
+    <div style="display:flex;gap:14px;align-items:center;margin-top:14px">
+      <div style="flex:1;min-width:0">
+        <h2 style="color:#fff;font-size:27px;margin:0">${next?esc(next.subject.split(' ')[0]+' — '+topic):'Saare lectures complete 🎉'}</h2>
+        <p class="mut" style="margin:4px 0 0">${next?'Lecture '+next.n+' · '+Math.max(1,Math.round(next.durationSec/60))+' minute':'Revision ke liye Course kholen'}</p>
+        <div class="progress" style="max-width:300px"><i style="width:${pct}%;background:var(--cyan)"></i></div>
+      </div>
+      <div class="play">▶</div>
+    </div>
+  </div>
+  <div class="tiles">
+    <div class="tile" onclick="tab='docs';folder=null;render()"><div class="dot" style="background:var(--cyan)"></div>
+      <h3>Documents</h3><p>${docs.length} save hain</p></div>
+    <div class="tile" onclick="examHelper()"><div class="dot" style="background:var(--amber)"></div>
+      <h3>Exam form</h3><p>Link aate hi batayenge</p></div>
+  </div>
+  <div class="bigcard" style="display:block" onclick="tab='course';subject=null;render()">
+    <p style="font-weight:700">Semester 1 progress</p>
+    <h2 style="font-size:27px;margin-top:4px">${pct}% &nbsp;complete</h2>
+    <div class="progress"><i style="width:${pct}%;background:var(--lime)"></i></div>
+  </div>
+  <p class="mut" style="margin:16px 2px">Bas itna hi — baaki sab apne section me hai.</p>
+  ${profileDone()?`<div class="row" onclick="window._obEdit=true;startOnboard(true)"><div style="flex:1"><h3>${esc(profile.course)} • Semester ${profile.semester}</h3><p>${esc(profile.college)} · Badalne ke liye dabayen</p></div><span class="tag">Badlo ✏️</span></div>`:''}
+  <div class="row" onclick="meriDetails()"><div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+esc(profile.rollNumber||'—'):'Document dalen, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
+  <div class="row" onclick="${googleLinked?'logoutWeb()':'accountSheet()'}"><div style="flex:1">
+    <h3>${googleLinked?'Google account bandha hai':'Google login joden'}</h3>
+    <p>${googleLinked?esc(googleEmail)+' · Logout ke liye dabayen':'Login jodne se data aapke Google account se bandh jayega'}</p></div><div class="chev">›</div></div>
+  ${isAdmin?`<div class="row" onclick="adminView()"><div style="flex:1"><h3>🛠️ Admin Panel</h3>
+    <p>Website checking, logs, UPI scanner aur payment orders</p></div><div class="chev">›</div></div>`:''}`;
+}
+function logoutWeb(){
+  if(!confirm('Logout karen? Aapki profile aur documents Google account me surakshit rahenge.'))return;
+  localStorage.removeItem('accountToken');localStorage.removeItem('loginSkip');
+  location.reload();
 }
 
 function courseView(){
   const p=prog();
   if(!subject){
-    app.innerHTML=`<h2 class="pagetitle">Course</h2><p class="sub">Botany + Physics · Semester 1</p>
-    ${(profile.course&&profile.course!=='B.Sc')||(profile.semester&&+profile.semester!==1)?`<div class="banner">📚 Aap <b>${esc(profile.course||'')}</b> Semester <b>${profile.semester||''}</b> me hain. Uske lectures jald aayenge — abhi sirf B.Sc Semester 1 (Botany + Physics) ke lectures hain, wo neeche dekh sakte hain.</div>`:''}
-    <div class="chips">${[1,2,3,4,5,6,7,8].map(n=>`<button class="chip ${n===1?'on':''}" ${n>1?'onclick="alert(\'Semester '+n+' ka course baad me aayega\')"':''}>Semester ${n}</button>`).join('')}</div>`
+    const cur=curSem();
+    const next=course.lectures.find(l=>!p[l.id]?.done);
+    app.innerHTML=`
+        <div class="chips">${Array.from({length:cur},(_,i)=>i+1).map(n=>`<button class="chip ${n===cur?'on':''}" ${n!==1?`onclick="alert('Semester ${n} ka course baad me aayega')"`:''}>Sem ${n}</button>`).join('')}</div>`
     +course.subjects.map(s=>{
       const ls=course.lectures.filter(l=>l.subject===s), d=ls.filter(l=>p[l.id]?.done).length;
       const pct=ls.length?Math.round(d/ls.length*100):0, bot=s.startsWith('Botany');
-      const col=bot?'var(--green)':'var(--blue)';
-      return `<div class="subj"><div class="top">
-      <div class="ic" style="background:${bot?'linear-gradient(145deg,#1e9e52,#34c46e)':'linear-gradient(145deg,var(--blue),var(--blue2))'}">${bot?'🌿':'⚛️'}</div>
-      <div><h2>${s.split(' ')[0]} <span class="code" style="background:${bot?'#dcf5e3':'#e0eaff'};color:${bot?'#177245':'var(--blue)'}">${s.split(' ').slice(1).join(' ')}</span></h2>
-      <p>${bot?'Major Core Course':'Minor Core Course'} · Semester 1</p></div>
-      <div class="ring" style="background:conic-gradient(${col} ${pct*3.6}deg,#e6ecf8 0)"><i>${pct}%</i></div></div>
+      const col=bot?'#4ade80':'#38bdf8';
+      return `<div class="subj" onclick="subject='${s}';render()"><div class="top">
+      <div class="ic" style="background:${col}">${bot?'B':'P'}</div>
+      <div><h2>${s.split(' ')[0]}</h2>
+      <p>${bot?'MJC-1 · Phycology':'MIC-1 · Mechanics'}</p>
+      <p>${ls.length} lectures</p></div></div>
       <div class="progress"><i style="width:${pct}%;background:${col}"></i></div>
-      <div class="foot"><span>${d} of ${ls.length} Lectures Complete</span>
-      <button class="cont" onclick="subject='${s}';render()">Continue ›</button></div></div>`}).join('');
+      <p style="text-align:right;color:var(--mut);margin:0;font-weight:700">${pct}%</p></div>`}).join('')
+    +`<div class="bigcard" style="display:block" onclick="${next?`subject='${next.subject}';playLecture('${next.id}')`:"alert('Saare lectures complete ho gaye hain 🎉')"}">
+      <h2 style="font-size:21px">Continue karen &nbsp;&gt;</h2>
+      <p>${next?esc(next.subject.split(' ')[0]+' Lecture '+next.n+' se aage'):'Saare lectures complete ho gaye hain'}</p></div>`+((profile.course&&profile.course!=='B.Sc')||(profile.semester&&+profile.semester!==1)?`<div class="banner">📚 Aap <b>${esc(profile.course||'')}</b> Semester <b>${profile.semester||''}</b> me hain. Uske lectures jald aayenge — abhi sirf B.Sc Semester 1 (Botany + Physics) ke lectures hain, wo neeche dekh sakte hain.</div>`:'');
     return;
   }
   const ls=course.lectures.filter(l=>l.subject===subject);
@@ -583,7 +728,7 @@ function courseView(){
   app.innerHTML=`<button class="btn ghost" onclick="subject=null;render()">← Subject</button>
    <h2 class="sec">${subject}</h2>`+ls.map(l=>{
     const head=l.unit!==lastUnit?`<h2 class="sec">${l.unit}</h2>`:'';lastUnit=l.unit;
-    return head+`<div class="row" onclick="playLecture('${l.id}')"><div class="play ${p[l.id]?.done?'done':''}">${p[l.id]?.done?'✓':'▶'}</div>
+    return head+`<div class="row" onclick="playLecture('${l.id}')"><div class="play ${p[l.id]?.done?'done':''}" style="width:52px;height:52px;font-size:20px">${p[l.id]?.done?'✓':'▶'}</div>
     <div style="flex:1"><h3>Lecture ${l.n}: ${esc(l.title)}</h3><p>${fmtDur(l.durationSec)} min</p></div>
     ${p[l.id]?.done?'<span class="tag done">Complete</span>':''}</div>`}).join('');
 }
@@ -603,19 +748,24 @@ function playLecture(id){
 function docsView(){
   if(folder===null){
     const count=s=>docs.filter(d=>s==='personal'?d.section==='personal':d.semester===s).length;
-    const FOLD=['🟨','🟦','🟩','🟪','🟧','🟦','🟩','🟨'];
-    app.innerHTML=`<h2 class="pagetitle">Mere Documents</h2><p class="sub">Semester-wise saare files yahan</p>
-    <input id="q" placeholder="🔍 Search documents...">
+    const colors=['var(--cyan)','var(--purple)','var(--lime)','var(--pink)','var(--amber)','#4ade80','#38bdf8','var(--purple)'];
+    const cur=curSem();
+    app.innerHTML=`
+    <input id="q" placeholder="Document dhundhen...">
     <div id="searchOut"></div>
-    <div class="upbar"><button class="cam" onclick="document.querySelector('#camPick').click()">📷 Photo khincho</button>
-    <button class="gal" onclick="document.querySelector('#filePick').click()">⬆️ Upload karen</button></div>
-    <p class="mut" style="margin-top:-6px">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega.</p>
-    <div class="grid" style="margin-top:14px">
-    ${[1,2,3,4,5,6,7,8].map(s=>`<div class="folder" onclick="folder=${s};render()"><div class="ic">📁</div>
-      <h3>Semester ${s}</h3><p>${count(s)} Files</p></div>`).join('')}</div>
-    <div class="bigcard" onclick="folder='personal';render()"><div class="ic">🪪</div><div>
-      <h2>Personal Details</h2><p>Aadhaar, PAN, Voter ID aur more — ${count('personal')} Files</p></div><div class="chev">›</div></div>
-    <div class="bigcard" onclick="examHelper()"><div class="ic">📝</div><div><h2>Exam Form Helper</h2>
+    ${Array.from({length:cur},(_,i)=>i+1).map(s=>`<div class="folderrow" onclick="folder=${s};render()">
+      <div class="fic" style="background:${colors[(s-1)%8]}">🗂</div>
+      <div style="flex:1"><h3>Semester ${s}</h3>
+      <p>${count(s)?count(s)+' documents':(s===cur?'Abhi chal raha hai':'Marksheet · Admit card')}</p></div>
+      <div class="chev">›</div></div>`).join('')}
+    <div class="folderrow" onclick="folder='personal';render()">
+      <div class="fic" style="background:var(--pink)">🗂</div>
+      <div style="flex:1"><h3>Personal</h3><p>${count('personal')?count('personal')+' documents':'Aadhaar · Photo · Sign'}</p></div>
+      <div class="chev">›</div></div>
+    <div class="upbar"><button class="cam" onclick="document.querySelector('#camPick').click()">Photo<small>khinchen</small></button>
+    <button class="gal" onclick="document.querySelector('#filePick').click()">Upload<small>karen</small></button></div>
+    <p class="mut">Photo khinchte hi document khud crop hokar sahi folder me save ho jayega.</p>
+    <div class="row" onclick="examHelper()"><div style="flex:1"><h3>📝 Exam Form Helper</h3>
       <p>App form bharega — save, paisa, submit, print</p></div><div class="chev">›</div></div>`;
     $('#q').oninput=e=>{const q=e.target.value.trim().toLowerCase();
       $('#searchOut').innerHTML=q?docs.filter(d=>JSON.stringify(d).toLowerCase().includes(q)).map(docRow).join('')||'<p class="mut">Kuch nahi mila</p>':''};
@@ -981,17 +1131,12 @@ function formPrep(){
 
   <h2 class="sec">2. Paisa dalna hai</h2>
   ${st==='not_started'?'<p class="mut">Details save hote hi yahan paisa dalne ko kaha jayega.</p>':`
-  <div class="feerow"><span>Exam fee (university)</span><b>₹${flow?.examFee??600}</b></div>
-  <div class="feerow"><span>Service charge (fee ka 30%)</span><b>₹${flow?.serviceCharge??180}</b></div>
-  <div class="feerow"><span><b>Kul dalna hai</b></span><b>₹${flow?.total??780}</b></div>
-  ${flow?.scannerDataUrl
-    ?`<div class="scanbox" style="text-align:center"><img src="${flow.scannerDataUrl}" alt="Payment scanner"><p class="mut">Scanner scan karke kul paisa bhej dijiye</p></div>`
-    :`<div class="scanbox" style="text-align:center"><div style="font-size:40px">▦</div>
-      <p><b>Scanner jald lagega</b></p>
-      <p class="mut">Sir, apni QR photo bhej dijiye — scanner yahin lag jayega. Tab tak paisa mat dalen.</p></div>`}
-  <label>Scanner ki QR photo lagayen (admin)</label>
-  <input type="file" id="scannerFile2" accept="image/*">
-  <button class="btn ghost" onclick="uploadScanner2()">Scanner lagayen</button>
+  <div class="feerow"><span>University fee</span><b>₹${flow?.examFee??600}</b></div>
+  ${flow?.printWanted?`<div class="feerow"><span>Xerox print (${flow?.printPages||4} page × ₹${flow?.printRatePerPage||5})</span><b>₹${flow?.xeroxCharge??0}</b></div>`:''}
+  <div class="feerow"><span>Hamari service (30%)</span><b>₹${flow?.serviceCharge??180}</b></div>
+  <div class="feerow total"><span>Kul</span><b>₹${flow?.total??780}</b></div>
+  ${scannerBoxHtml(flow?.total??780)}
+  <button class="btn" style="width:100%" onclick="paymentSheet()">Payment page kholen</button>
   ${st==='payment_due'?`<label>Payment ka screenshot (ho to dalen)</label>
   <input type="file" id="payShot" accept="image/*,application/pdf">
   <button class="btn" onclick="flowPaid()">✓ Maine paisa daal diya</button>`:''}
@@ -999,17 +1144,19 @@ function formPrep(){
   ${['payment_confirmed','submitted','document_added','completed'].includes(st)?'<p class="mut">✓ Paisa mil gaya, confirm ho gaya.</p>':''}`}
 
   <h2 class="sec">3. Company confirm</h2>
-  <p class="mut">Ye company/admin ke liye hai — paisa milne par yahan se confirm hoga, tabhi aage badhega.</p>
-  <button class="btn ghost" onclick="flowConfirm()">Paisa confirm karen (company)</button>
-  <button class="btn ghost" onclick="flowFee()">Fee bharen (company)</button>
+  ${isAdmin?`<p class="mut">Admin: paisa milne par yahan se confirm karen, tabhi aage badhega.</p>
+  <button class="btn ghost" onclick="flowConfirm()">Paisa confirm karen (admin)</button>
+  <button class="btn ghost" onclick="flowFee()">Fee bharen (admin)</button>`
+  :'<p class="mut">Paisa aate hi company confirm karegi. Aapko kuch nahi karna hai.</p>'}
 
   <h2 class="sec">4. Payment + Submit</h2>
   <div class="banner">Sach ye hai: asli JPU form site (<b>jpv.bihar-ums.com</b>) par <b>login OTP / captcha aapka lagega</b> — wo bypass nahi hoga. Backend me Chrome khulkar details pehle se bhari jayengi; OTP/captcha aaye to aapko popup aayega, aap sirf wo daloge. Payment company ki taraf se hoga.</div>
   <p style="display:flex;flex-direction:column;gap:8px">
   <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn ghost" style="width:100%">JPU Exam Form site kholen</button></a></p>
-  ${st==='payment_confirmed'||st==='submitted'?`<label>Submit ke baad mili receipt / acknowledgement (photo ya PDF)</label>
+  ${isAdmin&&(st==='payment_confirmed'||st==='submitted')?`<label>Submit ke baad mili receipt / acknowledgement (photo ya PDF)</label>
   <input type="file" id="receiptFile" accept="image/*,application/pdf">
   <button class="btn" onclick="flowSubmit()">Submit ho gaya — receipt semester folder me add karen</button>`
+  :st==='payment_confirmed'||st==='submitted'?'<p class="mut">Company form submit karke receipt aapke semester folder me add karegi.</p>'
   :'<p class="mut">Paisa confirm hone ke baad ye step khulega.</p>'}
 
   <h2 class="sec">5. Document semester folder me</h2>
@@ -1025,7 +1172,7 @@ function formPrep(){
   ${(flow?.shops||[]).length?flow.shops.map(s=>`<div class="row"><div style="flex:1"><h3>🖨️ ${esc(s.name)}</h3><p>${esc(s.area||'')}${s.phone?' · '+esc(s.phone):''}</p></div></div>`).join(''):''}
   <p style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="flowPrint(true)">Haan, print chahiye</button>
   <button class="btn ghost" style="flex:1" onclick="flowPrint(false)">Nahi chahiye</button></p>
-  <button class="btn ghost" onclick="flowAddShop()">Print shop add karen (baad ke liye jagah)</button>
+  ${isAdmin?'<button class="btn ghost" onclick="flowAddShop()">Print shop add karen (admin)</button>':''}
   <p><button class="btn ghost" onclick="closeSheet()">Band karen</button></p>`);
 }
 async function flowCall(path,body,okMsg){
@@ -1127,6 +1274,108 @@ function consentForm(){
   <a href="https://www.jpv.ac.in/" target="_blank"><button class="btn ghost" style="width:100%">JPU official site / notices</button></a>
   <button class="btn ghost" onclick="closeSheet()">Band karen</button></p>
   <p class="mut">Note: UMS se sirf result milta hai. Admit card / marksheet college se milti hai — app me photo upload karke rakho.</p>`);
+}
+/* ---------- Admin Panel (sirf admin login par; server bhi check karta hai) ---------- */
+const STATUS_HI={payment_due:'Paisa dalna hai',payment_submitted:'Paisa dal diya — confirm baki',
+ payment_confirmed:'Paisa confirm ho gaya',submitted:'Form submit ho gaya',
+ document_added:'Receipt folder me add',completed:'Poora ho gaya',documents_needed:'Document kam hai',
+ print_ask:'Print poochha gaya hai',not_started:'Shuru nahi hua'};
+async function adminView(){
+  screen='admin';setChrome(false);closeSheet();
+  app.innerHTML='<h2 class="bigq">🛠️ Admin Panel</h2><p class="mut">Load ho raha hai…</p>';
+  let d;
+  try{d=await api('/api/admin/overview')}
+  catch(e){app.innerHTML=`<button class="btn ghost" onclick="tab='home';render()">← Home</button>
+    <div class="banner">${esc(e.message)}</div>`;return}
+  const w=d.watch||{};
+  const srcRow=(name,st)=>`<div class="kv"><span>${name}</span><b>${st?(st.ok?'✓ Theek hai':'✗ Error')+' · '+(st.noticesFound||0)+' notice':''}</b></div>
+    ${st&&st.error?`<p class="mut" style="color:#fda4af">${esc(st.error)}</p>`:''}`;
+  app.innerHTML=`
+  <div style="display:flex;gap:16px;align-items:center">
+    <button class="btn ghost" style="border:0;background:none;font-size:30px;padding:4px 8px" onclick="tab='home';render()">&lt;</button>
+    <h2 style="color:#fff;font-size:30px;margin:0">Admin Panel</h2></div>
+  <p class="mut">Sirf aapko dikhta hai. Google users: <b style="color:#fff">${d.users||0}</b></p>
+
+  <h2 class="sec">Website checking (har ${w.everyHours||2} ghante)</h2>
+  <div class="bigcard" style="display:block">
+    <div class="kv"><span>Aakhri check</span><b>${fmtTime(w.checkedAt)}</b></div>
+    <div class="kv"><span>Agli check</span><b>${fmtTime(w.nextCheckAt)}</b></div>
+    ${srcRow('JPU website',w.sources?.jpu)}
+    ${srcRow('Samarth portal',w.sources?.samarth)}
+    ${srcRow('Ganga Singh College',w.sources?.college)}
+    <button class="btn" style="width:100%;margin-top:12px" onclick="adminCheckNow(this)">Abhi check karen</button>
+  </div>
+  <h2 class="sec">Mile hue notice (${(w.notices||[]).length})</h2>
+  ${(w.notices||[]).slice(0,10).map(n=>`<div class="row" onclick="window.open('${esc(n.url||'')}','_blank')">
+    <div style="flex:1"><h3>${esc(n.title||'Notice')}</h3>
+    <p>${esc(n.source||'')}${n.lastDate?' · Aakhri taareekh '+esc(n.lastDate):''}${n.fee?' · Fee ₹'+n.fee:''}</p></div>
+    <div class="chev">›</div></div>`).join('')||'<p class="mut">Abhi koi notice nahi mila.</p>'}
+
+  <h2 class="sec">Payment UPI (scanner)</h2>
+  <div class="bigcard" style="display:block">
+    <p class="mut" style="margin-top:0">Ek hi UPI ID rahegi. ID dalte hi scanner khud ban jayega, amount ke saath. ID badlenge to scanner badal jayega.</p>
+    ${d.upi?.previewDataUrl?`<div class="scanwrap"><div class="scanbox"><img src="${d.upi.previewDataUrl}" alt="UPI scanner">
+      <p class="mut" style="margin:10px 0 0">${esc(d.upi.upiId||'')}</p></div></div>`
+      :'<div class="banner">Abhi UPI ID nahi dali gayi hai — payment page par scanner nahi dikh raha.</div>'}
+    <label>UPI ID</label>
+    <input id="adminUpi" placeholder="jaise naam@okhdfcbank" value="${esc(d.upi?.upiId||'')}">
+    <label>Naam (scanner par dikhne wala)</label>
+    <input id="adminUpiName" placeholder="JPU Student" value="${esc(d.upi?.upiName||'')}">
+    <button class="btn green" style="width:100%;padding:16px" onclick="adminSaveUpi(this)">UPI save karen — scanner ban jayega</button>
+  </div>
+
+  <h2 class="sec">Payment orders (${(d.orders||[]).length})</h2>
+  ${(d.orders||[]).map(o=>`<div class="bigcard" style="display:block">
+    <h2 style="font-size:19px">${esc(o.name||'Student')}</h2>
+    <p>${esc(o.email||'')} · ${esc(o.course||'')} Sem ${o.semester||''} · ${esc(o.college||'')}</p>
+    ${(o.backPapers||[]).length?`<p>Back paper: ${o.backPapers.map(b=>esc(b.paper||b)).join(', ')}</p>`:''}
+    <div class="feerow"><span>University fee</span><b>₹${o.breakup?.universityFee??''}</b></div>
+    ${o.breakup?.xerox?`<div class="feerow"><span>Xerox</span><b>₹${o.breakup.xerox}</b></div>`:''}
+    <div class="feerow"><span>Commission (30%)</span><b>₹${o.breakup?.commission??''}</b></div>
+    <div class="feerow total"><span>Kul</span><b>₹${o.total??''}</b></div>
+    <p>Status: <b style="color:#fff">${STATUS_HI[o.status]||esc(o.status)}</b>${o.paidAt?' · '+fmtTime(o.paidAt):''}</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+    ${o.hasScreenshot?`<button class="btn ghost" onclick="adminShot('${o.accountId}')">Screenshot dekhen</button>`:''}
+    ${o.status==='payment_submitted'?`<button class="btn green" onclick="adminConfirm('${o.accountId}','${esc((o.name||'Student').replace(/'/g,''))}',${o.total||0})">✓ Paisa confirm karen</button>`:''}
+    </div></div>`).join('')||'<p class="mut">Abhi koi order nahi hai.</p>'}
+
+  <h2 class="sec">Checking logs</h2>
+  <p class="mut">Sirf app ki checking ke logs hain, kisi user ke personal logs nahi.</p>
+  ${(d.logs||[]).map(l=>`<div class="logrow ${l.level==='error'?'err':''}">
+    <b>${fmtTime(l.at)}</b> · ${esc(l.source||'')}<br>${esc(l.message||'')}</div>`).join('')
+    ||'<p class="mut">Abhi koi log nahi hai.</p>'}
+  <button class="btn ghost" style="width:100%;margin:16px 0" onclick="tab='home';render()">Home par wapas</button>`;
+  window.scrollTo(0,0);
+}
+async function adminCheckNow(btn){
+  btn.disabled=true;btn.textContent='Check ho raha hai…';
+  try{await api('/api/admin/check-now',{method:'POST',body:{}});adminView()}
+  catch(e){alert('Check nahi hua: '+e.message);btn.disabled=false;btn.textContent='Abhi check karen'}
+}
+async function adminSaveUpi(btn){
+  const upiId=$('#adminUpi').value.trim(), upiName=$('#adminUpiName').value.trim();
+  btn.disabled=true;
+  try{await api('/api/admin/upi',{method:'POST',body:{upiId,upiName}});
+    try{flow=await api('/api/form-flow');saveFlowLocal()}catch{}
+    alert('UPI save ho gayi ✓ Scanner ban gaya hai — payment page par amount ke saath dikhega.');
+    adminView()}
+  catch(e){alert(e.message);btn.disabled=false}
+}
+async function adminConfirm(accountId,name,total){
+  if(!confirm(name+' ka ₹'+total+' paisa confirm karen? Confirm ke baad form bharna aage badhega.'))return;
+  try{await api('/api/admin/orders/'+accountId+'/confirm-payment',{method:'POST',body:{}});
+    alert('Paisa confirm ho gaya ✓');adminView()}
+  catch(e){alert('Confirm nahi hua: '+e.message)}
+}
+async function adminShot(accountId){
+  try{const r=await fetch('/api/admin/orders/'+accountId+'/screenshot',
+      {headers:{'Authorization':'Bearer '+TOKEN()}});
+    if(!r.ok)throw new Error('Screenshot nahi mila');
+    const u=URL.createObjectURL(await r.blob());
+    openSheet(`<div class="handle"></div><h2 class="sec">Payment screenshot</h2>
+      <img src="${u}" style="width:100%;border-radius:16px">
+      <button class="btn ghost" style="width:100%;margin-top:12px" onclick="closeSheet()">Band karen</button>`)}
+  catch(e){alert(e.message)}
 }
 load();
 </script></body></html>
