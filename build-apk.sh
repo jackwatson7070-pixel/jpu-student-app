@@ -25,17 +25,21 @@ javac -g:none -encoding UTF-8 -source 17 -target 17 -cp "$PLATFORM/android.jar" 
 "$BT/d8" --release --min-api 24 --lib "$PLATFORM/android.jar" --output build $(find build/classes -name '*.class')
 cd build && zip -q unsigned.apk classes.dex && cd ..
 "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk
-# Stored signing key (optional): GitHub secret ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD
-# hone par wahi key har build me use hogi — update bina uninstall ke lagega.
-if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
-  echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
-fi
-KS_PASS="${ANDROID_KEYSTORE_PASSWORD:-jpustudent}"
-# CI me secret na ho to NAYI random key mat banao — SHA-1 badal jayega aur
-# Google native login popup phir fail hoga. Build yahin rok do.
-if [ -n "${CI:-}" ] && [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then
-  echo "ERROR: ANDROID_KEYSTORE_BASE64 secret set nahi hai. Stable signing key ke bina APK nahi banega." >&2
+# Stable signing key: encrypted keystore repo me hai (android/release.keystore.enc,
+# openssl aes-256-cbc + pbkdf2, base64 text me lapeta hua). Decrypt ka password
+# GitHub secret ANDROID_KEYSTORE_PASSWORD se aata hai — wahi key har build me
+# use hogi, SHA-1 same rahega, update bina uninstall ke lagega.
+# NOTE: secret ENCRYPTION password hai; keystore ka apna password jpustudent hai.
+KS_PASS="jpustudent"
+if [ -n "${CI:-}" ] && [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ]; then
+  # CI me secret na ho to NAYI random key mat banao — SHA-1 badal jayega aur
+  # Google native login popup phir fail hoga. Build yahin rok do.
+  echo "ERROR: ANDROID_KEYSTORE_PASSWORD secret set nahi hai. Stable signing key ke bina APK nahi banega." >&2
   exit 1
+fi
+if [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -f android/release.keystore.enc ]; then
+  base64 -d android/release.keystore.enc | openssl enc -d -aes-256-cbc -pbkdf2 \
+    -pass env:ANDROID_KEYSTORE_PASSWORD -out release.keystore
 fi
 if [ ! -f release.keystore ]; then
   keytool -genkeypair -keystore release.keystore -alias jpu -keyalg RSA -keysize 2048 \
