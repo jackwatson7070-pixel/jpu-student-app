@@ -323,23 +323,11 @@ function loginView(){
    <p class="lead">Sir, aapka saara kaam ek hi app me — documents, lectures aur exam form ka reminder.</p>
    <div class="logincard"><h2>Login karen</h2>
     <p class="mut" style="margin:0">Google account se login karne par aapka data usi account se bandh jayega.</p>
-    <button class="gbtn" onclick="accountSheet()"><span class="g">G</span> Google se login karen</button>
+    <button class="gbtn" onclick="googleLoginWeb()"><span class="g">G</span> Google se login karen</button>
    </div>
    <button class="skiplink" onclick="localStorage.setItem('loginSkip','1');screen='main';render();if(!profileDone())startOnboard(false)">Abhi bina login ke chalen &nbsp;&gt;</button>
    <p class="mut">Jai Prakash University, Chapra</p>
   </div>`;
-}
-function accountSheet(){
-  const name=profile.name||googleName||'';
-  const masked=googleEmail?(googleEmail.length>6?googleEmail.slice(0,4)+' •••'+googleEmail.slice(googleEmail.indexOf('@')):googleEmail):'';
-  openSheet(`<div class="handle"></div>
-   <h2 style="color:#fff;font-size:26px;margin:0 0 4px">Account chunen</h2>
-   <p class="mut" style="margin:0 0 8px">JPU Student me aage badhne ke liye</p>
-   ${name||googleEmail?`<div class="acctrow" onclick="googleLoginWeb()">
-     <div class="av" style="background:var(--cyan)">${esc((name||googleEmail).slice(0,1).toUpperCase())}</div>
-     <div><h3>${esc(name||'Google account')}</h3>${masked?`<p>${esc(masked)}</p>`:''}</div></div>`:''}
-   <button class="btn ghost" style="width:100%;padding:18px;border-radius:24px;font-size:17px" onclick="googleLoginWeb()">+ &nbsp;Dusra account joden</button>
-   <p class="mut" style="margin-top:18px">Aapka data aapke Google account me surakshit rahega</p>`);
 }
 function googleLoginWeb(){
   location.href='/auth/google/start?code='+encodeURIComponent(TOKEN());
@@ -688,7 +676,7 @@ function home(){
   <p class="mut" style="margin:16px 2px">Bas itna hi — baaki sab apne section me hai.</p>
   ${profileDone()?`<div class="row" onclick="window._obEdit=true;startOnboard(true)"><div style="flex:1"><h3>${esc(profile.course)} • Semester ${profile.semester}</h3><p>${esc(profile.college)} · Badalne ke liye dabayen</p></div><span class="tag">Badlo ✏️</span></div>`:''}
   <div class="row" onclick="meriDetails()"><div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+esc(profile.rollNumber||'—'):'Document dalen, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
-  <div class="row" onclick="${googleLinked?'logoutWeb()':'accountSheet()'}"><div style="flex:1">
+  <div class="row" onclick="${googleLinked?'logoutWeb()':'googleLoginWeb()'}"><div style="flex:1">
     <h3>${googleLinked?'Google account bandha hai':'Google login joden'}</h3>
     <p>${googleLinked?esc(googleEmail)+' · Logout ke liye dabayen':'Login jodne se data aapke Google account se bandh jayega'}</p></div><div class="chev">›</div></div>
   ${isAdmin?`<div class="row" onclick="adminView()"><div style="flex:1"><h3>🛠️ Admin Panel</h3>

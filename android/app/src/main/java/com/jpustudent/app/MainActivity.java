@@ -977,7 +977,7 @@ public class MainActivity extends Activity {
         g.setBackground(Ui.round(Color.WHITE, 32, this));
         g.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 62)));
-        g.setOnClickListener(v -> showAccountSheet());
+        g.setOnClickListener(v -> googleLogin());
         card.addView(g);
         content.addView(card);
         content.addView(Ui.spacer(this, 22));
@@ -995,67 +995,6 @@ public class MainActivity extends Activity {
         TextView foot = Ui.text(this, "Jai Prakash University, Chapra", 14, Ui.MUT, false);
         foot.setGravity(Gravity.CENTER);
         content.addView(foot);
-    }
-
-    /** Account chunne wala sheet (mockup jaisa, neeche se aata hai).
-        Asli account chunna Google ke popup/Custom Tab me hota hai —
-        yahan sirf jaana-pehchana account dikhta hai, jhootha account nahi. */
-    private void showAccountSheet() {
-        LinearLayout box = Ui.col(this);
-        box.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 20));
-        View handle = new View(this);
-        handle.setBackground(Ui.round(Color.WHITE, 4, this));
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 6));
-        hlp.gravity = Gravity.CENTER_HORIZONTAL;
-        hlp.setMargins(0, 0, 0, Ui.dp(this, 18));
-        handle.setLayoutParams(hlp);
-        box.addView(handle);
-        box.addView(Ui.text(this, "Account chunen", 26, Color.WHITE, true));
-        box.addView(Ui.text(this, "JPU Student me aage badhne ke liye", 15, Ui.MUT, false));
-        box.addView(Ui.spacer(this, 16));
-        AlertDialog dlg = new AlertDialog.Builder(this).setView(box).create();
-        String email = api.googleEmail();
-        String name = profile.optString("name");
-        if (!email.isEmpty() || !name.isEmpty()) {
-            LinearLayout row = Ui.row(this);
-            row.setBackground(Ui.roundStroke(Color.parseColor("#2E3560"), Color.WHITE, 24, this));
-            row.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-            String initial = (name.isEmpty() ? email : name).substring(0, 1).toUpperCase(Locale.US);
-            TextView av = Ui.text(this, initial, 22, Color.parseColor("#06202B"), true);
-            av.setGravity(Gravity.CENTER);
-            av.setBackground(Ui.round(Ui.CYAN, 30, this));
-            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 58), Ui.dp(this, 58));
-            alp.setMargins(0, 0, Ui.dp(this, 14), 0);
-            av.setLayoutParams(alp);
-            row.addView(av);
-            LinearLayout mid = Ui.col(this);
-            mid.addView(Ui.text(this, name.isEmpty() ? "Google account" : name, 19, Color.WHITE, true));
-            if (!email.isEmpty()) {
-                String masked = email.length() > 6
-                        ? email.substring(0, 4) + " •••" + email.substring(email.indexOf('@'))
-                        : email;
-                mid.addView(Ui.text(this, masked, 14, Ui.MUT, false));
-            }
-            mid.setLayoutParams(Ui.weight());
-            row.addView(mid);
-            row.setOnClickListener(v -> { dlg.dismiss(); googleLogin(); });
-            box.addView(row);
-            box.addView(Ui.spacer(this, 12));
-        }
-        Button add = Ui.button(this, "+  Dusra account joden", false);
-        add.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 62)));
-        add.setOnClickListener(v -> { dlg.dismiss(); googleLogin(); });
-        box.addView(add);
-        box.addView(Ui.spacer(this, 18));
-        box.addView(Ui.text(this,
-                "Aapka data aapke Google account me surakshit rahega", 13, Ui.MUT, false));
-        dlg.show();
-        if (dlg.getWindow() != null) {
-            dlg.getWindow().setGravity(Gravity.BOTTOM);
-            dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
     }
 
     private void googleLogin() {
@@ -1080,17 +1019,31 @@ public class MainActivity extends Activity {
     }
 
     /** Native Google sign-in popup (Credential Manager, Android 14+).
-        Account chunne ka popup app ke andar neeche se aata hai.
-        Iske liye Google Cloud me Android OAuth client (package + SHA-1) hona
-        chahiye; na ho ya phone purana ho to false — phir Custom Tab khulega. */
+        Login dabate hi Google ka apna account popup app ke andar aata hai —
+        app ka apna account sheet nahi hai (user order 21 Dec).
+        Asli bug ye tha: Google wala data CredentialOption ke candidateQueryData
+        me ja raha tha, jabki Google provider requestData padhta hai. Isliye
+        filterByAuthorizedAccounts=false kabhi pahuncha hi nahi, default true
+        raha, aur pehli baar login karne par TYPE_NO_CREDENTIAL aaya.
+        Ab data requestData me jata hai. Phir bhi no-credential aaye to
+        Sign-in-with-Google (SIWG) option se dobara — wo phone ke saare
+        account + naya account jodne ka rasta dikhata hai, Chrome nahi khulta. */
     private boolean tryNativeGoogle(String clientId) {
+        return tryNativeGoogle(clientId, false);
+    }
+
+    private boolean tryNativeGoogle(String clientId, boolean siwg) {
         if (Build.VERSION.SDK_INT < 34 || clientId == null || clientId.isEmpty()) return false;
         try {
             String type = "com.google.android.libraries.identity.googleid.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL";
             Bundle data = new Bundle();
             data.putString("com.google.android.libraries.identity.googleid.BUNDLE_KEY_SERVER_CLIENT_ID", clientId);
+            // Phone ke SAARE Google account dikhen, sirf pehle authorized nahi.
             data.putBoolean("com.google.android.libraries.identity.googleid.BUNDLE_KEY_FILTER_BY_AUTHORIZED_ACCOUNTS", false);
             data.putBoolean("com.google.android.libraries.identity.googleid.BUNDLE_KEY_AUTO_SELECT_ENABLED", false);
+            if (siwg) data.putString(
+                    "com.google.android.libraries.identity.googleid.BUNDLE_KEY_GOOGLE_ID_TOKEN_SUBTYPE",
+                    "com.google.android.libraries.identity.googleid.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL");
             byte[] nonceBytes = new byte[16];
             new java.security.SecureRandom().nextBytes(nonceBytes);
             StringBuilder nonce = new StringBuilder();
@@ -1098,9 +1051,11 @@ public class MainActivity extends Activity {
             data.putString("com.google.android.libraries.identity.googleid.BUNDLE_KEY_NONCE",
                     nonce.toString());
             Class<?> optCls = Class.forName("android.credentials.CredentialOption");
+            // CredentialOption.Builder(type, candidateQueryData, requestData):
+            // Google ka data requestData (teesra) me jana chahiye.
             Object optBuilder = Class.forName("android.credentials.CredentialOption$Builder")
                     .getConstructor(String.class, Bundle.class, Bundle.class)
-                    .newInstance(type, data, new Bundle());
+                    .newInstance(type, new Bundle(), data);
             Object option = optBuilder.getClass().getMethod("build").invoke(optBuilder);
             Class<?> reqCls = Class.forName("android.credentials.GetCredentialRequest");
             Object reqBuilder = Class.forName("android.credentials.GetCredentialRequest$Builder")
@@ -1127,12 +1082,8 @@ public class MainActivity extends Activity {
                                     return null;
                                 }
                             } catch (Exception ignored) {}
-                            nativeGoogleFail("Google popup se account ki pehchan nahi mili.");
+                            nativeGoogleFail("Google se account ki pehchan nahi mili. Kripya dobara prayas karen.");
                         } else if ("onError".equals(method.getName())) {
-                            // Login fix (21 Dec): asli wajah Google Cloud me Android OAuth client (package+SHA-1)
-                            // na ho to native popup turant fail hota hai — user ne band nahi kiya.
-                            // Sirf user-cancel par rukenge, baaki har error par app ke andar
-                            // wala Custom Tab login khud khulega (wahi pakka rasta hai).
                             String errType = "";
                             try {
                                 Object ex = args != null && args.length > 0 ? args[0] : null;
@@ -1141,12 +1092,19 @@ public class MainActivity extends Activity {
                             } catch (Exception ignored) {}
                             if (errType.contains("USER_CANCELED") || errType.contains("USER_CANCELLED")) {
                                 showLogin("Aapne Google login band kar diya. Dobara dabakar account chunein.");
+                            } else if (!siwg && errType.contains("NO_CREDENTIAL")) {
+                                // Saare account wala Sign-in-with-Google popup dobara kholo.
+                                ui.post(() -> {
+                                    if (!tryNativeGoogle(clientId, true))
+                                        nativeGoogleFail("Is phone par Google account nahi mila."
+                                                + " Pehle phone ki Settings me Google account joden,"
+                                                + " phir dobara prayas karen.");
+                                });
                             } else {
-                                // Chrome khud nahi khulega — wajah dikhakar user chunege.
-                                nativeGoogleFail("App ke andar wala Google popup nahi khula."
-                                        + " Wajah: " + (errType.isEmpty() ? "Google seva ne mana kiya" : errType)
-                                        + " — aam taur par ye tab hota hai jab app ki pehchan"
-                                        + " (package + SHA-1) Google Cloud me darj na ho.");
+                                // Technical text user ko nahi — saaf Hindi wajah.
+                                // Chrome khud nahi khulega, sirf user ke dabane par.
+                                nativeGoogleFail("App ke andar wala Google popup nahi khul paya."
+                                        + " Kripya dobara prayas karen, ya browser se login karen.");
                             }
                         }
                         return null;
