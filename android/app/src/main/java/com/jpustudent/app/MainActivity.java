@@ -1070,8 +1070,11 @@ public class MainActivity extends Activity {
             String clientId = cfg.optString("clientId");
             ui.post(() -> {
                 // Pehle app ke andar wala native Google popup (account chunna yahin hoga,
-                // website nahi khulegi). Phone par na chale to app ke andar Custom Tab.
-                if (!tryNativeGoogle(clientId)) openCustomTabLogin();
+                // Chrome/website nahi khulegi). Native na chale to wajah Hindi me
+                // dikhegi; browser sirf user ke dabane par khulega, khud nahi.
+                if (!tryNativeGoogle(clientId))
+                    nativeGoogleFail("Is phone par app ke andar wala Google popup nahi khul paya"
+                            + " (Android version ya Google seva ki wajah se).");
             });
         }, null, e -> showLogin("Server tak pahunch nahi hua. Kripya internet janchkar dobara prayas karen."));
     }
@@ -1088,6 +1091,12 @@ public class MainActivity extends Activity {
             data.putString("com.google.android.libraries.identity.googleid.BUNDLE_KEY_SERVER_CLIENT_ID", clientId);
             data.putBoolean("com.google.android.libraries.identity.googleid.BUNDLE_KEY_FILTER_BY_AUTHORIZED_ACCOUNTS", false);
             data.putBoolean("com.google.android.libraries.identity.googleid.BUNDLE_KEY_AUTO_SELECT_ENABLED", false);
+            byte[] nonceBytes = new byte[16];
+            new java.security.SecureRandom().nextBytes(nonceBytes);
+            StringBuilder nonce = new StringBuilder();
+            for (byte b : nonceBytes) nonce.append(String.format("%02x", b));
+            data.putString("com.google.android.libraries.identity.googleid.BUNDLE_KEY_NONCE",
+                    nonce.toString());
             Class<?> optCls = Class.forName("android.credentials.CredentialOption");
             Object optBuilder = Class.forName("android.credentials.CredentialOption$Builder")
                     .getConstructor(String.class, Bundle.class, Bundle.class)
@@ -1118,7 +1127,7 @@ public class MainActivity extends Activity {
                                     return null;
                                 }
                             } catch (Exception ignored) {}
-                            openCustomTabLogin();
+                            nativeGoogleFail("Google popup se account ki pehchan nahi mili.");
                         } else if ("onError".equals(method.getName())) {
                             // Login fix (21 Dec): asli wajah Google Cloud me Android OAuth client (package+SHA-1)
                             // na ho to native popup turant fail hota hai — user ne band nahi kiya.
@@ -1131,10 +1140,13 @@ public class MainActivity extends Activity {
                                         ex.getClass().getMethod("getType").invoke(ex));
                             } catch (Exception ignored) {}
                             if (errType.contains("USER_CANCELED") || errType.contains("USER_CANCELLED")) {
-                                showLogin("Aapne Google login band kar diya. Dobara dabakar account chunein. (wajah: "
-                                        + errType + ")");
+                                showLogin("Aapne Google login band kar diya. Dobara dabakar account chunein.");
                             } else {
-                                openCustomTabLogin();
+                                // Chrome khud nahi khulega — wajah dikhakar user chunege.
+                                nativeGoogleFail("App ke andar wala Google popup nahi khula."
+                                        + " Wajah: " + (errType.isEmpty() ? "Google seva ne mana kiya" : errType)
+                                        + " — aam taur par ye tab hota hai jab app ki pehchan"
+                                        + " (package + SHA-1) Google Cloud me darj na ho.");
                             }
                         }
                         return null;
@@ -1148,6 +1160,20 @@ public class MainActivity extends Activity {
         } catch (Throwable e) {
             return false;
         }
+    }
+
+    /** Native popup fail: asli wajah Hindi me, Chrome sirf user ke dabane par. */
+    private void nativeGoogleFail(String reason) {
+        ui.post(() -> {
+            showLogin(reason);
+            new AlertDialog.Builder(this)
+                    .setTitle("Google login")
+                    .setMessage(reason + "\n\nAap chahein to browser se login kar sakte hain,"
+                            + " ya dobara koshish karen.")
+                    .setPositiveButton("Browser se login karen", (dlg, w) -> openCustomTabLogin())
+                    .setNegativeButton("Dobara koshish", (dlg, w) -> googleLogin())
+                    .show();
+        });
     }
 
     private void nativeGoogleDone(String idToken) {

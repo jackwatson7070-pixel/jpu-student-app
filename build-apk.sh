@@ -31,6 +31,12 @@ if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
   echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
 fi
 KS_PASS="${ANDROID_KEYSTORE_PASSWORD:-jpustudent}"
+# CI me secret na ho to NAYI random key mat banao — SHA-1 badal jayega aur
+# Google native login popup phir fail hoga. Build yahin rok do.
+if [ -n "${CI:-}" ] && [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+  echo "ERROR: ANDROID_KEYSTORE_BASE64 secret set nahi hai. Stable signing key ke bina APK nahi banega." >&2
+  exit 1
+fi
 if [ ! -f release.keystore ]; then
   keytool -genkeypair -keystore release.keystore -alias jpu -keyalg RSA -keysize 2048 \
     -validity 10000 -storepass jpustudent -keypass jpustudent \
@@ -38,5 +44,5 @@ if [ ! -f release.keystore ]; then
 fi
 "$BT/apksigner" sign --ks release.keystore --ks-pass pass:$KS_PASS --key-pass pass:$KS_PASS \
   --out JPU-Student.apk build/aligned.apk
-"$BT/apksigner" verify JPU-Student.apk
+"$BT/apksigner" verify --print-certs JPU-Student.apk | grep -i "SHA-1" || true
 ls -lh JPU-Student.apk
