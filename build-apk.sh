@@ -51,3 +51,34 @@ fi
   --out JPU-Student.apk build/aligned.apk
 "$BT/apksigner" verify --print-certs JPU-Student.apk | grep -i "SHA-1" || true
 ls -lh JPU-Student.apk
+
+# --- Crypto lecture videos: server (crypto-videos branch) par rakho ---
+# App manifest.json se list uthata hai, isliye naye lecture ke liye naya APK
+# nahi chahiye. Branch par 30 lectures pehle se hon to generation skip.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  EXISTING=$(git ls-remote origin refs/heads/crypto-videos | wc -l)
+  NEED=1
+  if [ "$EXISTING" -gt 0 ]; then
+    if curl -sf "https://raw.githubusercontent.com/jackwatson7070-pixel/jpu-student-app/crypto-videos/manifest.json" -o /tmp/old-manifest.json; then
+      COUNT=$(python3 -c "import json;print(len(json.load(open('/tmp/old-manifest.json'))['chapters']))" 2>/dev/null || echo 0)
+      echo "crypto-videos branch par $COUNT lectures pehle se hain"
+      if [ "$COUNT" -ge 30 ]; then NEED=0; fi
+    fi
+  fi
+  if [ "$NEED" = "1" ]; then
+    echo "Crypto lecture videos bana raha hu (30 lectures)..."
+    sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core ffmpeg >/dev/null
+    pip install -q gTTS Pillow
+    CRYPTO_VIDEO_OUT="$PWD/crypto-videos-out" python3 tools/crypto_video_gen.py
+    ls -lh crypto-videos-out/*.mp4 | head -35
+    git config user.name "github-actions[bot]"
+    git config user.email "github-actions[bot]@users.noreply.github.com"
+    git checkout --orphan crypto-videos-publish
+    git rm -r --cached . >/dev/null 2>&1 || true
+    cp crypto-videos-out/crypto-*.mp4 crypto-videos-out/manifest.json crypto-videos-out/durations.json .
+    git add crypto-*.mp4 manifest.json durations.json
+    git commit -q -m "Crypto lecture videos (30) + manifest"
+    git push -f origin HEAD:crypto-videos
+    echo "Crypto videos server branch par upload ho gaye"
+  fi
+fi

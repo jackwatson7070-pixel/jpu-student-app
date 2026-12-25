@@ -1803,6 +1803,13 @@ public class MainActivity extends Activity {
             "नींव", "Chart की भाषा", "Risk — सबसे ज़रूरी", "Strategy 1",
             "Strategy 2", "Funded account की तैयारी", "Demo challenge practice", "फ़ैसला"};
 
+    // Lecture videos server (GitHub crypto-videos branch) par rehte hain.
+    // App manifest.json se list/video URL uthata hai — naya lecture server par
+    // upload karne se app me dikhega, naya APK nahi chahiye.
+    private static final String CRYPTO_MANIFEST_URL =
+            "https://raw.githubusercontent.com/jackwatson7070-pixel/jpu-student-app/crypto-videos/manifest.json";
+    private boolean cryptoManifestTried = false;
+
     private JSONArray cryptoChapters() {
         if (cryptoData != null) return cryptoData;
         try (InputStream in = getAssets().open("crypto.json")) {
@@ -1811,7 +1818,55 @@ public class MainActivity extends Activity {
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             cryptoData = new JSONArray(out.toString("UTF-8"));
         } catch (Exception e) { cryptoData = new JSONArray(); }
+        // Cache kiya hua server manifest turant lagao, phir background me fresh lao
+        try {
+            String cached = api.prefs().getString("cryptoManifest", "");
+            if (!cached.isEmpty()) mergeCryptoManifest(new JSONObject(cached));
+        } catch (Exception ignored) {}
+        refreshCryptoManifest();
         return cryptoData;
+    }
+
+    private void mergeCryptoManifest(JSONObject manifest) {
+        try {
+            JSONArray list = manifest.optJSONArray("chapters");
+            if (list == null) return;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject m = list.optJSONObject(i);
+                JSONObject found = null;
+                for (int j = 0; j < cryptoData.length(); j++)
+                    if (cryptoData.optJSONObject(j).optInt("n") == m.optInt("n"))
+                        found = cryptoData.optJSONObject(j);
+                if (found == null) { found = new JSONObject(); cryptoData.put(found); }
+                found.put("n", m.optInt("n"));
+                if (m.has("week")) found.put("week", m.optInt("week"));
+                if (!m.optString("title").isEmpty()) found.put("title", m.optString("title"));
+                if (m.has("durationSec")) found.put("durationSec", m.optInt("durationSec"));
+                if (!m.optString("video").isEmpty()) found.put("video", m.optString("video"));
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void refreshCryptoManifest() {
+        if (cryptoManifestTried) return;
+        cryptoManifestTried = true;
+        async(() -> {
+            java.net.HttpURLConnection conn = (java.net.HttpURLConnection)
+                    new java.net.URL(CRYPTO_MANIFEST_URL).openConnection();
+            conn.setConnectTimeout(8000); conn.setReadTimeout(8000);
+            try (InputStream in = conn.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                String body = out.toString("UTF-8");
+                JSONObject manifest = new JSONObject(body);
+                api.prefs().edit().putString("cryptoManifest", body).apply();
+                ui.post(() -> {
+                    mergeCryptoManifest(manifest);
+                    if ("main".equals(screen) && "crypto".equals(tab)) render();
+                });
+            }
+        }, null);
     }
 
     private JSONObject cryptoProg() {
@@ -1842,7 +1897,7 @@ public class MainActivity extends Activity {
                 if (cryptoDone(all.optJSONObject(i).optInt("n"))) done++;
             content.addView(Ui.text(this, "Crypto Learning Chapters", 28, Color.WHITE, true));
             content.addView(Ui.text(this,
-                    "आप 2 महीने में basic सीखेंगे — रोज़ 1 lecture सुनें, फिर practice करें। "
+                    "आप 2 महीने में basic सीखेंगे — रोज़ 1 video lecture देखें, फिर practice करें। "
                     + "कोई भी lecture मुनाफ़े की guarantee नहीं देता; असली पैसा demo practice के बाद ही।",
                     15, Ui.MUT, false));
             content.addView(Ui.spacer(this, 6));
@@ -1905,7 +1960,9 @@ public class MainActivity extends Activity {
             boolean done = cryptoDone(c.optInt("n"));
             content.addView(rowCard(done ? "✓" : "▶", done ? Ui.GREEN_BG : Ui.WARN_BG,
                     "Lecture " + c.optInt("n") + ": " + c.optString("title"),
-                    "करीब " + c.optInt("minutes", 6) + " minute · आवाज़ के साथ"
+                    (c.optInt("durationSec") > 0
+                            ? fmtDur(c.optInt("durationSec")) + " minute · video lecture"
+                            : "करीब " + c.optInt("minutes", 6) + " minute · video lecture")
                             + (done ? " · Complete" : ""),
                     () -> playCryptoLecture(c)));
         }
@@ -1920,6 +1977,8 @@ public class MainActivity extends Activity {
                 "Week " + c.optInt("week") + " · Lecture " + c.optInt("n"), true);
         content.addView(backBtn("← Lectures", () -> {
             stopCryptoSpeech();
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            landscape = false;
             screen = "main"; tab = "crypto"; render();
         }));
         content.addView(Ui.text(this, "Lecture " + c.optInt("n") + ": " + c.optString("title"),
@@ -1932,26 +1991,57 @@ public class MainActivity extends Activity {
         cryptoParaTexts.clear();
         cryptoParaViews.clear();
         JSONArray secs = c.optJSONArray("sections");
-        // Pehle play button, phir saare sections (highlight ke liye views yaad rakhe)
-        cryptoPlayBtn = Ui.button(this, "▶  Lecture सुनें", true);
-        cryptoPara = 0;
-        JSONObject saved = cryptoProg().optJSONObject(String.valueOf(c.optInt("n")));
-        if (saved != null) cryptoPara = Math.max(0, saved.optInt("para", 0));
-        cryptoPlayBtn.setOnClickListener(v -> {
-            if (cryptoPlaying) {
-                stopCryptoSpeech();
-                cryptoPlayBtn.setText("▶  आगे सुनें");
-            } else {
-                speakCryptoFrom(cryptoPara);
-            }
-        });
-        content.addView(cryptoPlayBtn);
-        Button restart = Ui.button(this, "↺  शुरू से सुनें", false);
-        restart.setOnClickListener(v -> { stopCryptoSpeech(); cryptoPara = 0; speakCryptoFrom(0); });
-        content.addView(restart);
-        content.addView(Ui.banner(this,
-                "आवाज़ आपके phone की Hindi आवाज़ से आएगी। आवाज़ न आए तो नीचे लिखा "
-                + "lecture पढ़कर भी सीख सकते हैं — दोनों एक ही हैं।", Ui.SOFT, Ui.INK));
+        // Video lecture (Botany jaisa): server se stream hota hai
+        String videoUrl = c.optString("video");
+        if (!videoUrl.isEmpty()) {
+            videoView = new VideoView(this);
+            videoView.setBackgroundColor(Color.BLACK);
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 220));
+            vlp.setMargins(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            videoView.setLayoutParams(vlp);
+            MediaController mc = new MediaController(this);
+            mc.setAnchorView(videoView);
+            videoView.setMediaController(mc);
+            videoView.setVideoURI(Uri.parse(videoUrl));
+            JSONObject savedV = cryptoProg().optJSONObject(String.valueOf(c.optInt("n")));
+            final int resumeSec = savedV == null ? 0 : savedV.optInt("t", 0);
+            videoView.setOnPreparedListener(mp -> {
+                if (resumeSec > 5) videoView.seekTo(resumeSec * 1000);
+                videoView.start();
+            });
+            videoView.setOnCompletionListener(mp -> {
+                markCryptoDone(c.optInt("n"));
+                toast("Lecture complete हो गया है ✓");
+            });
+            videoView.setOnErrorListener((mp, what, extra) -> {
+                toast("Video नहीं चला। कृपया internet जाँचकर दोबारा प्रयास करें।");
+                return true;
+            });
+            content.addView(videoView);
+            Button fs = Ui.button(this, landscape ? "छोटी screen करें" : "पूरी screen (landscape) करें", false);
+            fs.setOnClickListener(v -> {
+                landscape = !landscape;
+                setRequestedOrientation(landscape
+                        ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                fs.setText(landscape ? "छोटी screen करें" : "पूरी screen (landscape) करें");
+            });
+            content.addView(fs);
+            ui.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (videoView != null && "cryptoLecture".equals(screen)) {
+                        saveCryptoVideoPos();
+                        ui.postDelayed(this, 5000);
+                    }
+                }
+            }, 5000);
+        } else {
+            content.addView(Ui.banner(this,
+                    "इस lecture का video server पर तैयार हो रहा है। "
+                    + "तब तक नीचे लिखा lecture पढ़कर सीख सकते हैं।", Ui.WARN_BG, Ui.AMBER));
+        }
+        content.addView(Ui.text(this, "📄 Lecture के notes", 18, Color.WHITE, true));
 
         if (secs != null) for (int i = 0; i < secs.length(); i++) {
             JSONObject sec = secs.optJSONObject(i);
@@ -2014,6 +2104,22 @@ public class MainActivity extends Activity {
             if (o == null) o = new JSONObject();
             o.put("done", true);
             p.put(String.valueOf(n), o);
+            saveCryptoProg(p);
+        } catch (Exception ignored) {}
+    }
+
+    private void saveCryptoVideoPos() {
+        if (videoView == null || cryptoChapter == null) return;
+        try {
+            int pos = videoView.getCurrentPosition();
+            int dur = videoView.getDuration();
+            JSONObject p = cryptoProg();
+            String id = String.valueOf(cryptoChapter.optInt("n"));
+            JSONObject o = p.optJSONObject(id);
+            if (o == null) o = new JSONObject();
+            o.put("t", pos / 1000);
+            if (dur > 0 && pos >= dur * 0.95) o.put("done", true);
+            p.put(id, o);
             saveCryptoProg(p);
         } catch (Exception ignored) {}
     }
@@ -4075,6 +4181,11 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if ("cryptoLecture".equals(screen)) {
+            if (landscape) {
+                landscape = false;
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                return;
+            }
             stopCryptoSpeech();
             screen = "main"; tab = "crypto"; render(); return;
         }
