@@ -283,8 +283,14 @@ async def build(ch):
     subprocess.run(["ffmpeg", "-y", "-v", "error",
                     "-f", "concat", "-safe", "0", "-i", os.path.join(work, "imgs.txt"),
                     "-f", "concat", "-safe", "0", "-i", os.path.join(work, "auds.txt"),
-                    "-r", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30",
-                    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "48k", "-ac", "1",
+                    # Botany videos jaisa format: 10fps, limited-range yuv420p.
+                    # Pehle 2fps + full-range yuvj420p banta tha (JPEG images ka
+                    # range aage badh jata tha) — Redmi par sirf black screen
+                    # dikhta tha, audio chalta rehta tha.
+                    "-vf", "fps=10,scale=in_range=pc:out_range=tv,format=yuv420p",
+                    "-c:v", "libx264", "-profile:v", "high", "-level", "3.1",
+                    "-preset", "veryfast", "-crf", "28", "-g", "50",
+                    "-c:a", "aac", "-b:a", "48k", "-ac", "1",
                     "-movflags", "+faststart", "-shortest", out_mp4], check=True)
     total = dur(out_mp4)
     print(f"chapter {n}: {total:.0f}s {os.path.getsize(out_mp4)//1024}KB segs={len(segs)}", flush=True)
@@ -322,7 +328,7 @@ async def main():
                              "durationSec": meta[n]["durationSec"],
                              "video": base + meta[n]["file"]})
     manifest.sort(key=lambda e: e["n"])
-    json.dump({"chapters": manifest}, open(os.path.join(OUT, "manifest.json"), "w"),
+    json.dump({"v": 2, "chapters": manifest}, open(os.path.join(OUT, "manifest.json"), "w"),
               ensure_ascii=False, indent=1)
     print("DONE", results)
 

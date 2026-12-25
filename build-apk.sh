@@ -61,8 +61,36 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
   if [ "$EXISTING" -gt 0 ]; then
     if curl -sf "https://raw.githubusercontent.com/jackwatson7070-pixel/jpu-student-app/crypto-videos/manifest.json" -o /tmp/old-manifest.json; then
       COUNT=$(python3 -c "import json;print(len(json.load(open('/tmp/old-manifest.json'))['chapters']))" 2>/dev/null || echo 0)
-      echo "crypto-videos branch par $COUNT lectures pehle se hain"
-      if [ "$COUNT" -ge 30 ]; then NEED=0; fi
+      MVER=$(python3 -c "import json;print(json.load(open('/tmp/old-manifest.json')).get('v',1))" 2>/dev/null || echo 1)
+      echo "crypto-videos branch par $COUNT lectures pehle se hain (manifest v$MVER)"
+      if [ "$COUNT" -ge 30 ] && [ "$MVER" -ge 2 ]; then NEED=0; fi
+      if [ "$COUNT" -ge 30 ] && [ "$MVER" -lt 2 ]; then
+        # Purane videos 2fps + full-range yuvj420p the — Redmi par black
+        # screen, audio chalta tha. Botany jaisa format (10fps, limited
+        # range yuv420p) me dobara encode karke server par badal do.
+        # Audio/duration same rahega, naya APK iske liye nahi chahiye.
+        echo "Purane crypto videos sahi format me re-encode kar raha hu"
+        sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git fetch origin crypto-videos --depth=1
+        git checkout -B crypto-videos-fix FETCH_HEAD
+        mkdir -p /tmp/fixed
+        for f in crypto-*.mp4; do
+          ffmpeg -y -v error -i "$f" \
+            -vf "fps=10,scale=in_range=pc:out_range=tv,format=yuv420p" \
+            -c:v libx264 -profile:v high -level 3.1 -preset veryfast -crf 28 -g 50 \
+            -c:a copy -movflags +faststart "/tmp/fixed/$f"
+          mv "/tmp/fixed/$f" "$f"
+          echo "re-encoded $f"
+        done
+        python3 -c "import json;d=json.load(open('manifest.json'));d['v']=2;json.dump(d,open('manifest.json','w'),ensure_ascii=False,indent=1)"
+        git add crypto-*.mp4 manifest.json
+        git commit -q -m "Crypto videos re-encode: 10fps limited-range yuv420p (black screen fix)"
+        git push -f origin HEAD:crypto-videos
+        echo "Re-encoded videos server par upload ho gaye"
+        NEED=0
+      fi
     fi
   fi
   if [ "$NEED" = "1" ]; then

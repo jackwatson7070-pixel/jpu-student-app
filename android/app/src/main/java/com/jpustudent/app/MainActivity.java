@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
     private String screen = "loading";
     private JSONObject currentDoc;
     private JSONObject currentLecture;
-    private VideoView videoView;
+    private LectureVideoView videoView;
     private boolean landscape = false;
 
     private int obStep = 0;
@@ -1736,7 +1736,7 @@ public class MainActivity extends Activity {
         }));
         content.addView(Ui.text(this, "Lecture " + lec.optInt("n") + ": " + lec.optString("title"),
                 19, Ui.NAVY, true));
-        videoView = new VideoView(this);
+        videoView = new LectureVideoView(this);
         videoView.setBackgroundColor(Color.BLACK);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 220));
@@ -1994,7 +1994,7 @@ public class MainActivity extends Activity {
         // Video lecture (Botany jaisa): server se stream hota hai
         String videoUrl = c.optString("video");
         if (!videoUrl.isEmpty()) {
-            videoView = new VideoView(this);
+            videoView = new LectureVideoView(this);
             videoView.setBackgroundColor(Color.BLACK);
             LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 220));
