@@ -187,8 +187,24 @@ def title_slide(ch):
     return img
 
 # ---------- TTS ----------
+_PIPER = None
 def tts_sync(text, path):
     if os.path.exists(path) and os.path.getsize(path) > 1000:
+        return
+    if os.environ.get("CRYPTO_TTS") == "piper":
+        global _PIPER
+        if _PIPER is None:
+            from piper import PiperVoice
+            _PIPER = PiperVoice.load(os.environ.get(
+                "PIPER_MODEL", "hi_IN-pratham-medium.onnx"))
+        import wave
+        wav = path + ".wav"
+        from piper import SynthesisConfig
+        with wave.open(wav, "wb") as wf:
+            _PIPER.synthesize_wav(text, wf, syn_config=SynthesisConfig(length_scale=1.18))
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", wav,
+                        "-codec:a", "libmp3lame", "-q:a", "5", path], check=True)
+        os.remove(wav)
         return
     from gtts import gTTS
     for attempt in range(5):
@@ -199,6 +215,9 @@ def tts_sync(text, path):
             print("tts retry", attempt, e, flush=True)
             import time; time.sleep(3 * (attempt + 1))
     raise RuntimeError("TTS failed: " + text[:60])
+
+def _tts_pair(tp):
+    tts_sync(tp[0], tp[1])
 
 def dur(path):
     r = subprocess.run(["ffprobe", "-v", "quiet", "-show_entries", "format=duration",
@@ -238,9 +257,14 @@ async def build(ch):
     for text, _ in segs:
         h = hashlib.sha1(text.encode()).hexdigest()[:20]
         paths.append(os.path.join(CACHE, h + ".mp3"))
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=16) as ex:
-        list(ex.map(lambda tp: tts_sync(tp[0], tp[1]), zip([t for t, _ in segs], paths)))
+    from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+    pairs = list(zip([t for t, _ in segs], paths))
+    if os.environ.get("CRYPTO_TTS") == "piper":
+        with ProcessPoolExecutor(max_workers=4) as ex:
+            list(ex.map(_tts_pair, pairs))
+    else:
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            list(ex.map(lambda tp: tts_sync(tp[0], tp[1]), pairs))
     # images + concat lists
     img_list, aud_list = [], []
     for i, ((text, maker), mp3) in enumerate(zip(segs, paths)):

@@ -68,8 +68,9 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
   if [ "$NEED" = "1" ]; then
     echo "Crypto lecture videos bana raha hu (30 lectures)..."
     sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core ffmpeg >/dev/null
-    pip install -q gTTS Pillow
-    CRYPTO_VIDEO_OUT="$PWD/crypto-videos-out" python3 tools/crypto_video_gen.py
+    pip install -q gTTS Pillow piper-tts
+    python3 -m piper.download_voices hi_IN-pratham-medium
+    CRYPTO_TTS=piper PIPER_MODEL="$PWD/hi_IN-pratham-medium.onnx" CRYPTO_VIDEO_OUT="$PWD/crypto-videos-out" python3 tools/crypto_video_gen.py
     ls -lh crypto-videos-out/*.mp4 | head -35
     git config user.name "github-actions[bot]"
     git config user.email "github-actions[bot]@users.noreply.github.com"
