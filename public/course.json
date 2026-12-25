@@ -1,0 +1,419 @@
+{
+ "semester": 1,
+ "subjects": [
+  "Botany MJC-1",
+  "Physics MIC-1"
+ ],
+ "lectures": [
+  {
+   "id": "botany-1",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 1 \u00b7 Classification",
+   "n": 1,
+   "title": "Classification History",
+   "durationSec": 710,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-01-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-01-notes.pdf"
+  },
+  {
+   "id": "botany-2",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 1 \u00b7 Classification",
+   "n": 2,
+   "title": "Whittaker Criteria",
+   "durationSec": 728,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-02-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-02-notes.pdf"
+  },
+  {
+   "id": "botany-3",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 1 \u00b7 Classification",
+   "n": 3,
+   "title": "Five Kingdoms",
+   "durationSec": 713,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-03-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-03-notes.pdf"
+  },
+  {
+   "id": "botany-4",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 4,
+   "title": "Algae Introduction",
+   "durationSec": 692,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-04-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-04-notes.pdf"
+  },
+  {
+   "id": "botany-5",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 5,
+   "title": "Algae Classification",
+   "durationSec": 658,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-05-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-05-notes.pdf"
+  },
+  {
+   "id": "botany-6",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 6,
+   "title": "Thallus Organisation",
+   "durationSec": 658,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-06-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-06-notes.pdf"
+  },
+  {
+   "id": "botany-7",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 7,
+   "title": "Algae Reproduction",
+   "durationSec": 663,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-07-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-07-notes.pdf"
+  },
+  {
+   "id": "botany-8",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 8,
+   "title": "Sexual Reproduction Life Cycle",
+   "durationSec": 639,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-08-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-08-notes.pdf"
+  },
+  {
+   "id": "botany-9",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 9,
+   "title": "Nostoc",
+   "durationSec": 643,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-09-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-09-notes.pdf"
+  },
+  {
+   "id": "botany-10",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 10,
+   "title": "Volvox",
+   "durationSec": 655,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-10-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-10-notes.pdf"
+  },
+  {
+   "id": "botany-11",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 11,
+   "title": "Oedogonium",
+   "durationSec": 717,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-11-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-11-notes.pdf"
+  },
+  {
+   "id": "botany-12",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 12,
+   "title": "Chara",
+   "durationSec": 628,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-12-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-12-notes.pdf"
+  },
+  {
+   "id": "botany-13",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 13,
+   "title": "Vaucheria",
+   "durationSec": 652,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-13-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-13-notes.pdf"
+  },
+  {
+   "id": "botany-14",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 14,
+   "title": "Batrachospermum",
+   "durationSec": 672,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-14-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-14-notes.pdf"
+  },
+  {
+   "id": "botany-15",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 2 \u00b7 Algae",
+   "n": 15,
+   "title": "Ectocarpus Economic Importance",
+   "durationSec": 815,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-15-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-15-notes.pdf"
+  },
+  {
+   "id": "botany-16",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 3 \u00b7 Virus",
+   "n": 16,
+   "title": "Virus Discovery",
+   "durationSec": 701,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-16-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-16-notes.pdf"
+  },
+  {
+   "id": "botany-17",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 3 \u00b7 Virus",
+   "n": 17,
+   "title": "Virus Structure Classification",
+   "durationSec": 678,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-17-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-17-notes.pdf"
+  },
+  {
+   "id": "botany-18",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 3 \u00b7 Virus",
+   "n": 18,
+   "title": "Bacteriophage Structure",
+   "durationSec": 687,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-18-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-18-notes.pdf"
+  },
+  {
+   "id": "botany-19",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 3 \u00b7 Virus",
+   "n": 19,
+   "title": "Lytic Cycle",
+   "durationSec": 655,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-19-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-19-notes.pdf"
+  },
+  {
+   "id": "botany-20",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 3 \u00b7 Virus",
+   "n": 20,
+   "title": "Lysogenic Cycle",
+   "durationSec": 703,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-20-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-20-notes.pdf"
+  },
+  {
+   "id": "botany-21",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 3 \u00b7 Virus",
+   "n": 21,
+   "title": "Tmv Corona Economic",
+   "durationSec": 708,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-21-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-21-notes.pdf"
+  },
+  {
+   "id": "botany-22",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 4 \u00b7 Bacteria",
+   "n": 22,
+   "title": "Bacteria Discovery Shapes",
+   "durationSec": 617,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-22-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-22-notes.pdf"
+  },
+  {
+   "id": "botany-23",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 4 \u00b7 Bacteria",
+   "n": 23,
+   "title": "Bacterial Cell Structure",
+   "durationSec": 604,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-23-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-23-notes.pdf"
+  },
+  {
+   "id": "botany-24",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 4 \u00b7 Bacteria",
+   "n": 24,
+   "title": "Gram Archaebacteria Eubacteria",
+   "durationSec": 698,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-24-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-24-notes.pdf"
+  },
+  {
+   "id": "botany-25",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 4 \u00b7 Bacteria",
+   "n": 25,
+   "title": "Bacteria Nutrition Reproduction",
+   "durationSec": 716,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-25-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-25-notes.pdf"
+  },
+  {
+   "id": "botany-26",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 4 \u00b7 Bacteria",
+   "n": 26,
+   "title": "Conjugation",
+   "durationSec": 732,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-26-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-26-notes.pdf"
+  },
+  {
+   "id": "botany-27",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 4 \u00b7 Bacteria",
+   "n": 27,
+   "title": "Transformation Transduction",
+   "durationSec": 618,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-27-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-27-notes.pdf"
+  },
+  {
+   "id": "botany-28",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 4 \u00b7 Bacteria",
+   "n": 28,
+   "title": "Nitrogen Fixation",
+   "durationSec": 715,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-28-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-28-notes.pdf"
+  },
+  {
+   "id": "botany-29",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 4 \u00b7 Bacteria",
+   "n": 29,
+   "title": "Bacteria Economic Importance",
+   "durationSec": 615,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-29-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-29-notes.pdf"
+  },
+  {
+   "id": "botany-30",
+   "subject": "Botany MJC-1",
+   "unit": "Unit 4 \u00b7 Bacteria",
+   "n": 30,
+   "title": "Mycoplasma Practical Revision",
+   "durationSec": 602,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-30-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/botany-30-notes.pdf"
+  },
+  {
+   "id": "physics-1",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 1 \u00b7 Calculus & Vector",
+   "n": 1,
+   "title": "Derivative Maxima Minima",
+   "durationSec": 667,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-01-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-01-notes.pdf"
+  },
+  {
+   "id": "physics-2",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 1 \u00b7 Calculus & Vector",
+   "n": 2,
+   "title": "Approximation Partial Differentiation",
+   "durationSec": 665,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-02-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-02-notes.pdf"
+  },
+  {
+   "id": "physics-3",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 1 \u00b7 Calculus & Vector",
+   "n": 3,
+   "title": "Integration Differential Equations",
+   "durationSec": 685,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-03-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-03-notes.pdf"
+  },
+  {
+   "id": "physics-4",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 1 \u00b7 Calculus & Vector",
+   "n": 4,
+   "title": "First Order Differential Equations",
+   "durationSec": 695,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-04-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-04-notes.pdf"
+  },
+  {
+   "id": "physics-5",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 1 \u00b7 Calculus & Vector",
+   "n": 5,
+   "title": "Vector Algebra",
+   "durationSec": 654,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-05-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-05-notes.pdf"
+  },
+  {
+   "id": "physics-6",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 1 \u00b7 Calculus & Vector",
+   "n": 6,
+   "title": "Gradient Divergence Curl",
+   "durationSec": 670,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-06-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-06-notes.pdf"
+  },
+  {
+   "id": "physics-7",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 2 \u00b7 Dynamics",
+   "n": 7,
+   "title": "Inertial Noninertial Frames",
+   "durationSec": 619,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-07-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-07-notes.pdf"
+  },
+  {
+   "id": "physics-8",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 2 \u00b7 Dynamics",
+   "n": 8,
+   "title": "Rotating Frame Centrifugal",
+   "durationSec": 718,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-08-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-08-notes.pdf"
+  },
+  {
+   "id": "physics-9",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 2 \u00b7 Dynamics",
+   "n": 9,
+   "title": "Coriolis Force Applications",
+   "durationSec": 627,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-09-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-09-notes.pdf"
+  },
+  {
+   "id": "physics-10",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 2 \u00b7 Dynamics",
+   "n": 10,
+   "title": "Special Relativity Postulates",
+   "durationSec": 639,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-10-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-10-notes.pdf"
+  },
+  {
+   "id": "physics-11",
+   "subject": "Physics MIC-1",
+   "unit": "Unit 2 \u00b7 Dynamics",
+   "n": 11,
+   "title": "Practical Revision",
+   "durationSec": 660,
+   "video": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-11-720.mp4",
+   "notes": "https://github.com/jackwatson7070-pixel/jpu-course-app/releases/download/videos-v1/physics-11-notes.pdf"
+  }
+ ]
+}

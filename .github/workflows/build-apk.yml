@@ -1,0 +1,38 @@
+name: Build JPU Student APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" >/dev/null || true
+          chmod +x build-apk.sh
+          VERSION_CODE=${{ github.run_number }} VERSION_NAME=1.${{ github.run_number }} ./build-apk.sh
+      - name: Upload APK as workflow artifact (backup copy only)
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: JPU-Student-apk
+          path: JPU-Student.apk
+          retention-days: 1
+      - name: Publish APK to release (fails loudly if APK missing)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -f JPU-Student.apk
+          gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title "JPU Student APK" --notes "Latest APK"
+          gh release upload apk-latest JPU-Student.apk --clobber

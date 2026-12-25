@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: jpu-student-app
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: echo "no build needed"
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ACCESS_KEY
+        generateValue: true
+      # Optional, free: Gemini API key for faster/more reliable photo recognition.
+      # Create at aistudio.google.com, paste ONLY in Render dashboard env vars.
+      - key: GEMINI_API_KEY
+        sync: false
+      # Admin email: sirf is email se Google login karne par Admin panel
+      # khulega. Value ONLY Render dashboard env vars me dalen, code me nahi.
+      - key: ADMIN_EMAIL
+        sync: false
+      # Supabase permanent data (01trader wala account): project URL +
+      # service key ONLY Render dashboard env vars me dalen, code me nahi.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false

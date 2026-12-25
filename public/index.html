@@ -1,0 +1,1369 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JPU Student</title>
+<style>
+:root{--blue:#2f7dff;--blue2:#22d3ee;--navy:#fff;--bg:#070b24;--card:#2b3054;--ink:#e8ecfa;--mut:#aeb8d8;--line:#454b73;--ok:#4ade80;--warn:#fbbf24;--green:#4ade80;--lime:#a3e635;--cyan:#22d3ee;--amber:#fbbf24;--pink:#f472b6;--purple:#a78bfa}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);padding-bottom:118px;min-height:100vh;
+background:
+ radial-gradient(560px 420px at 4% -4%,rgba(109,40,217,.55),transparent 65%),
+ radial-gradient(520px 460px at 104% 26%,rgba(8,145,178,.5),transparent 65%),
+ radial-gradient(620px 480px at 50% 108%,rgba(190,24,93,.42),transparent 65%),
+ #070b24;background-attachment:fixed}
+a{color:var(--cyan)}
+header{padding:22px 20px 6px;display:flex;gap:14px;align-items:center;max-width:560px;margin:auto}
+header .logo{width:64px;height:64px;background:#2563eb;color:#fff;border-radius:50%;display:grid;place-items:center;font-size:30px;flex:none;border:2px solid rgba(255,255,255,.35)}
+header h1{font-size:24px;margin:0;color:#fff;white-space:nowrap}header p{margin:2px 0 0;font-size:14px;color:var(--mut)}
+.bellbtn{margin-left:auto;position:relative;width:56px;height:56px;border-radius:18px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;flex:none}
+.bellbtn svg{width:34px;height:34px}
+.bellbadge{position:absolute;top:-7px;right:-7px;min-width:24px;height:24px;border-radius:12px;background:#ef4444;color:#fff;font-size:12px;font-weight:800;display:none;place-items:center;padding:0 5px}
+.bellbadge.on{display:grid}
+@keyframes bellshake{0%,100%{transform:rotate(0)}25%{transform:rotate(14deg)}75%{transform:rotate(-14deg)}}
+.bellbtn.fresh svg{animation:bellshake .5s ease 3}
+.remrow{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;margin:10px 0;cursor:pointer}
+.remrow .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none}
+.remrow h3{margin:0 0 2px;font-size:16px;color:#fff}.remrow p{margin:0;color:var(--mut);font-size:13px}
+main{padding:8px 20px 16px;max-width:560px;margin:auto}
+.hello{font-size:15px;color:var(--cyan);font-weight:600;margin:14px 0 2px}
+.bigq{font-size:30px;font-weight:800;color:#fff;margin:10px 0 4px}
+.sub{color:var(--mut);font-size:15px;margin:0 0 14px}
+.bigcard{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:20px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer}
+.bigcard.dark{background:linear-gradient(120deg,#2b3054,#274b63)}
+.bigcard .ic{width:56px;height:56px;border-radius:16px;background:#232847;display:grid;place-items:center;font-size:28px;flex:none}
+.bigcard h2{margin:0 0 3px;font-size:19px;color:#fff}.bigcard p{margin:0;color:var(--mut);font-size:13px}
+.pill{display:inline-block;background:var(--lime);color:#1a2e05;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:800;letter-spacing:.4px}
+.pill.light{background:#232847;color:var(--cyan)}
+.chev{margin-left:auto;color:var(--mut);font-size:24px;font-weight:800;flex:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.folder{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:16px;cursor:pointer}
+.folder .ic{font-size:40px;line-height:1}.folder h3{margin:8px 0 2px;font-size:16px;color:#fff}.folder p{margin:0;color:var(--mut);font-size:12px}
+.chips{display:flex;gap:10px;padding:4px 0 12px}
+.chip{flex:1;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:28px;padding:14px 8px;font-size:15px;font-weight:700;cursor:pointer}
+.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.subj{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:20px;margin:12px 0;cursor:pointer}
+.subj .top{display:flex;gap:16px;align-items:center}
+.subj .ic{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;font-size:28px;font-weight:800;color:#06281a;flex:none}
+.subj h2{margin:0;font-size:27px;color:#fff}.subj p{margin:2px 0 0;color:var(--mut);font-size:15px}
+.code{font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px;vertical-align:2px}
+.progress{height:10px;background:#fff;border-radius:8px;overflow:hidden;margin:16px 0 8px}.progress i{display:block;height:100%;border-radius:8px}
+.subj .foot{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px}
+.cont{margin-left:auto;background:var(--blue);color:#fff;border:0;border-radius:24px;padding:9px 20px;font-size:14px;font-weight:700;cursor:pointer}
+nav{position:fixed;left:20px;right:20px;bottom:18px;max-width:520px;margin:auto;background:rgba(58,63,99,.92);border:1px solid var(--line);border-radius:36px;display:flex;z-index:5;padding:8px;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+nav button{flex:1;background:none;border:0;border-radius:30px;padding:8px 0 10px;font-size:13px;color:var(--mut);cursor:pointer}
+nav button.on{background:var(--blue);color:#fff;font-weight:700}nav .nic{display:block;font-size:22px;line-height:1.15}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:28px;padding:14px 18px;font-size:15px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.green{background:var(--green);color:#06281a}
+.btn:disabled{opacity:.5}
+.fab{position:fixed;right:22px;bottom:116px;width:60px;height:60px;border-radius:50%;background:var(--blue);color:#fff;font-size:30px;border:0;box-shadow:0 8px 20px rgba(0,0,0,.5);cursor:pointer;z-index:6}
+.upbar{display:flex;gap:14px;margin:14px 0}
+.upbar button{flex:1;border:0;border-radius:24px;padding:16px 8px;font-size:19px;font-weight:800;cursor:pointer;line-height:1.25}
+.upbar button small{display:block;font-size:14px;font-weight:400;color:rgba(255,255,255,.75)}
+.upbar .cam{background:var(--blue);color:#fff}.upbar .gal{background:var(--card);color:#fff;border:1px solid var(--line)}
+.row{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;margin:10px 0;display:flex;gap:12px;align-items:center;cursor:pointer}
+.row img{width:52px;height:52px;object-fit:cover;border-radius:10px;background:#232847}
+.row h3{margin:0 0 2px;font-size:16px;color:#fff}.row p{margin:0;color:var(--mut);font-size:13px}
+.play{width:68px;height:68px;border-radius:50%;background:#fff;color:var(--blue);display:grid;place-items:center;font-size:26px;flex:none}
+.play.done{background:var(--green);color:#06281a}
+.tag{display:inline-block;background:#232847;color:var(--cyan);border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600}
+.tag.done{background:#1e3a34;color:var(--ok)}.tag.back{background:#3a2e1a;color:var(--warn)}
+input,select,textarea{width:100%;padding:16px 20px;border:1px solid var(--line);border-radius:28px;font-size:16px;margin:6px 0 12px;background:var(--card);color:#fff}
+input::placeholder{color:var(--mut)}
+label{font-size:13px;font-weight:600;color:var(--mut)}
+.modal{position:fixed;inset:0;background:rgba(3,6,24,.66);display:none;place-items:end center;z-index:20}
+.modal.open{display:grid}.sheet{background:#1c2145;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:32px 32px 0 0;padding:20px;border:1px solid var(--line)}
+.sheet .handle{width:56px;height:6px;border-radius:4px;background:#fff;margin:0 auto 16px}
+.banner{background:#3a2e1a;border:1px solid #6b5518;color:#fde68a;border-radius:20px;padding:14px;margin:12px 0;font-size:14px}
+video{width:100%;border-radius:20px;background:#000}
+.mut{color:var(--mut);font-size:14px}.hidden{display:none}
+.viewer img{width:100%;border-radius:16px;transition:transform .2s}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv b{text-align:right;word-break:break-all;color:#fff}
+.copyrow{display:flex;gap:8px;align-items:center}.copyrow input{margin:6px 0}
+h2.sec{font-size:20px;margin:18px 0 8px;color:#fff}
+.pagetitle{font-size:28px;font-weight:800;color:#fff;margin:10px 0 2px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:20px;cursor:pointer}
+.tile .dot{width:46px;height:46px;border-radius:50%;margin-bottom:16px}
+.tile h3{margin:0 0 4px;font-size:21px;color:#fff}.tile p{margin:0;color:var(--mut);font-size:14px}
+.classcard{background:linear-gradient(120deg,#2b3054,#274b63);border:1px solid var(--line);border-radius:28px;padding:20px;margin:12px 0;cursor:pointer}
+.folderrow{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:18px;margin:12px 0;display:flex;gap:16px;align-items:center;cursor:pointer}
+.folderrow .fic{width:74px;height:74px;border-radius:20px;display:grid;place-items:center;font-size:34px;flex:none}
+.folderrow h3{margin:0 0 3px;font-size:23px;color:#fff}.folderrow p{margin:0;color:var(--mut);font-size:15px}
+.loginwrap{max-width:460px;margin:auto;padding:44px 4px 20px;text-align:center}
+.loginwrap .biglogo{width:120px;height:120px;background:#2563eb;border:2px solid rgba(255,255,255,.4);border-radius:50%;display:grid;place-items:center;font-size:56px;margin:0 auto 20px}
+.loginwrap h1{font-size:38px;color:#fff;margin:0}
+.loginwrap .tagline{color:var(--cyan);font-weight:700;font-size:17px;margin:4px 0 26px}
+.loginwrap .lead{text-align:left;color:var(--mut);font-size:17px;line-height:1.45;margin:0 6px 22px}
+.logincard{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:22px;text-align:left}
+.logincard h2{color:#fff;font-size:24px;margin:0 0 6px}
+.gbtn{width:100%;background:#fff;color:#0d1b3e;border:0;border-radius:32px;padding:18px;font-size:17px;font-weight:800;cursor:pointer;margin-top:14px}
+.gbtn .g{color:#4285f4;font-size:20px}
+.skiplink{color:var(--mut);font-weight:700;font-size:17px;margin:26px 0;cursor:pointer;background:none;border:0}
+.acctrow{display:flex;gap:14px;align-items:center;background:#2e3560;border:1.5px solid #fff;border-radius:24px;padding:14px 16px;margin:12px 0;cursor:pointer;text-align:left}
+.acctrow .av{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;color:#06202b;flex:none}
+.acctrow h3{margin:0;color:#fff;font-size:19px}.acctrow p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.paycard{background:linear-gradient(120deg,#2b3054,#274b63);border:1px solid var(--line);border-radius:28px;padding:20px;margin:14px 0}
+.feerow{display:flex;justify-content:space-between;gap:12px;padding:12px 0;font-size:17px;color:var(--mut)}
+.feerow b{color:#fff}
+.feerow.total{border-top:1px solid var(--mut);margin-top:8px;padding-top:16px;color:#fff;font-weight:800;font-size:22px}
+.feerow.total b{color:var(--lime);font-size:32px}
+.scanwrap{text-align:center;margin:20px 0}
+.scanbox{display:inline-block;border:1px solid var(--line);border-radius:28px;padding:20px;background:var(--card);position:relative}
+.scanbox img{max-width:230px;width:100%;border-radius:16px;background:#fff}
+.dlbtn{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:19px;text-decoration:none;border:2px solid #fff}
+.biggreen{width:100%;background:var(--green);color:#06281a;border:0;border-radius:34px;padding:20px;font-size:19px;font-weight:800;cursor:pointer;margin:14px 0}
+.ob{position:fixed;inset:0;z-index:50;overflow:auto;padding:20px 16px 40px;background:
+ radial-gradient(560px 420px at 4% -4%,rgba(109,40,217,.55),transparent 65%),
+ radial-gradient(520px 460px at 104% 26%,rgba(8,145,178,.5),transparent 65%),
+ radial-gradient(620px 480px at 50% 108%,rgba(190,24,93,.42),transparent 65%),#070b24}
+.obin{max-width:520px;margin:auto}
+.obprog{display:flex;gap:6px;margin:16px 0}.obprog i{flex:1;height:6px;border-radius:6px;background:#2b3054}.obprog i.on{background:var(--blue)}
+.obopt{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:18px;margin:12px 0;display:flex;gap:14px;align-items:center;cursor:pointer;font-size:17px;font-weight:700;color:#fff}
+.obopt.sel{border-color:var(--blue);background:#2e3560}
+.obopt .ic{width:52px;height:52px;border-radius:14px;background:#232847;display:grid;place-items:center;font-size:26px;flex:none}
+.obgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.obgrid .obopt{justify-content:center;padding:22px 10px}
+.obnav{display:flex;gap:12px;margin-top:20px}.obnav .btn{flex:1;padding:16px}
+.steps{margin:12px 0}.step{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:20px;margin:8px 0;background:var(--card)}
+.step .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;background:#232847;color:var(--cyan)}
+.step.done .dot{background:var(--green);color:#06281a}.step.now{border-color:var(--blue)}.step.now .dot{background:var(--blue);color:#fff}
+.step h3{margin:2px 0;font-size:15px;color:#fff}.step p{margin:0;color:var(--mut);font-size:13px}
+.collist{max-height:46vh;overflow:auto}
+.collist .row{margin:8px 0}.collist .row.sel{border-color:var(--blue);background:#2e3560}
+.centerpop{position:fixed;inset:0;background:rgba(3,6,24,.66);display:none;place-items:center;z-index:60;padding:18px}
+.centerpop.open{display:grid}
+.popcard{background:linear-gradient(160deg,#3a4066,#232847);border:1px solid var(--line);border-radius:32px;max-width:430px;width:100%;max-height:92vh;overflow:auto;padding:26px;box-shadow:0 18px 50px rgba(0,0,0,.5);text-align:center}
+.popcard .popic{width:76px;height:76px;border-radius:50%;background:var(--amber);color:#1a1207;display:grid;place-items:center;font-size:38px;font-weight:800;margin:0 auto 16px}
+.popcard h2{margin:4px 0 10px;color:#fff;font-size:23px}
+.popcard p{color:var(--mut);font-size:16px;line-height:1.5;margin:6px 0;text-align:left}
+.popcard p b{color:#fff}
+.popbtns{display:flex;gap:12px;margin-top:18px}.popbtns .btn{flex:1;padding:16px 8px;border-radius:30px;font-size:17px}
+.logrow{background:#1c2145;border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin:8px 0;font-size:13px}
+.logrow.err{border-color:#7f1d3a;color:#fda4af}
+</style></head><body>
+<header id="hdr"><div class="logo">🎓</div><div style="min-width:0"><h1 id="hTitle">JPU Student</h1><p id="hSub">Padhai · Course · Documents</p></div>
+<button class="bellbtn" id="bellBtn" title="Reminder — kya-kya karna hai" onclick="openReminders()" aria-label="Reminder">
+<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="5" width="18" height="16" rx="3" fill="#ffffff" stroke="#0b3fa8" stroke-width="1.6"/><path d="M3 9.5h18" stroke="#0b3fa8" stroke-width="1.6"/><path d="M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v1.5H3V8Z" fill="#dc2626"/><rect x="7" y="2.8" width="2.4" height="4.4" rx="1.2" fill="#0b3fa8"/><rect x="14.6" y="2.8" width="2.4" height="4.4" rx="1.2" fill="#0b3fa8"/><circle cx="7.5" cy="13" r="1.3" fill="#f59e0b"/><circle cx="12" cy="13" r="1.3" fill="#0b6fd6"/><circle cx="16.5" cy="13" r="1.3" fill="#dbe5f7"/><circle cx="7.5" cy="17" r="1.3" fill="#dbe5f7"/><circle cx="12" cy="17" r="1.3" fill="#dc2626"/><circle cx="16.5" cy="17" r="1.3" fill="#dbe5f7"/></svg>
+<span class="bellbadge" id="bellBadge">0</span></button></header>
+<main id="app"></main>
+<div id="onboard"></div>
+<button class="fab hidden" id="fab" title="Document upload karen">+</button>
+<nav id="mainNav">
+ <button data-tab="home" class="on"><span class="nic">⌂</span>Home</button>
+ <button data-tab="course"><span class="nic">▦</span>Course</button>
+ <button data-tab="docs"><span class="nic">🗂</span>Documents</button>
+</nav>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="centerpop" id="centerPop"><div class="popcard" id="popCard"></div></div>
+<input type="file" id="filePick" accept="image/*,application/pdf" class="hidden">
+<input type="file" id="camPick" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="slipPick" accept="image/*,application/pdf" class="hidden">
+
+<script>
+const $=s=>document.querySelector(s), app=$('#app');
+let tab='home', course=null, docs=[], profile={}, folder=null, subject=null, slipSemester=null, watch=null, flow=null;
+let isAdmin=false, googleEmail='', googleName='', googleLinked=false, screen='main';
+const curSem=()=>{const n=+profile.semester||1;return n>=1&&n<=8?n:1};
+const firstName=()=>((profile.name||googleName||'Student').trim().split(/\s+/)[0]||'Student');
+// PIN nahi hai: browser ka apna account token (Google login app se judta hai)
+const TOKEN=()=>{let t=localStorage.getItem('accountToken')||'';
+  if(t.length<32){t=[...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    localStorage.setItem('accountToken',t)}return t};
+const api=async(p,o={})=>{o.headers={...(o.headers||{}),'Authorization':'Bearer '+TOKEN()};
+  if(o.body&&typeof o.body==='object'){o.headers['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
+  const r=await fetch(p,o);
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.detail||j.error||r.status)}
+  return r.json()};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDur=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const prog=()=>JSON.parse(localStorage.getItem('lecProg')||'{}');
+/* ---- Phone backup (pakka ilaaj): Render free disk temporary hai, deploy par
+   server ke documents mit jate hain. Isliye har document phone ke IndexedDB me
+   bhi save hota hai; app khulne par server par jo document gayab ho, wo phone
+   se khud wapas upload ho jata hai. Profile + form-flow bhi phone par backup. */
+const idbOpen=()=>new Promise((res,rej)=>{const r=indexedDB.open('jpu-student',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'clientId'});
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function idbTx(mode,fn){const db=await idbOpen();return new Promise((res,rej)=>{
+  const tx=db.transaction('docs',mode),st=tx.objectStore('docs');let out;
+  const rq=fn(st);if(rq)rq.onsuccess=()=>out=rq.result;
+  tx.oncomplete=()=>res(out);tx.onerror=()=>rej(tx.error)})}
+const idbAll=()=>idbTx('readonly',st=>st.getAll()).catch(()=>[]);
+const idbPut=d=>idbTx('readwrite',st=>st.put(d)).catch(()=>{});
+const idbDel=id=>idbTx('readwrite',st=>st.delete(id)).catch(()=>{});
+const blobToDataUrl=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r(null);fr.readAsDataURL(b)});
+function saveFlowLocal(){try{if(flow&&flow.status)localStorage.setItem('jpuFlow',JSON.stringify(flow))}catch{}}
+async function restoreFromPhone(){
+  try{ // profile: server reset ho to phone wali details wapas bhejo
+    const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');
+    const missing=Object.keys(lp).filter(k=>lp[k]!=null&&lp[k]!==''&&lp[k]!==0&&(profile[k]==null||profile[k]===''||profile[k]===0));
+    if(missing.length){profile={...lp,...profile};
+      try{profile=await api('/api/profile',{method:'PUT',body:profile});
+        localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}}
+  }catch{}
+  try{ // documents: phone backup se gayab document wapas, server wale ka backup banao
+    const local=await idbAll(), localIds=new Set(local.map(d=>d.clientId));
+    const serverIds=new Set(docs.map(d=>d.clientId||d.id));
+    for(const d of local){ if(serverIds.has(d.clientId))continue;
+      try{const {dataUrl,...meta}=d;
+        const nd=await api('/api/documents',{method:'POST',body:{...meta,dataUrl}});
+        docs.unshift(nd);serverIds.add(d.clientId)}catch{}}
+    for(const d of docs){ const cid=d.clientId||d.id; if(localIds.has(cid))continue;
+      try{const r=await fetch('/api/documents/'+d.id+'/file',{headers:{'Authorization':'Bearer '+TOKEN()}});
+        if(!r.ok)continue;const dataUrl=await blobToDataUrl(await r.blob());
+        if(dataUrl)await idbPut({...d,clientId:cid,dataUrl})}catch{}}
+    docs.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  }catch{}
+  try{ // form-flow: server reset ho gaya ho to phone wala status wapas lagao
+    const lf=JSON.parse(localStorage.getItem('jpuFlow')||'null');
+    if(lf&&lf.status&&lf.status!=='not_started'&&(!flow||flow.status==='not_started')){
+      try{flow=await api('/api/form-flow/restore',{method:'POST',body:{flow:lf}})}
+      catch{flow=lf}}
+    saveFlowLocal();
+  }catch{}
+}
+function openSheet(html){$('#sheet').innerHTML=html;$('#modal').classList.add('open')}
+function closeSheet(){$('#modal').classList.remove('open')}
+$('#modal').onclick=e=>{if(e.target.id==='modal')closeSheet()};
+
+
+// ---- Onboarding / Profile setup ----
+const COLLEGES=[
+ // Constituent colleges — source: jpv.ac.in/colleges
+ "Rajendra College, Chapra","Ganga Singh College, Chapra","Prabhunath College, Parsa","Kamla Rai College, Gopalganj",
+ "D.A.V. PG College, Siwan","R.B.G.R. College, Maharajganj","Ram Jaipal College, Chapra","PC Vigyan College, Chapra",
+ "Hotilal Ramnath College, Amnour","Mahendra Mahila College, Gopalganj","Vidya Bhawan Mahila College, Siwan",
+ "Jagdam College, Chapra","Jaglal Choudhary College, Chapra","Yadu Nandan College, Dighwara","Gopeshwar College, Hathwa",
+ "Raja Singh College, Siwan","Jai Prakash Mahila College, Chapra","Nand Lal Singh College, Daudpur",
+ "Bhola Prasad Singh College, Bhore","Narayan College, Goriakothi","Hari Ram College, Mairwa",
+ // Affiliated colleges — source: jpv.ac.in/affiliated-colleges
+ "Purvottar Railway College, Sonpur","Dr. P.N. Singh Degree College, Chapra","Deshratna Rajendra Degree College, Ziradei",
+ "M.S.P. Degree College, Thawe, Gopalganj","Z.A. Islamia College, Siwan","S.M.D Degree College, Jalalpur",
+ "M.R.D.C.R. Degree College, Mairwa, Siwan","Pandit Ujiwal K.M. College","Daroga Prasad Rai Degree College, Siwan",
+ "Sri Kant Babu Degree College, Gopalganj","D.B.S.D. Degree College, Kadna, Saran","Lok Mahavidyalaya, Hafizpur, Saran",
+ "Mazharul Haq Degree College, Tarwara, Siwan","B.D.S.M.M. College, Chapra",
+ "Dr. Bhushan Prasaad Yadav Degree College, Garkha, Saran"];
+let obStep=0, obData={};
+function profileDone(){return profile&&((profile.onboarded&&profile.course&&profile.college)||(profile.course&&profile.semester&&profile.university&&profile.college))}
+function startOnboard(edit){
+  obStep=0;
+  obData={course:profile.course||'',semester:profile.semester||'',session:profile.session||'',university:profile.university||'Jai Prakash University (JPU), Chapra',college:profile.college||''};
+  renderOb(edit);
+}
+function renderOb(edit){
+  const titles=['Aap kaun-sa course kar rahe hain?','Kaun-sa semester hai?','University chunen','Apna college chunen'];
+  const subs=['B.Sc, B.A, B.Com — jo aap padh rahe hain wo chunen','Abhi jis semester me hain wo chunen','JPU pehle se chuna hai','List me search karke apna college chunen'];
+  let body='';
+  if(obStep===0){
+    body=[['B.Sc','🔬','Science'],['B.A','📚','Arts'],['B.Com','💼','Commerce'],['BCA','💻','Computer'],['BBA','📈','Business']]
+      .map(c=>`<div class="obopt ${obData.course===c[0]?'sel':''}" onclick="obPick('course','${c[0]}')"><div class="ic">${c[1]}</div><div>${c[0]}<div class="mut" style="font-weight:400">${c[2]}</div></div></div>`).join('');
+  }else if(obStep===1){
+    body='<div class="obgrid">'+[1,2,3,4,5,6,7,8].map(n=>`<div class="obopt ${+obData.semester===n?'sel':''}" onclick="obPick('semester',${n})">Semester ${n}</div>`).join('')+'</div>'
+    +'<label>Session (admission wala saal)</label><div class="chips">'
+    +['2023-27','2024-28','2025-29','2026-30'].map(x=>`<button class="chip ${obData.session===x?'on':''}" onclick="obPick('session','${x}')">${x}</button>`).join('')
+    +'</div><p class="mut">Session se app samjhega kaun-sa form aapko bharna hai.</p>';
+  }else if(obStep===2){
+    body=`<div class="obopt ${obData.university.startsWith('Jai Prakash')?'sel':''}" onclick="obPick('university','Jai Prakash University (JPU), Chapra')"><div class="ic">🎓</div><div>Jai Prakash University (JPU)<div class="mut" style="font-weight:400">Chapra, Bihar</div></div></div>
+    <div class="obopt ${!obData.university.startsWith('Jai Prakash')?'sel':''}" onclick="obPick('university','')"><div class="ic">🏫</div><div>Dusri University</div></div>
+    ${!obData.university.startsWith('Jai Prakash')?`<input id="obUni" placeholder="University ka naam likhen" value="${esc(obData.university)}" oninput="obData.university=this.value;obBtn()">`:''}`;
+  }else{
+    body=`<input id="obSearch" placeholder="🔍 College search karen — jaise Ganga Singh" oninput="obCollegeList(this.value)">
+    <div class="collist" id="obColleges"></div>
+    <input id="obOther" placeholder="List me nahi hai? College ka naam yahan likhen" value="${COLLEGES.includes(obData.college)?'':esc(obData.college)}" oninput="obData.college=this.value.trim();obBtn()">`;
+  }
+  $('#onboard').innerHTML=`<div class="ob"><div class="obin">
+    <div style="display:flex;gap:12px;align-items:center"><div class="logo" style="width:52px;height:52px;background:linear-gradient(145deg,var(--navy),var(--blue2));color:#fff;border-radius:50%;display:grid;place-items:center;font-size:24px">🎓</div>
+    <div><h1 style="margin:0;color:var(--navy);font-size:21px">JPU Student</h1><p class="mut" style="margin:0">Pehle thodi jaankari de do</p></div></div>
+    <div class="obprog">${[0,1,2,3].map(i=>`<i class="${i<=obStep?'on':''}"></i>`).join('')}</div>
+    <p class="mut">Step ${obStep+1} / 4</p>
+    <h2 class="bigq">${titles[obStep]}</h2><p class="sub">${subs[obStep]}</p>
+    ${body}
+    <div class="obnav">
+      ${obStep>0?`<button class="btn ghost" onclick="obStep--;renderOb(${edit?'true':'false'})">← Peeche</button>`:''}
+      <button class="btn" id="obNext" onclick="obNext(${edit?'true':'false'})">${obStep===3?'Save karen ✓':'Aage →'}</button>
+    </div>
+    ${edit?'<button class="btn ghost" style="width:100%;margin-top:12px" onclick="document.querySelector(\'#onboard\').innerHTML=\'\'">Band karen</button>':''}
+  </div></div>`;
+  if(obStep===3)obCollegeList('');
+  obBtn();
+}
+function obCollegeList(q){
+  q=(q||'').toLowerCase();
+  const list=COLLEGES.filter(c=>c.toLowerCase().includes(q));
+  $('#obColleges').innerHTML=list.length?list.map(c=>`<div class="row ${obData.college===c?'sel':''}" onclick="obPick('college','${c.replace(/'/g,"\\'")}')"><div style="flex:1"><h3>${esc(c)}</h3></div>${obData.college===c?'<span class="tag done">✓</span>':''}</div>`).join('')
+    :'<p class="mut">Is naam ka college list me nahi mila — neeche naam likh do.</p>';
+}
+function obPick(k,v){obData[k]=v;renderOb(window._obEdit)}
+function obValid(){return [!!obData.course,!!obData.semester,!!(obData.university||'').trim(),!!(obData.college||'').trim()][obStep]}
+function obBtn(){const b=$('#obNext');if(b)b.disabled=!obValid()}
+async function obNext(edit){
+  if(!obValid())return;
+  if(obStep<3){obStep++;renderOb(edit);return}
+  profile={...profile,...obData,semester:+obData.semester,onboarded:true};
+  localStorage.setItem('jpuProfile',JSON.stringify(profile));
+  try{await api('/api/profile',{method:'PUT',body:profile})}catch(e){}
+  $('#onboard').innerHTML='';render();
+  alert('Profile save ho gayi ✓\n'+profile.course+' • Semester '+profile.semester+'\n'+profile.college);
+}
+
+function setChrome(show,title,sub){
+  document.querySelector('#hdr').style.display=show?'flex':'none';
+  document.querySelector('#mainNav').style.display=show?'flex':'none';
+  if(title)$('#hTitle').textContent=title;
+  if(sub!=null)$('#hSub').textContent=sub;
+}
+function loginView(){
+  screen='login';setChrome(false);
+  app.innerHTML=`<div class="loginwrap">
+   <div class="biglogo">🎓</div>
+   <h1>JPU Student</h1>
+   <p class="tagline">Padhai · Course · Documents</p>
+   <p class="lead">Sir, aapka saara kaam ek hi app me — documents, lectures aur exam form ka reminder.</p>
+   <div class="logincard"><h2>Login karen</h2>
+    <p class="mut" style="margin:0">Google account se login karne par aapka data usi account se bandh jayega.</p>
+    <button class="gbtn" onclick="googleLoginWeb()"><span class="g">G</span> Google se login karen</button>
+   </div>
+   <button class="skiplink" onclick="localStorage.setItem('loginSkip','1');screen='main';render();if(!profileDone())startOnboard(false)">Abhi bina login ke chalen &nbsp;&gt;</button>
+   <p class="mut">Jai Prakash University, Chapra</p>
+  </div>`;
+}
+function googleLoginWeb(){
+  location.href='/auth/google/start?code='+encodeURIComponent(TOKEN());
+}
+async function load(){
+  course=await (await fetch('/course.json')).json();
+  try{docs=(await api('/api/documents')).documents}catch{docs=[]}
+  try{profile=await api('/api/profile')}catch{profile={}}
+  try{const lp=JSON.parse(localStorage.getItem('jpuProfile')||'{}');const sb=profile.backPapers||[];
+    profile={...lp,...profile};
+    const union=[...sb];let consentChanged=false;
+    (lp.backPapers||[]).forEach(b=>{if(!b?.paper)return;
+      const ex=union.find(x=>String(x.paper).toLowerCase()===String(b.paper).toLowerCase()&&x.semester===b.semester);
+      if(!ex)union.push(b);
+      else if(typeof b.reminderPermission==='boolean'&&ex.reminderPermission!==b.reminderPermission){
+        ex.reminderPermission=b.reminderPermission;ex.consentAt=b.consentAt||ex.consentAt;consentChanged=true}});
+    if(union.length)profile.backPapers=union;
+    if(union.length!==sb.length||consentChanged)try{profile=await api('/api/profile',{method:'PUT',body:profile})}catch{}}catch{}
+  try{flow=await api('/api/form-flow')}catch{flow=null}
+  try{const me=await api('/api/auth/me');isAdmin=!!me.isAdmin;
+    googleEmail=me.email||'';googleName=me.name||'';googleLinked=!!me.googleLinked}catch{}
+  await restoreFromPhone();
+  if(!googleLinked&&!localStorage.getItem('loginSkip')){loginView();loadWatch();return}
+  render();
+  if(!profileDone())startOnboard(false);
+  loadWatch();
+  checkUpiReturn();
+}
+function backPapers(){const out=[];docs.forEach(d=>{if(d.docType!=='Marksheet')return;(d.backPapers||[]).forEach(b=>{if(!out.some(o=>o.paper.toLowerCase()===String(b).toLowerCase()&&o.sem===d.semester))out.push({sem:d.semester,paper:b})})});
+  (profile.backPapers||[]).forEach(b=>{if(!out.some(o=>o.paper.toLowerCase()===String(b.paper).toLowerCase()&&o.sem===b.semester))out.push({sem:b.semester,paper:b.paper})});return out}
+
+/* ---------- Reminder (upar right calendar) ---------- */
+function reminders(){
+  const items=[];
+  const fs=flow?.status;
+  if(fs==='payment_due')items.push({ic:'💰',bg:'#fef3c7',title:'Paisa dalna hai',
+    sub:'Details save ho gayi hain — paisa dal do, phir company payment karke form submit karegi',act:'formPrep()',fresh:true});
+  else if(fs==='payment_submitted')items.push({ic:'⏳',bg:'#e0eaff',title:'Paisa confirm ho raha hai',
+    sub:'Confirm hote hi payment + form submit hoga',act:'formPrep()'});
+  else if(fs==='payment_confirmed')items.push({ic:'🧾',bg:'#e7f6ec',title:'Paisa mil gaya — payment + submit baki hai',
+    sub:'Company ki taraf se payment karke form submit hoga',act:'formPrep()'});
+  else if(fs==='submitted')items.push({ic:'📄',bg:'#e0eaff',title:'Form submit ho gaya — receipt add karni hai',
+    sub:'Receipt semester wale folder me add hogi',act:'formPrep()'});
+  else if(fs==='document_added')items.push({ic:'🖨️',bg:'#e7f6ec',title:'Print chahiye kya?',
+    sub:'Document semester folder me add ho gaya — print chahiye to din chunen',act:'formPrep()',fresh:true});
+  else if(fs==='completed'&&flow.print?.wanted)items.push({ic:'🖨️',bg:'#e7eefc',title:'Print taiyaar hoga',
+    sub:(flow.print.date?'Din: '+flow.print.date+' · ':'')+'College ke paas wali shop par mil jayega',act:'formPrep()'});
+  const backs=backPapers();
+  const fresh=(watch?.notices||[]).filter(n=>n.isNew&&n.matched);
+  // Reminder backend me save hai — baar-baar app me nahi dikhaya jayega.
+  // Sirf jab kaam ka link aa jaye tabhi calendar par naya kaam dikhega.
+  fresh.forEach(n=>items.push({ic:'📢',bg:'#fee2e2',title:'Sir, aapka link aa chuka hai',
+    sub:n.title,act:'linkPopupByUrl(\''+n.url+'\')',fresh:true}));
+  const need=[['name','Naam'],['rollNumber','Roll Number'],['registrationNumber','Registration Number'],
+    ['dob','Date of Birth'],['college','College'],['subjects','Subjects']];
+  const missing=need.filter(([k])=>!profile[k]);
+  if(fresh.length&&missing.length)
+    items.push({ic:'🪪',bg:'#e7f6ec',title:'Kuch details kam hain',
+      sub:missing.map(([,l])=>l).join(', ')+' — bhar do, form me khud bhar jayega',act:'meriDetails()'});
+  if(!profileDone())
+    items.push({ic:'🎓',bg:'#e7eefc',title:'Profile poori karen',
+      sub:'Course, semester, university aur college chunen',act:'window._obEdit=true;startOnboard(true)'});
+  return items;
+}
+function updateBell(){
+  const b=document.querySelector('#bellBadge'),btn=document.querySelector('#bellBtn');
+  if(!b||!btn)return;
+  let items=[];try{items=reminders()}catch{items=[]}
+  b.textContent=items.length;
+  b.classList.toggle('on',items.length>0);
+  btn.classList.toggle('fresh',items.some(i=>i.fresh));
+}
+function openReminders(){
+  const items=reminders();
+  openSheet(`<h2 class="sec">🗓️ Reminder — kya-kya karna hai</h2>
+  ${items.length?items.map(i=>`<div class="remrow" onclick="closeSheet();${i.act}">
+    <div class="ic" style="background:${i.bg}">${i.ic}</div>
+    <div style="flex:1"><h3>${esc(i.title)}${i.fresh?' <span class="tag" style="background:#fee2e2;color:#b91c1c">Naya</span>':''}</h3><p>${esc(i.sub)}</p></div>
+    <div class="chev">›</div></div>`).join('')
+  :'<div class="row"><div style="flex:1"><h3>Abhi kuch karna nahi hai 🎉</h3><p>Exam form ka link khulega ya koi kaam aayega to yahi calendar par dikhega.</p></div></div>'}
+  <button class="btn ghost" onclick="closeSheet()">Band karen</button>`);
+}
+async function loadWatch(){
+  try{watch=await api('/api/watch')}catch{watch=null}
+  updateBell();
+  if(screen==='main'&&tab==='home')render();
+  if(screen==='main')maybeLinkPopup();
+}
+/* ---- Beech screen wala formal popup ---- */
+function showCenterPop(html){$('#popCard').innerHTML=html;$('#centerPop').classList.add('open')}
+function closeCenterPop(){$('#centerPop').classList.remove('open')}
+function consentedBacks(){return (profile.backPapers||[]).filter(b=>b.reminderPermission===true)}
+function maybeLinkPopup(){
+  const fresh=(watch?.notices||[]).filter(n=>n.isNew&&n.matched);
+  if(!fresh.length)return;
+  let seen=[];try{seen=JSON.parse(localStorage.getItem('linkPopupSeen')||'[]')}catch{}
+  const n=fresh.find(x=>!seen.includes(x.url));
+  if(n)linkPopup(n);
+}
+function linkPopupByUrl(url){
+  const n=(watch?.notices||[]).find(x=>x.url===url);
+  if(n)linkPopup(n);else formPrep();
+}
+function linkPopup(n){
+  window._linkNotice=n;
+  showCenterPop(`<div class="popic">📢</div>
+  <h2>Sir, aapka link aa chuka hai</h2>
+  <p>${esc(n.title)}</p>
+  ${n.source?`<p class="mut">Notice kahan aaya: <b>${esc(n.source)}</b></p>`:''}
+  ${n.lastDate?`<p>Aakhri taareekh: <b>${esc(n.lastDate)}</b></p>`:''}
+  ${n.fee?`<p>Fee: <b>₹${esc(n.fee)}</b></p>`:''}
+  ${(n.requiredDocuments&&n.requiredDocuments.length)?`<div style="text-align:left"><p><b>Kya-kya document lagega:</b></p>${n.requiredDocuments.map(d=>`<p class="mut">• ${esc(d.label)}</p>`).join('')}</div>`
+    :(n.documents&&n.documents.length)?`<div style="text-align:left"><p><b>Kya-kya paper/document lagega:</b></p>${n.documents.map(d=>`<p class="mut">• ${esc(d)}</p>`).join('')}</div>`:''}
+  ${n.url?`<p><a href="${esc(n.url)}" target="_blank">Notice ki poori details dekhen</a></p>`:''}
+  <p>Form <b>main bhar dun</b> ya <b>aap bharenge</b>?</p>
+  <p class="mut">Main bharun to aapki saved details se form bhara jayega. Login OTP / captcha aaye to wo aapka lagega — wo bypass nahi hoga.</p>
+  <div class="popbtns">
+    <button class="btn" onclick="linkChoice('company')">Aap bhar dijiye</button>
+    <button class="btn ghost" onclick="linkChoice('self')">Main khud bharunga</button>
+  </div>`);
+}
+async function linkChoice(choice){
+  const n=window._linkNotice||{};
+  try{const seen=JSON.parse(localStorage.getItem('linkPopupSeen')||'[]');
+    if(n.url&&!seen.includes(n.url)){seen.push(n.url);
+      localStorage.setItem('linkPopupSeen',JSON.stringify(seen))}}catch{}
+  closeCenterPop();
+  try{flow=await api('/api/form-flow/choice',{method:'POST',
+    body:{choice,noticeUrl:n.url||null}});saveFlowLocal()}catch{}
+  ackWatch();
+  if(choice==='company'){nextFlowStep()}
+  else{alert('Theek hai Sir, aap khud bhar lijiye. Form ki details app me save hain, zaroorat pade to yahin se mil jayengi.');
+    examHelper()}
+}
+/* Documents poore? -> print poochho -> scanner/payment */
+function nextFlowStep(){
+  if(flow?.status==='documents_needed')return missingDocsPopup();
+  if(flow?.status==='print_ask')return printAskPopup();
+  paymentSheet();
+}
+function missingDocsPopup(){
+  const saved=flow?.savedDocuments||[], missing=flow?.missingDocuments||[];
+  showCenterPop(`<div class="popic">📄</div>
+  <h2>Sir, pehle ye document upload kijiye</h2>
+  ${saved.length?`<div style="text-align:left"><p><b>Ye pehle se save hai, dobara nahi chahiye:</b></p>
+    ${saved.map(d=>`<p class="mut">✓ ${esc(d.label)}</p>`).join('')}</div>`:''}
+  <div style="text-align:left"><p><b>Sirf ye kam hai:</b></p>
+    ${missing.map(d=>`<p>• <b>${esc(d.label)}</b></p>`).join('')}</div>
+  <p class="mut">Documents wale hisse me photo khinchkar ya upload karke dal dijiye, phir yahan aakar aage badhen.</p>
+  <div class="popbtns">
+    <button class="btn" onclick="closeCenterPop();tab='docs';render()">Document upload karen</button>
+    <button class="btn ghost" onclick="documentsDone()">Upload kar diya, aage badhen</button>
+  </div>`);
+}
+async function documentsDone(){
+  try{flow=await api('/api/form-flow/documents-done',{method:'POST',body:{}});
+    saveFlowLocal();nextFlowStep()}
+  catch(e){alert('Sir, document abhi kam hai. Pehle upload kijiye.');missingDocsPopup()}
+}
+function printAskPopup(){
+  const pages=flow?.printPages||4;
+  showCenterPop(`<div class="popic">🖨️</div>
+  <h2>Sir, print/paper chahiye kya?</h2>
+  <p>Form bharne ke baad print college ke nazdeek wali shop par mil jayega.</p>
+  <p class="mut">Xerox ka rate ₹5 per page hai. Kitne page print karne hain?</p>
+  <label style="text-align:left;display:block">Page kitne?</label>
+  <input type="number" id="printPages" value="${pages}" min="1" max="50">
+  <label style="text-align:left;display:block;margin-top:8px">Kis din chahiye? (ho to chunen)</label>
+  <input type="date" id="printDate">
+  <div class="popbtns">
+    <button class="btn" onclick="printChoice(true)">Haan, print chahiye</button>
+    <button class="btn ghost" onclick="printChoice(false)">Nahi, print nahi chahiye</button>
+  </div>
+  <p class="mut">Print nahi chahiye to xerox ka paisa total me bilkul nahi judega.</p>`);
+}
+async function printChoice(wanted){
+  const pages=wanted?Math.max(1,+($('#printPages')?.value||4)):undefined;
+  const date=wanted?($('#printDate')?.value||null):null;
+  try{flow=await api('/api/form-flow/print',{method:'POST',body:{wanted,pages,date}});
+    saveFlowLocal();paymentSheet()}
+  catch(e){alert('Nahi hua: '+e.message)}
+}
+/* ---- Payment screen: fee + 30% service, scanner ---- */
+function scannerBoxHtml(total){
+  if(flow?.scannerDataUrl)return `<div class="scanwrap"><div class="scanbox">
+    <img src="${flow.scannerDataUrl}" alt="Payment scanner">
+    <a class="dlbtn" href="${flow.scannerDataUrl}" download="jpu-payment-scanner.png" title="Scanner photo download karen" aria-label="Scanner download">⬇</a>
+    <p class="mut" style="margin:12px 0 0">Scanner scan karke ₹${total} bhej dijiye</p>
+    ${flow.upiId?`<p class="mut" style="margin:4px 0 0">UPI ID: <b style="color:#fff">${esc(flow.upiId)}</b></p>`:''}
+    </div></div>
+    ${flow.upiUri?`<a href="${esc(flow.upiUri)}" onclick="markUpiReturn()" style="text-decoration:none">
+      <button class="btn" style="width:100%;padding:18px;border-radius:30px;font-size:17px">📱 UPI app se paisa bhejen (₹${total})</button></a>
+      <p class="mut" style="text-align:center">Phone ke UPI/payment app khulenge, amount aur UPI ID pehle se bhara milega.</p>`:''}`;
+  return `<div class="scanwrap"><div class="scanbox">
+    <div style="font-size:52px">▦</div>
+    <p style="color:#fff;font-weight:700;margin:8px 0 4px">Scanner yahan lagega</p>
+    <p class="mut" style="margin:0">Admin apni UPI ID dalega to scanner khud ban jayega.<br>Tab tak paisa mat dalen — jhootha scanner nahi dikhaya jayega.</p>
+    </div></div>`;
+}
+function markUpiReturn(){try{sessionStorage.setItem('upiReturn','1')}catch{}}
+function checkUpiReturn(){
+  let waiting=false;try{waiting=sessionStorage.getItem('upiReturn')==='1'}catch{}
+  if(!waiting)return;
+  try{sessionStorage.removeItem('upiReturn')}catch{}
+  if(!flow||!['payment_due','payment_submitted'].includes(flow.status)){formPrep();return}
+  showCenterPop(`<div class="popic">💰</div>
+   <h2>Kya aapne paisa daal diya hai?</h2>
+   <p>Sach ye hai: bina payment gateway ke app khud pakka nahi jaan sakta ki payment ho gaya. Isliye yahan confirm karen, ho sake to screenshot bhi laga den.</p>
+   <p>Admin paisa dekhkar confirm karega, tab form aage badhega.</p>
+   <label style="text-align:left;display:block">Payment ka screenshot (ho to dalen)</label>
+   <input type="file" id="payShotRet" accept="image/*,application/pdf">
+   <div class="popbtns">
+     <button class="btn green" onclick="flowPaidReturn()">✓ Maine paisa daal diya hai</button>
+     <button class="btn ghost" onclick="closeCenterPop();paymentSheet()">Abhi nahi dala</button>
+   </div>`);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')checkUpiReturn();
+});
+async function flowPaidReturn(){
+  const screenshotDataUrl=await fileToDataUrl($('#payShotRet'));
+  try{flow=await api('/api/form-flow/payment',{method:'POST',body:{screenshotDataUrl}});
+    saveFlowLocal();closeCenterPop();updateBell();formPrep();
+    alert('Dhanyavaad Sir ✓ Paisa confirm ho raha hai. Admin confirm karega, tab form bhara jayega.')}
+  catch(e){alert('Nahi hua: '+e.message)}
+}
+function paymentSheet(){
+  closeCenterPop();closeSheet();
+  screen='payment';setChrome(false);
+  const fee=flow?.examFee??600, svc=flow?.serviceCharge??Math.round(fee*0.30),
+    xerox=flow?.xeroxCharge??0, pages=flow?.printPages||4,
+    rate=flow?.printRatePerPage||5, printWanted=!!flow?.printWanted,
+    total=flow?.total??(fee+svc+xerox);
+  app.innerHTML=`
+  <div style="display:flex;gap:16px;align-items:center">
+    <button class="btn ghost" style="border:0;background:none;font-size:30px;padding:4px 8px" onclick="tab='home';render()" aria-label="Peeche">&lt;</button>
+    <h2 style="color:#fff;font-size:32px;margin:0">Payment</h2>
+  </div>
+  <p class="mut" style="font-size:17px;margin:10px 2px 0">Sir, form bharne ke liye kul itna lagega:</p>
+  <div class="paycard">
+    <div class="feerow"><span>University fee</span><b>₹${fee}</b></div>
+    ${printWanted?`<div class="feerow"><span>Xerox print (${pages} page × ₹${rate})</span><b>₹${xerox}</b></div>`:''}
+    <div class="feerow"><span>Hamari service (30%)</span><b>₹${svc}</b></div>
+    <div class="feerow total"><span>Kul</span><b>₹${total}</b></div>
+    ${printWanted?`<p class="mut" style="margin:8px 0 0">Print na chahiye to kul ₹${fee+svc} lagega.</p>`
+      :'<p class="mut" style="margin:8px 0 0">Print nahi chahiye, isliye xerox ka paisa nahi joda gaya hai.</p>'}
+  </div>
+  ${scannerBoxHtml(total)}
+  <label>Payment ka screenshot (ho to dalen)</label>
+  <input type="file" id="payShotPop" accept="image/*,application/pdf">
+  <button class="biggreen" onclick="flowPaidPop()">Maine paisa daal diya</button>
+  <p class="mut" style="text-align:center">Paisa dalne ke baad yahan confirm karen. Admin confirm karega, tab form aage badhega.</p>
+  <button class="btn ghost" style="width:100%" onclick="formPrep()">Form ki poori details dekhen</button>`;
+  window.scrollTo(0,0);
+}
+async function uploadScanner(){
+  const dataUrl=await fileToDataUrl($('#scannerFile'));
+  if(!dataUrl)return alert('Pehle scanner ki QR photo chunen');
+  try{flow=await api('/api/scanner',{method:'POST',body:{dataUrl}});saveFlowLocal();
+    alert('Scanner lag gaya ✓');paymentSheet()}
+  catch(e){alert('Scanner nahi laga: '+e.message)}
+}
+async function flowPaidPop(){
+  const screenshotDataUrl=await fileToDataUrl($('#payShotPop'));
+  try{flow=await api('/api/form-flow/payment',{method:'POST',body:{screenshotDataUrl}});
+    saveFlowLocal();closeCenterPop();updateBell();
+    alert('Dhanyavaad Sir ✓ Paisa confirm ho raha hai. Admin confirm karega, tab form bhara jayega.');formPrep()}
+  catch(e){alert('Nahi hua: '+e.message)}
+}
+/* ---- Fail pata chalte hi formal permission popup ---- */
+function showFailPopup(labels,sem){
+  window._failLabels=labels;window._failSem=sem;
+  const list=labels.join(', ');
+  showCenterPop(`<div class="popic">!</div>
+  <h2>Sir, ek zaroori baat</h2>
+  <p>Aap <b>${esc(list)}</b> me fail hain. Aapko iska exam form dobara bharna padega.</p>
+  <p style="color:#fff">Kya aap permission dete hain ki link aate hi main aapko reminder kar dun?</p>
+  <div class="popbtns">
+    <button class="btn ghost" onclick="failConsent(false)">No</button>
+    <button class="btn green" onclick="failConsent(true)">Yes</button>
+  </div>`);
+}
+async function failConsent(granted){
+  const labels=window._failLabels||[], sem=window._failSem??null;
+  closeCenterPop();
+  try{
+    const r=await api('/api/reminder-consent',{method:'POST',body:{granted,
+      papers:labels.map(paper=>({paper,semester:sem}))}});
+    if(r.backPapers)profile.backPapers=r.backPapers;
+    localStorage.setItem('jpuProfile',JSON.stringify(profile));
+  }catch(e){}
+  updateBell();render();
+  alert(granted
+    ?'Dhanyavaad Sir ✓ Reminder save ho gaya hai. Link aate hi main aapko suchna dunga — baar-baar app me nahi dikhaya jayega.'
+    :'Theek hai Sir, reminder save nahi kiya gaya hai.');
+}
+async function ackWatch(){try{await api('/api/watch/ack',{method:'POST',body:{}})}catch{}
+  if(watch)watch.notices.forEach(n=>n.isNew=false);updateBell();render()}
+function fmtTime(t){return t?new Date(t).toLocaleString('hi-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'abhi nahi'}
+
+function render(){
+  screen='main';
+  updateBell();
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  $('#fab').classList.add('hidden');
+  if(tab==='home')setChrome(true,'Namaste, '+firstName(),
+    (profile.course||'B.Sc')+' · Semester '+curSem()+(profile.college?' · '+profile.college:''));
+  else if(tab==='course')setChrome(true,'Course','Semester '+curSem()+' · '+(profile.course||'B.Sc'));
+  else setChrome(true,'Documents','Sab save, sab surakshit');
+  if(tab==='home')return home(); if(tab==='course')return courseView(); docsView();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;folder=null;subject=null;closeSheet();render()});
+$('#fab').onclick=uploadChoice;
+function uploadChoice(){openSheet(`<h2 class="sec">Document dalen</h2><p class="mut">Photo dalte hi app pehchanega kaun-sa document hai, semester padhega aur sahi folder me rakhega. Pehchan na ho to sirf kam detail maangi jayegi.</p><div class="upbar"><button class="cam" onclick="closeSheet();document.querySelector('#camPick').click()">📷 Photo khincho</button><button class="gal" onclick="closeSheet();document.querySelector('#filePick').click()">🖼️ Gallery se chunen</button></div><button class="btn ghost" onclick="closeSheet()">Band karen</button>`)}
+$('#camPick').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)handleFile(f)};
+
+function home(){
+  const p=prog(), done=course.lectures.filter(l=>p[l.id]?.done).length;
+  const pct=course.lectures.length?Math.round(done/course.lectures.length*100):0;
+  const next=course.lectures.find(l=>!p[l.id]?.done);
+  const topic=next?(next.unit.includes('·')?next.unit.split('·').slice(1).join('·').trim():next.unit):'';
+  app.innerHTML=`
+  <h2 class="bigq">Aaj kya karna hai?</h2>
+  <div class="classcard" onclick="${next?`tab='course';subject='${next.subject}';playLecture('${next.id}')`:"tab='course';render()"}">
+    <span class="pill">COURSE</span>
+    <div style="display:flex;gap:14px;align-items:center;margin-top:14px">
+      <div style="flex:1;min-width:0">
+        <h2 style="color:#fff;font-size:27px;margin:0">${next?esc(next.subject.split(' ')[0]+' — '+topic):'Saare lectures complete 🎉'}</h2>
+        <p class="mut" style="margin:4px 0 0">${next?'Lecture '+next.n+' · '+Math.max(1,Math.round(next.durationSec/60))+' minute':'Revision ke liye Course kholen'}</p>
+        <div class="progress" style="max-width:300px"><i style="width:${pct}%;background:var(--cyan)"></i></div>
+      </div>
+      <div class="play">▶</div>
+    </div>
+  </div>
+  <div class="tiles">
+    <div class="tile" onclick="tab='docs';folder=null;render()"><div class="dot" style="background:var(--cyan)"></div>
+      <h3>Documents</h3><p>${docs.length} save hain</p></div>
+    <div class="tile" onclick="examHelper()"><div class="dot" style="background:var(--amber)"></div>
+      <h3>Exam form</h3><p>Link aate hi batayenge</p></div>
+  </div>
+  <div class="bigcard" style="display:block" onclick="tab='course';subject=null;render()">
+    <p style="font-weight:700">Semester 1 progress</p>
+    <h2 style="font-size:27px;margin-top:4px">${pct}% &nbsp;complete</h2>
+    <div class="progress"><i style="width:${pct}%;background:var(--lime)"></i></div>
+  </div>
+  <p class="mut" style="margin:16px 2px">Bas itna hi — baaki sab apne section me hai.</p>
+  ${profileDone()?`<div class="row" onclick="window._obEdit=true;startOnboard(true)"><div style="flex:1"><h3>${esc(profile.course)} • Semester ${profile.semester}</h3><p>${esc(profile.college)} · Badalne ke liye dabayen</p></div><span class="tag">Badlo ✏️</span></div>`:''}
+  <div class="row" onclick="meriDetails()"><div style="flex:1"><h3>Meri Details</h3><p>${profile.name?esc(profile.name)+' · Roll '+esc(profile.rollNumber||'—'):'Document dalen, details khud save ho jayengi'}</p></div><div class="chev">›</div></div>
+  <div class="row" onclick="${googleLinked?'logoutWeb()':'googleLoginWeb()'}"><div style="flex:1">
+    <h3>${googleLinked?'Google account bandha hai':'Google login joden'}</h3>
+    <p>${googleLinked?esc(googleEmail)+' · Logout ke liye dabayen':'Login jodne se data aapke Google account se bandh jayega'}</p></div><div class="chev">›</div></div>
+  ${isAdmin?`<div class="row" onclick="adminView()"><div style="flex:1"><h3>🛠️ Admin Panel</h3>
+    <p>Website checking, logs, UPI scanner aur payment orders</p></div><div class="chev">›</div></div>`:''}`;
+}
+function logoutWeb(){
+  if(!confirm('Logout karen? Aapki profile aur documents Google account me surakshit rahenge.'))return;
+  localStorage.removeItem('accountToken');localStorage.removeItem('loginSkip');
+  location.reload();
+}
+
+function courseView(){
+  const p=prog();
+  if(!subject){
+    const cur=curSem();
+    const next=course.lectures.find(l=>!p[l.id]?.done);
+    app.innerHTML=`
+        <div class="chips">${Array.from({length:cur},(_,i)=>i+1).map(n=>`<button class="chip ${n===cur?'on':''}" ${n!==1?`onclick="alert('Semester ${n} ka course baad me aayega')"`:''}>Sem ${n}</button>`).join('')}</div>`
+    +course.subjects.map(s=>{
+      const ls=course.lectures.filter(l=>l.subject===s), d=ls.filter(l=>p[l.id]?.done).length;
+      const pct=ls.length?Math.round(d/ls.length*100):0, bot=s.startsWith('Botany');
+      const col=bot?'#4ade80':'#38bdf8';
+      return `<div class="subj" onclick="subject='${s}';render()"><div class="top">
+      <div class="ic" style="background:${col}">${bot?'B':'P'}</div>
+      <div><h2>${s.split(' ')[0]}</h2>
+      <p>${bot?'MJC-1 · Phycology':'MIC-1 · Mechanics'}</p>
+      <p>${ls.length} lectures</p></div></div>
+      <div class="progress"><i style="width:${pct}%;background:${col}"></i></div>
+      <p style="text-align:right;color:var(--mut);margin:0;font-weight:700">${pct}%</p></div>`}).join('')
+    +`<div class="bigcard" style="display:block" onclick="${next?`subject='${next.subject}';playLecture('${next.id}')`:"alert('Saare lectures complete ho gaye hain 🎉')"}">
+      <h2 style="font-size:21px">Continue karen &nbsp;&gt;</h2>
+      <p>${next?esc(next.subject.split(' ')[0]+' Lecture '+next.n+' se aage'):'Saare lectures complete ho gaye hain'}</p></div>`+((profile.course&&profile.course!=='B.Sc')||(profile.semester&&+profile.semester!==1)?`<div class="banner">📚 Aap <b>${esc(profile.course||'')}</b> Semester <b>${profile.semester||''}</b> me hain. Uske lectures jald aayenge — abhi sirf B.Sc Semester 1 (Botany + Physics) ke lectures hain, wo neeche dekh sakte hain.</div>`:'');
+    return;
+  }
+  const ls=course.lectures.filter(l=>l.subject===subject);
+  let lastUnit='';
+  app.innerHTML=`<button class="btn ghost" onclick="subject=null;render()">← Subject</button>
+   <h2 class="sec">${subject}</h2>`+ls.map(l=>{
+    const head=l.unit!==lastUnit?`<h2 class="sec">${l.unit}</h2>`:'';lastUnit=l.unit;
+    return head+`<div class="row" onclick="playLecture('${l.id}')"><div class="play ${p[l.id]?.done?'done':''}" style="width:52px;height:52px;font-size:20px">${p[l.id]?.done?'✓':'▶'}</div>
+    <div style="flex:1"><h3>Lecture ${l.n}: ${esc(l.title)}</h3><p>${fmtDur(l.durationSec)} min</p></div>
+    ${p[l.id]?.done?'<span class="tag done">Complete</span>':''}</div>`}).join('');
+}
+function playLecture(id){
+  const l=course.lectures.find(x=>x.id===id), p=prog();
+  app.innerHTML=`<button class="btn ghost" onclick="render()">← Lectures</button>
+  <h2 class="sec">Lecture ${l.n}: ${esc(l.title)}</h2>
+  <video id="vid" controls playsinline src="${l.video}"></video>
+  <p class="mut">${l.subject} · ${l.unit} · ${fmtDur(l.durationSec)} min</p>
+  <a href="${l.notes}" download><button class="btn ghost">📄 Notes PDF download karen</button></a>`;
+  const v=$('#vid');
+  if(p[id]?.t)v.addEventListener('loadedmetadata',()=>v.currentTime=p[id].t,{once:true});
+  v.ontimeupdate=()=>{const q=prog();q[id]={t:v.currentTime,done:q[id]?.done||(v.duration&&v.currentTime/v.duration>=0.95)};
+    localStorage.setItem('lecProg',JSON.stringify(q))};
+}
+
+function docsView(){
+  if(folder===null){
+    const count=s=>docs.filter(d=>s==='personal'?d.section==='personal':d.semester===s).length;
+    const colors=['var(--cyan)','var(--purple)','var(--lime)','var(--pink)','var(--amber)','#4ade80','#38bdf8','var(--purple)'];
+    const cur=curSem();
+    app.innerHTML=`
+    <input id="q" placeholder="Document dhundhen...">
+    <div id="searchOut"></div>
+    ${Array.from({length:cur},(_,i)=>i+1).map(s=>`<div class="folderrow" onclick="folder=${s};render()">
+      <div class="fic" style="background:${colors[(s-1)%8]}">🗂</div>
+      <div style="flex:1"><h3>Semester ${s}</h3>
+      <p>${count(s)?count(s)+' documents':(s===cur?'Abhi chal raha hai':'Marksheet · Admit card')}</p></div>
+      <div class="chev">›</div></div>`).join('')}
+    <div class="folderrow" onclick="folder='personal';render()">
+      <div class="fic" style="background:var(--pink)">🗂</div>
+      <div style="flex:1"><h3>Personal</h3><p>${count('personal')?count('personal')+' documents':'Aadhaar · Photo · Sign'}</p></div>
+      <div class="chev">›</div></div>
+    <div class="upbar"><button class="cam" onclick="document.querySelector('#camPick').click()">Photo<small>khinchen</small></button>
+    <button class="gal" onclick="document.querySelector('#filePick').click()">Upload<small>karen</small></button></div>
+    <p class="mut">Photo khinchte hi document khud crop hokar sahi folder me save ho jayega.</p>
+    <div class="row" onclick="examHelper()"><div style="flex:1"><h3>📝 Exam Form Helper</h3>
+      <p>App form bharega — save, paisa, submit, print</p></div><div class="chev">›</div></div>`;
+    $('#q').oninput=e=>{const q=e.target.value.trim().toLowerCase();
+      $('#searchOut').innerHTML=q?docs.filter(d=>JSON.stringify(d).toLowerCase().includes(q)).map(docRow).join('')||'<p class="mut">Kuch nahi mila</p>':''};
+    return;
+  }
+  const list=docs.filter(d=>folder==='personal'?d.section==='personal':d.semester===folder);
+  app.innerHTML=`<button class="btn ghost" onclick="folder=null;render()">← Folders</button>
+  <h2 class="sec">${folder==='personal'?'Personal Details':'Semester '+folder}</h2>
+  ${list.length?list.map(docRow).join(''):'<p class="mut">Abhi koi document nahi. Neeche + dabakar photo upload karen.</p>'}`;
+}
+const docRow=d=>`<div class="row" onclick="viewDoc('${d.id}')">
+  ${d.mime?.startsWith('image')?`<img loading="lazy" src="/api/documents/${d.id}/file?k=${encodeURIComponent(KEY())}" onerror="this.outerHTML='<div style=font-size:30px>🖼️</div>'">`:'<div style="font-size:30px">📄</div>'}
+  <div style="flex:1"><h3>${esc(d.title)}</h3><p>${esc(d.docType)}${d.session?' · '+esc(d.session):''}${d.rollNumber?' · Roll '+esc(d.rollNumber):''}</p></div>
+  ${(d.backPapers||[]).length?'<span class="tag back">Back paper</span>':''}</div>`;
+
+async function viewDoc(id){
+  const d=docs.find(x=>x.id===id); if(!d)return;
+  const url=`/api/documents/${id}/file`;
+  let media='<p class="mut">Loading…</p>';
+  openSheet(`<h2 class="sec">${esc(d.title)}</h2><div class="viewer" id="vw">${media}</div>
+   ${[['Type',d.docType],['Semester',d.semester],['Session',d.session],['Naam',d.name],['Roll Number',d.rollNumber],
+      ['Registration',d.registrationNumber],['Exam Centre',d.examCentre],
+      ['Back Papers',(d.backPapers||[]).join(', ')||null]].filter(([,v])=>v)
+      .map(([k,v])=>`<div class="kv"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}
+   <p style="display:flex;gap:8px;flex-wrap:wrap">
+   <button class="btn ghost" onclick="zoomDoc(1)">＋ Zoom</button>
+   <button class="btn ghost" onclick="zoomDoc(-1)">－ Zoom</button>
+   <button class="btn ghost" onclick="downloadDoc('${id}')">⬇️ Download</button>
+   <button class="btn ghost" onclick="editDoc('${id}')">✏️ Badlo</button>
+   <button class="btn ghost" style="color:#dc2626;border-color:#dc2626" onclick="delDoc('${id}')">🗑️ Hatao</button>
+   <button class="btn" onclick="closeSheet()">Band karen</button></p>`);
+  window._zoom=1;
+  try{const r=await fetch(url,{headers:{'Authorization':'Bearer '+TOKEN()}});const b=await r.blob();const u=URL.createObjectURL(b);
+    if(!r.ok)throw new Error('server-file-gayab');
+    $('#vw').innerHTML=d.mime==='application/pdf'
+      ?`<iframe src="${u}" style="width:100%;height:60vh;border:0"></iframe>`
+      :`<img id="vwImg" src="${u}">`;
+  }catch{const bak=(await idbAll()).find(x=>x.clientId===(d.clientId||d.id));
+    if(bak&&bak.dataUrl)$('#vw').innerHTML=d.mime==='application/pdf'
+      ?`<iframe src="${bak.dataUrl}" style="width:100%;height:60vh;border:0"></iframe>`
+      :`<img id="vwImg" src="${bak.dataUrl}">`;
+    else $('#vw').innerHTML='<p class="mut">File nahi khuli</p>'}
+}
+function zoomDoc(dir){window._zoom=Math.min(4,Math.max(1,(window._zoom||1)+dir*0.5));
+  const i=$('#vwImg');if(i)i.style.transform=`scale(${window._zoom})`}
+async function downloadDoc(id){const d=docs.find(x=>x.id===id);
+  const r=await fetch(`/api/documents/${id}/file`,{headers:{'Authorization':'Bearer '+TOKEN()}});
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());
+  a.download=(d.title||'document')+(d.mime==='application/pdf'?'.pdf':'.jpg');a.click()}
+async function delDoc(id){if(!confirm('Ye document hata dein?'))return;
+  const d=docs.find(x=>x.id===id);
+  await api('/api/documents/'+id,{method:'DELETE'});
+  await idbDel(d?.clientId||id);
+  docs=docs.filter(x=>x.id!==id);closeSheet();render()}
+function editDoc(id){const d=docs.find(x=>x.id===id);
+  openSheet(`<h2 class="sec">Document badlo</h2>
+  <label>Title</label><input id="eTitle" value="${esc(d.title)}">
+  <label>Type</label><input id="eType" value="${esc(d.docType)}">
+  <label>Semester (1-8, personal ke liye khaali)</label><input id="eSem" type="number" min="1" max="8" value="${d.semester??''}">
+  <label>Back papers (comma se alag)</label><input id="eBack" value="${esc((d.backPapers||[]).join(', '))}">
+  <button class="btn" onclick="saveEdit('${id}')">Save karen</button>
+  <button class="btn ghost" onclick="closeSheet()">Cancel</button>`)}
+async function saveEdit(id){const sem=$('#eSem').value?+$('#eSem').value:null;
+  const d=await api('/api/documents/'+id,{method:'PUT',body:{title:$('#eTitle').value,docType:$('#eType').value,
+    semester:sem,section:sem?'semester':'personal',
+    backPapers:$('#eBack').value.split(',').map(s=>s.trim()).filter(Boolean)}});
+  docs=docs.map(x=>x.id===id?d:x);
+  try{const bak=(await idbAll()).find(x=>x.clientId===(d.clientId||d.id));
+    if(bak)await idbPut({...bak,...d,clientId:bak.clientId})}catch{}
+  closeSheet();render()}
+
+/* ---------- Upload: bounded decode, crop, blur check, classify ---------- */
+let pending=null; // {dataUrl, meta}
+$('#filePick').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)handleFile(f)};
+$('#slipPick').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)handleFile(f,slipSemester)};
+
+async function handleFile(file, forceSemester=null){
+  if(file.type==='application/pdf'){
+    const dataUrl=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file)});
+    pending={dataUrl,meta:{docType:forceSemester?'Payment Slip':'Other',semester:forceSemester,
+      section:forceSemester?'semester':'personal',title:file.name.replace(/\.pdf$/i,'')}};
+    return confirmSheet({});
+  }
+  openSheet('<h2 class="sec">Photo taiyaar ho raha hai…</h2><p class="mut">Paper cut + saaf karke pehchan shuru hogi.</p>');
+  try{
+    const bmp=await createImageBitmap(file,{resizeWidth:1280,resizeQuality:'high'}).catch(()=>createImageBitmap(file));
+    const scale=Math.min(1,1280/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');
+    c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);
+    const ctx=c.getContext('2d');ctx.drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
+    const cropped=autoCrop(c);           // document ke kone pehchankar sirf document cut + seedha
+    const blur=blurScore(cropped);       // kam = zyada blur
+    enhance(cropped,blur);
+    const dataUrl=cropped.toDataURL('image/jpeg',0.82);
+    const small=resizeDataUrl(cropped,768,0.7);
+    pending={dataUrl,cropped:!!cropped._cropped,meta:{semester:forceSemester,section:forceSemester?'semester':'personal'}};
+    if(blur<18){ // bahut blur — galat detail padhne se achha retake
+      openSheet(`<h2 class="sec">Photo saaf nahi aaya</h2>
+      <img src="${dataUrl}" style="width:100%;border-radius:12px">
+      <p>Photo bahut blur hai — galat detail padh sakta hai. Roshni me, paper seedha rakhkar dobara kheecho.</p>
+      <button class="btn" onclick="closeSheet();document.querySelector('#filePick').click()">Dobara photo lo</button>
+      <button class="btn ghost" onclick="confirmSheet({})">Phir bhi aage badho</button>`);
+      return;
+    }
+    classifyFlow(small,forceSemester);
+  }catch(err){openSheet('<h2 class="sec">Photo nahi khula</h2><p class="mut">'+esc(err.message)+'</p><button class="btn" onclick="closeSheet()">Band karen</button>')}
+}
+function resizeDataUrl(src,maxW,q){const s=Math.min(1,maxW/src.width);
+  const c=document.createElement('canvas');c.width=Math.round(src.width*s);c.height=Math.round(src.height*s);
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+function autoCrop(src){
+  // Document auto-crop: Otsu seema se kagaz pehchano, sabse bada juda
+  // chamkila hissa = document, uske chaar kone se perspective seedha karo.
+  // Pakka na ho to asal photo waisa hi (photo kabhi gayab nahi).
+  try{
+    const scale=360/Math.max(src.width,src.height);
+    const W=Math.max(8,Math.round(src.width*scale)),H=Math.max(8,Math.round(src.height*scale));
+    const t=document.createElement('canvas');t.width=W;t.height=H;
+    const tc=t.getContext('2d');tc.drawImage(src,0,0,W,H);
+    const d=tc.getImageData(0,0,W,H).data;
+    const lum=new Int32Array(W*H),hist=new Array(256).fill(0);
+    for(let i=0;i<W*H;i++){lum[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3|0;hist[lum[i]]++}
+    let sumAll=0;for(let i=0;i<256;i++)sumAll+=i*hist[i];
+    let sumB=0,wB=0,maxVar=-1,otsu=127;const total=W*H;
+    for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=total-wB;if(!wF)break;
+      sumB+=i*hist[i];const mB=sumB/wB,mF=(sumAll-sumB)/wF,v=wB*wF*(mB-mF)*(mB-mF);
+      if(v>maxVar){maxVar=v;otsu=i}}
+    const thr=Math.max(100,otsu),mask=new Uint8Array(total);
+    for(let i=0;i<total;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];
+      mask[i]=(lum[i]>thr&&Math.max(r,g,b)-Math.min(r,g,b)<90)?1:0}
+    const comp=new Int32Array(total).fill(-1);let best=-1,bestSize=0,cc=0;
+    const stack=[];
+    for(let s0=0;s0<total;s0++){if(!mask[s0]||comp[s0]>=0)continue;
+      let size=0;stack.length=0;stack.push(s0);comp[s0]=cc;
+      while(stack.length){const i=stack.pop();size++;const x=i%W,y=i/W|0;
+        if(x>0&&mask[i-1]&&comp[i-1]<0){comp[i-1]=cc;stack.push(i-1)}
+        if(x<W-1&&mask[i+1]&&comp[i+1]<0){comp[i+1]=cc;stack.push(i+1)}
+        if(y>0&&mask[i-W]&&comp[i-W]<0){comp[i-W]=cc;stack.push(i-W)}
+        if(y<H-1&&mask[i+W]&&comp[i+W]<0){comp[i+W]=cc;stack.push(i+W)}}
+      if(size>bestSize){bestSize=size;best=cc}cc++}
+    const frac=bestSize/total;
+    if(best<0||frac<0.12||frac>0.985)return src;
+    let tl,tr,br,bl,minS=1e9,maxS=-1,maxD=-1e9,minD=1e9,bx0=W,bx1=0,by0=H,by1=0;
+    for(let i=0;i<total;i++){if(comp[i]!==best)continue;const x=i%W,y=i/W|0;
+      if(x+y<minS){minS=x+y;tl=[x,y]} if(x+y>maxS){maxS=x+y;br=[x,y]}
+      if(x-y>maxD){maxD=x-y;tr=[x,y]} if(x-y<minD){minD=x-y;bl=[x,y]}
+      bx0=Math.min(bx0,x);bx1=Math.max(bx1,x);by0=Math.min(by0,y);by1=Math.max(by1,y)}
+    const c=[tl,tr,br,bl];
+    let area=0;for(let i=0;i<4;i++){const j=(i+1)%4;area+=c[i][0]*c[j][1]-c[j][0]*c[i][1]}
+    area=Math.abs(area)/2;
+    const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    const top=dist(tl,tr),bot=dist(bl,br),left=dist(tl,bl),right=dist(tr,br);
+    const quadOk=area/total>0.12&&bestSize/area>0.72&&top>W*0.25&&bot>W*0.25&&left>H*0.25&&right>H*0.25
+      &&Math.min(top,bot)/Math.max(top,bot)>0.4&&Math.min(left,right)/Math.max(left,right)>0.4;
+    if(!quadOk){
+      if((bx1-bx0)/W>0.97&&(by1-by0)/H>0.97)return src;
+      const sx=Math.max(0,(bx0-2)/scale),sy=Math.max(0,(by0-2)/scale);
+      const sw=Math.min(src.width-sx,(bx1-bx0+4)/scale),sh=Math.min(src.height-sy,(by1-by0+4)/scale);
+      if(sw<=0||sh<=0)return src;
+      const out=document.createElement('canvas');out.width=Math.round(sw);out.height=Math.round(sh);
+      out.getContext('2d').drawImage(src,sx,sy,sw,sh,0,0,out.width,out.height);
+      out._cropped=true;return out;
+    }
+    const gx=(tl[0]+tr[0]+br[0]+bl[0])/4,gy=(tl[1]+tr[1]+br[1]+bl[1])/4;
+    const sp=c.map(([x,y])=>[(gx+(x-gx)*1.015)/scale,(gy+(y-gy)*1.015)/scale]);
+    const dw=Math.max(50,Math.round((top+bot)/2/scale)),dh=Math.max(50,Math.round((left+right)/2/scale));
+    const dp=[[0,0],[dw-1,0],[dw-1,dh-1],[0,dh-1]];
+    const out=document.createElement('canvas');out.width=dw;out.height=dh;
+    const ctx=out.getContext('2d');
+    // do triangle me baantkar perspective warp
+    const tri=(s0,s1,s2,d0,d1,d2)=>{
+      // affine: src triangle -> dst triangle
+      const m11=((d1[0]-d0[0])*(s2[1]-s0[1])-(d2[0]-d0[0])*(s1[1]-s0[1]))/((s1[0]-s0[0])*(s2[1]-s0[1])-(s2[0]-s0[0])*(s1[1]-s0[1]));
+      const m12=((d2[0]-d0[0])*(s1[0]-s0[0])-(d1[0]-d0[0])*(s2[0]-s0[0]))/((s1[0]-s0[0])*(s2[1]-s0[1])-(s2[0]-s0[0])*(s1[1]-s0[1]));
+      const m21=((d1[1]-d0[1])*(s2[1]-s0[1])-(d2[1]-d0[1])*(s1[1]-s0[1]))/((s1[0]-s0[0])*(s2[1]-s0[1])-(s2[0]-s0[0])*(s1[1]-s0[1]));
+      const m22=((d2[1]-d0[1])*(s1[0]-s0[0])-(d1[1]-d0[1])*(s2[0]-s0[0]))/((s1[0]-s0[0])*(s2[1]-s0[1])-(s2[0]-s0[0])*(s1[1]-s0[1]));
+      ctx.save();ctx.beginPath();ctx.moveTo(d0[0],d0[1]);ctx.lineTo(d1[0],d1[1]);ctx.lineTo(d2[0],d2[1]);
+      ctx.closePath();ctx.clip();
+      ctx.setTransform(m11,m21,m12,m22,d0[0]-m11*s0[0]-m12*s0[1],d0[1]-m21*s0[0]-m22*s0[1]);
+      ctx.drawImage(src,0,0);ctx.restore();
+    };
+    tri(sp[0],sp[1],sp[2],dp[0],dp[1],dp[2]);
+    tri(sp[0],sp[2],sp[3],dp[0],dp[2],dp[3]);
+    out._cropped=true;return out;
+  }catch{return src}
+}
+function cropNote(){return pending&&pending.cropped
+  ?'✓ Document auto-crop ho gaya hai — sirf document wala hissa rakha gaya hai, aas-paas ka hissa hat gaya hai.'
+  :'Auto-crop pakka nahi hua, isliye aapki asal photo jaisi hai waisi rakhi gayi hai — photo gayab nahi hua hai.'}
+function blurScore(src){
+  try{const W=256,H=Math.max(1,Math.round(256*src.height/src.width));
+    const t=document.createElement('canvas');t.width=W;t.height=H;
+    const tc=t.getContext('2d');tc.drawImage(src,0,0,W,H);
+    const d=tc.getImageData(0,0,W,H).data,g=new Float32Array(W*H);
+    for(let i=0;i<W*H;i++)g[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;
+    let s=0,n=0;for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;
+      const lap=g[i-1]+g[i+1]+g[i-W]+g[i+W]-4*g[i];s+=lap*lap;n++}
+    return Math.sqrt(s/n);
+  }catch{return 100}
+}
+function enhance(c,blur){ // halka contrast/sharpen — detail kabhi nahi badalta
+  const ctx=c.getContext('2d');
+  ctx.filter=blur<45?'contrast(1.12) brightness(1.03) saturate(1.05)':'contrast(1.05)';
+  ctx.drawImage(c,0,0);ctx.filter='none';
+}
+async function classifyFlow(small,forceSemester){
+  const t0=Date.now();let done=false;
+  openSheet(`<h2 class="sec">Pehchan ho rahi hai… <span id="sec">0</span>s</h2>
+   <img src="${pending.dataUrl}" style="width:100%;border-radius:12px">
+   <p class="mut">${cropNote()}</p><p class="mut">Pehchan me 10-20 second lag sakte hain, kripya pratiksha karen. Na ho paye to wajah likhkar aayegi.</p>`);
+  const timer=setInterval(()=>{const el=$('#sec');if(el)el.textContent=Math.floor((Date.now()-t0)/1000);
+    if(Date.now()-t0>=45000&&!done){done=true;clearInterval(timer);confirmSheet({},true,'Bahut der ho gayi — server jaag raha hoga. Jo detail kam hai sirf wahi bharen, ya dobara koshish karen')}},250);
+  try{
+    const meta=await api('/api/classify',{method:'POST',body:{image:small}});
+    clearInterval(timer);
+    if(forceSemester){meta.semester=forceSemester;meta.section='semester'}
+    if(!done){done=true;confirmSheet(meta)}
+    else if(!window._edited){confirmSheet(meta)} // late answer: user ne khud nahi bhara to bhar do
+  }catch(e){clearInterval(timer);if(!done){done=true;confirmSheet({},true,'Pehchan nahi hui: '+(e.message||e)+' — jo detail kam hai sirf wahi bharen')}}
+}
+function confirmSheet(meta,manual=false,note=''){
+  window._edited=false;
+  const m={...pending.meta,...meta};pending.extracted=m;
+  const personal=['Aadhaar Card','PAN Card','Voter ID','Birth Certificate'].includes(m.docType);
+  openSheet(`<h2 class="sec">${manual?'Jo detail kam hai, sirf wahi bharen':'Pehchana gaya ✓ — details yaad rakh li jayengi'}</h2>
+  ${note?`<p class="banner">${esc(note)}</p>`:''}
+  <img src="${pending.dataUrl.startsWith('data:image')?pending.dataUrl:''}" style="width:100%;border-radius:12px" onerror="this.remove()">
+  ${pending.dataUrl.startsWith('data:image')?`<p class="mut">${cropNote()}</p>`:''}
+  <label>Document type</label><select id="cType" onchange="window._edited=true">
+    ${['Admit Card','Marksheet','Registration Slip','Fee Receipt','Exam Form','Payment Slip','Aadhaar Card','PAN Card','Voter ID','Birth Certificate','Other']
+      .map(t=>`<option ${t===m.docType?'selected':''}>${t}</option>`).join('')}</select>
+  <label>Semester (1-8; personal document ke liye khaali)</label>
+  <input id="cSem" type="number" min="1" max="8" value="${personal?'':(m.semester??'')}" oninput="window._edited=true">
+  <label>Title</label><input id="cTitle" value="${esc(m.title||m.docType||'')}" oninput="window._edited=true">
+  <label>Session</label><input id="cSession" value="${esc(m.session||'')}">
+  <label>Roll Number</label><input id="cRoll" value="${esc(m.rollNumber||'')}">
+  <label>Registration Number</label><input id="cReg" value="${esc(m.registrationNumber||'')}">
+  <label>Exam Centre</label><input id="cCentre" value="${esc(m.examCentre||'')}">
+  <label>Naam (document se)</label><input id="cName" value="${esc(m.name||profile.name||'')}">
+  <label>College</label><input id="cCollege" value="${esc(m.college||profile.college||'')}">
+  <label>Subjects</label><input id="cSubjects" value="${esc(Array.isArray(m.subjects)?m.subjects.join(', '):(m.subjects||''))}">
+  <label>Back paper subject (marksheet me fail ho to, comma se)</label>
+  <input id="cBack" value="${esc(failEntries(m).map(e=>e.subject).join(', '))}">
+  ${(failEntries(m).length||m.result==='FAIL')?`<p class="banner">📝 ${failEntries(m).length
+    ?'Marksheet me fail dikh raha hai. Theory hai ya Practical, ye app ne marksheet ke column padhkar khud pehchana hai — neeche result dekhkar sirf tick karke confirm karen.'
+    :'Marksheet me result FAIL dikh raha hai, par fail subject saaf nahi padha gaya. Kripya fail subject upar likhen aur Theory/Practical chunen — tabhi reminder save hoga.'}${(m.readable===false||(m.confidence??0)<0.7)?' Pehchan thodi dhundhli hai, kripya khud jaanch karke hi confirm karen.':''}</p>
+  ${(failEntries(m).length?failEntries(m):[{subject:'',component:'Unknown'}]).map((e,i)=>`
+    <p><b>${e.subject?esc(e.subject)+' — ':''}${e.component==='Unknown'
+      ?'Theory hai ya Practical, photo se saaf pata nahi chala. Kripya aap chunen:'
+      :(e.component==='Both'?'Theory + Practical dono':esc(e.component))+' me fail hai (app ne khud pehchana hai).'}</b>
+    ${e.marks?`<br><span class="mut">Number: ${esc(e.marks)}${e.maxMarks?' / '+esc(e.maxMarks):''}${e.grade?' · Grade: '+esc(e.grade):''}</span>`:''}<br>
+    ${e.component==='Unknown'
+      ?['Theory','Practical','Dono'].map(o=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:14px">
+      <input type="radio" name="cComp${i}" value="${o}" style="width:auto"> ${o}</label>`).join('')
+      :`<input type="radio" name="cComp${i}" value="${e.component==='Both'?'Dono':esc(e.component)}" checked style="display:none">`}</p>`).join('')}
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cFailConfirm" style="width:auto">
+    Haan, upar wala fail sahi hai — back-paper reminder save karen</label>`
+  :`<p class="mut">Agar aap upar fail subject likhen, to ye bhi chunen — Theory, Practical, ya dono:<br>
+    ${['Theory','Practical','Dono'].map(o=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:14px">
+      <input type="radio" name="cComp0" value="${o}" style="width:auto"> ${o}</label>`).join('')}</p>`}
+  <button class="btn" id="saveBtn" onclick="savePending()">✓ Save karen</button>
+  <button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
+}
+function failEntries(m){
+  if(Array.isArray(m.failPapers)&&m.failPapers.length)
+    return m.failPapers.filter(e=>e&&e.subject).map(e=>({subject:String(e.subject).trim(),
+      component:e.component||'Unknown',marks:e.marks,maxMarks:e.maxMarks,grade:e.grade}));
+  return (m.backPapers||[]).map(b=>{const mm=String(b).match(/^(.*?)\s*\((theory|practical)\)\s*$/i);
+    return mm?{subject:mm[1].trim(),component:mm[2][0].toUpperCase()+mm[2].slice(1).toLowerCase()}
+             :{subject:String(b).trim(),component:'Unknown'}}).filter(e=>e.subject);
+}
+function buildBackLabels(){
+  // Reminder sirf marksheet par, confirm tick ke baad, Theory/Practical chunav ke saath
+  if($('#cType').value!=='Marksheet')return[];
+  const typed=$('#cBack').value.split(',').map(s=>s.trim()).filter(Boolean);
+  if(!typed.length)return[];
+  const confirm=document.querySelector('#cFailConfirm');
+  if(confirm&&!confirm.checked)return[];
+  const entries=failEntries(pending.extracted||{});
+  const labels=[];
+  const compOf=i=>{const r=document.querySelector(`input[name="cComp${i}"]:checked`);return r?r.value:null};
+  const push=(subject,comp)=>{
+    if(!comp)throw new Error(subject+' ke liye Theory hai ya Practical, ye chunen — galat form na bhare, isliye ye zaroori hai');
+    if(comp==='Dono'){labels.push(subject+' (Theory)');labels.push(subject+' (Practical)')}
+    else labels.push(subject+' ('+comp+')');
+  };
+  if(entries.length){
+    entries.forEach((e,i)=>push((typed[i]||e.subject).replace(/\s*\((theory|practical)\)\s*$/i,'').trim(),compOf(i)));
+    typed.slice(entries.length).forEach(t=>labels.push(t));
+  }else{
+    typed.forEach(t=>{if(/\((theory|practical)\)\s*$/i.test(t))labels.push(t);else push(t,compOf(0))});
+  }
+  return labels;
+}
+async function savePending(){
+  const btn=$('#saveBtn');btn.disabled=true;btn.textContent='Save ho raha hai…';
+  const sem=$('#cSem').value?+$('#cSem').value:null;
+  let labels=[];try{labels=buildBackLabels()}catch(e){btn.disabled=false;btn.textContent='✓ Save karen';alert(e.message);return}
+  try{
+    const clientId=(crypto.randomUUID?crypto.randomUUID():'c'+Date.now()+Math.random().toString(36).slice(2));
+    const d=await api('/api/documents',{method:'POST',body:{clientId,dataUrl:pending.dataUrl,
+      docType:$('#cType').value,semester:sem,section:sem?'semester':'personal',
+      title:$('#cTitle').value||$('#cType').value,session:$('#cSession').value||null,
+      rollNumber:$('#cRoll').value||null,registrationNumber:$('#cReg').value||null,
+      examCentre:$('#cCentre').value||null,
+      name:$('#cName').value||null,college:$('#cCollege').value||null,
+      dob:pending.extracted?.dob||null,course:pending.extracted?.course||null,
+      result:pending.extracted?.result||null,
+      subjects:$('#cSubjects').value.split(',').map(s=>s.trim()).filter(Boolean),
+      backPapers:labels,failPapers:labels.map(l=>{
+        const mm=l.match(/^(.*?)\s*\((theory|practical)\)\s*$/i);
+        return mm?{subject:mm[1].trim(),component:mm[2][0].toUpperCase()+mm[2].slice(1).toLowerCase()}
+                 :{subject:l,component:'Unknown'}})}});
+    try{profile=await api('/api/profile');localStorage.setItem('jpuProfile',JSON.stringify(profile))}catch{}
+    await idbPut({...d,clientId:d.clientId||clientId,dataUrl:pending.dataUrl});
+    docs.unshift(d);pending=null;closeSheet();tab='docs';folder=sem??'personal';render();
+    if(labels.length)showFailPopup(labels,sem);
+  }catch(e){btn.disabled=false;btn.textContent='✓ Save karen';alert('Save nahi hua: '+e.message)}
+}
+
+/* ---------- Meri Details (document se khud save) ---------- */
+function meriDetails(){
+  const F=[['name','Naam'],['rollNumber','Roll Number'],['registrationNumber','Registration Number'],
+    ['dob','Date of Birth (DDMMYYYY)'],['course','Course'],['semester','Semester'],['college','College'],
+    ['session','Session'],['subjects','Subjects'],['examCentre','Exam Centre']];
+  openSheet(`<h2 class="sec">🪪 Meri Details</h2>
+  <p class="mut">Ye details aapke documents se khud save hui hain. Form bharte time app yahi bharega, dobara nahi maangega. Galat ho to yahan sudhaar lo.</p>
+  ${F.map(([k,l])=>`<label>${l}</label><input id="md-${k}" value="${esc(profile[k]??'')}">`).join('')}
+  <button class="btn" onclick="saveMeriDetails()">Save karen</button>
+  <button class="btn ghost" onclick="closeSheet()">Band karen</button>`);
+}
+async function saveMeriDetails(){
+  for(const k of ['name','rollNumber','registrationNumber','dob','course','college','session','subjects','examCentre'])
+    profile[k]=$('#md-'+k).value||null;
+  profile.semester=$('#md-semester').value?+$('#md-semester').value:profile.semester;
+  localStorage.setItem('jpuProfile',JSON.stringify(profile));
+  await api('/api/profile',{method:'PUT',body:profile});closeSheet();render();alert('Details save ho gayi ✓');
+}
+
+/* ---------- Form flow: save -> paisa -> confirm -> submit -> document -> print ---------- */
+const FLOW_STEPS=['Details save ho gayi','Paisa dalna hai','Paisa mil gaya, confirm karen','Payment + Submit','Document semester folder me add ho gaya','Print chahiye?'];
+function flowStepNo(){return {not_started:1,payment_due:2,payment_submitted:3,payment_confirmed:4,submitted:5,document_added:6,completed:7}[flow?.status||'not_started']||1}
+async function refreshFlow(){try{flow=await api('/api/form-flow');saveFlowLocal()}catch{}updateBell()}
+function fileToDataUrl(input){return new Promise(r=>{const f=input?.files?.[0];if(!f)return r(null);
+  const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r(null);fr.readAsDataURL(f)})}
+function formPrep(){
+  const backs=backPapers();
+  const need=[['name','Naam'],['rollNumber','Roll Number'],['registrationNumber','Registration Number'],
+    ['dob','Date of Birth (DDMMYYYY)'],['college','College'],['subjects','Subjects']];
+  const missing=need.filter(([k])=>!profile[k]);
+  const now=flowStepNo(), st=flow?.status||'not_started';
+  openSheet(`<h2 class="sec">📝 Exam Form — app bharega, aapko nahi bharna</h2>
+  ${backs.length?`<div class="banner">Aapko <b>back paper</b> ka form bharna hai: ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}</div>`:''}
+  <p class="mut">Website check aur form bharna backend me hoga — details bhar kar <b>save</b> ki jayengi, phir aapko paisa dalne ko kaha jayega. Paisa confirm hote hi company ki taraf se payment karke form submit hoga.</p>
+  <div class="steps">${FLOW_STEPS.map((s,i)=>{const n=i+1;
+    return `<div class="step ${n<now?'done':n===now?'now':''}"><div class="dot">${n<now?'✓':n}</div>
+    <div><h3>${s}</h3><p>${n===now?'Abhi ye step chal raha hai':n<now?'Ho gaya':'Baad me'}</p></div></div>`}).join('')}</div>
+
+  <h2 class="sec">1. Aapki details (documents se bhari hui)</h2>
+  ${missing.length?`<p class="mut">Sirf jo kam hai wahi bharen: ${missing.map(([,l])=>l).join(', ')}</p>`:'<p class="mut">Sab details taiyaar hain.</p>'}
+  ${need.map(([k,l])=>`<label>${l}${profile[k]?'':' — ye kam hai, bharen'}</label><input id="fp-${k}" value="${esc(profile[k]||'')}" ${profile[k]?'':'style="border-color:var(--warn)"'}>`).join('')}
+  <button class="btn" onclick="saveFlowDetails()">${st==='not_started'?'Details save karen':'Details dobara save karen'}</button>
+
+  <h2 class="sec">2. Paisa dalna hai</h2>
+  ${st==='not_started'?'<p class="mut">Details save hote hi yahan paisa dalne ko kaha jayega.</p>':`
+  <div class="feerow"><span>University fee</span><b>₹${flow?.examFee??600}</b></div>
+  ${flow?.printWanted?`<div class="feerow"><span>Xerox print (${flow?.printPages||4} page × ₹${flow?.printRatePerPage||5})</span><b>₹${flow?.xeroxCharge??0}</b></div>`:''}
+  <div class="feerow"><span>Hamari service (30%)</span><b>₹${flow?.serviceCharge??180}</b></div>
+  <div class="feerow total"><span>Kul</span><b>₹${flow?.total??780}</b></div>
+  ${scannerBoxHtml(flow?.total??780)}
+  <button class="btn" style="width:100%" onclick="paymentSheet()">Payment page kholen</button>
+  ${st==='payment_due'?`<label>Payment ka screenshot (ho to dalen)</label>
+  <input type="file" id="payShot" accept="image/*,application/pdf">
+  <button class="btn" onclick="flowPaid()">✓ Maine paisa daal diya</button>`:''}
+  ${st==='payment_submitted'?'<div class="banner">⏳ Paisa dal diya gaya hai — <b>confirm ho raha hai</b>. Company confirm kare tab payment + submit hoga.</div>':''}
+  ${['payment_confirmed','submitted','document_added','completed'].includes(st)?'<p class="mut">✓ Paisa mil gaya, confirm ho gaya.</p>':''}`}
+
+  <h2 class="sec">3. Company confirm</h2>
+  ${isAdmin?`<p class="mut">Admin: paisa milne par yahan se confirm karen, tabhi aage badhega.</p>
+  <button class="btn ghost" onclick="flowConfirm()">Paisa confirm karen (admin)</button>
+  <button class="btn ghost" onclick="flowFee()">Fee bharen (admin)</button>`
+  :'<p class="mut">Paisa aate hi company confirm karegi. Aapko kuch nahi karna hai.</p>'}
+
+  <h2 class="sec">4. Payment + Submit</h2>
+  <div class="banner">Sach ye hai: asli JPU form site (<b>jpv.bihar-ums.com</b>) par <b>login OTP / captcha aapka lagega</b> — wo bypass nahi hoga. Backend me Chrome khulkar details pehle se bhari jayengi; OTP/captcha aaye to aapko popup aayega, aap sirf wo daloge. Payment company ki taraf se hoga.</div>
+  <p style="display:flex;flex-direction:column;gap:8px">
+  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn ghost" style="width:100%">JPU Exam Form site kholen</button></a></p>
+  ${isAdmin&&(st==='payment_confirmed'||st==='submitted')?`<label>Submit ke baad mili receipt / acknowledgement (photo ya PDF)</label>
+  <input type="file" id="receiptFile" accept="image/*,application/pdf">
+  <button class="btn" onclick="flowSubmit()">Submit ho gaya — receipt semester folder me add karen</button>`
+  :st==='payment_confirmed'||st==='submitted'?'<p class="mut">Company form submit karke receipt aapke semester folder me add karegi.</p>'
+  :'<p class="mut">Paisa confirm hone ke baad ye step khulega.</p>'}
+
+  <h2 class="sec">5. Document semester folder me</h2>
+  ${flow?.receiptDocId?`<p class="mut">✓ Receipt Semester ${flow.semester??profile.semester??''} wale folder me add ho gayi hai.</p>
+  <button class="btn ghost" onclick="closeSheet();tab='docs';folder=${flow.semester??profile.semester??1};render()">Semester folder kholen</button>`
+  :'<p class="mut">Submit ke baad jo document milega, wo khud usi semester wale section me add ho jayega.</p>'}
+
+  <h2 class="sec">6. Print chahiye?</h2>
+  ${flow?.print?`<p class="mut">${flow.print.wanted?`✓ Print chahiye — din: <b>${esc(flow.print.date||'')}</b>. College ke paas wali shop par mil jayega.`:'Print nahi chahiye — theek hai, document app me surakshit hai.'}</p>`:''}
+  <label>Print kis din chahiye? (Haan ho to din chunen)</label>
+  <input type="date" id="printDate" value="${esc(flow?.print?.date||'')}">
+  <p class="mut">Print college/school ke nazdeek wali shop par mil jayega. Shop jald add hogi — abhi shop chuni nahi gayi hai.</p>
+  ${(flow?.shops||[]).length?flow.shops.map(s=>`<div class="row"><div style="flex:1"><h3>🖨️ ${esc(s.name)}</h3><p>${esc(s.area||'')}${s.phone?' · '+esc(s.phone):''}</p></div></div>`).join(''):''}
+  <p style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="flowPrint(true)">Haan, print chahiye</button>
+  <button class="btn ghost" style="flex:1" onclick="flowPrint(false)">Nahi chahiye</button></p>
+  ${isAdmin?'<button class="btn ghost" onclick="flowAddShop()">Print shop add karen (admin)</button>':''}
+  <p><button class="btn ghost" onclick="closeSheet()">Band karen</button></p>`);
+}
+async function flowCall(path,body,okMsg){
+  try{flow=await api(path,{method:'POST',body});saveFlowLocal();updateBell();
+    try{docs=(await api('/api/documents')).documents;await restoreFromPhone()}catch{}
+    formPrep();if(okMsg)alert(okMsg);render();formPrep();}
+  catch(e){alert('Nahi hua: '+e.message)}
+}
+async function saveFlowDetails(){
+  const details={semester:profile.semester};
+  for(const k of ['name','rollNumber','registrationNumber','dob','college','subjects'])
+    details[k]=$('#fp-'+k).value||null;
+  profile={...profile,...details};localStorage.setItem('jpuProfile',JSON.stringify(profile));
+  await flowCall('/api/form-flow/save-details',{details},
+    'Details save ho gayi ✓\nAb paisa dalna hai — calendar par bhi dikhega.');
+}
+async function uploadScanner2(){
+  const dataUrl=await fileToDataUrl($('#scannerFile2'));
+  if(!dataUrl)return alert('Pehle scanner ki QR photo chunen');
+  try{flow=await api('/api/scanner',{method:'POST',body:{dataUrl}});saveFlowLocal();
+    alert('Scanner lag gaya ✓');formPrep()}
+  catch(e){alert('Scanner nahi laga: '+e.message)}
+}
+async function flowPaid(){
+  const screenshotDataUrl=await fileToDataUrl($('#payShot'));
+  await flowCall('/api/form-flow/payment',{screenshotDataUrl},
+    'Theek hai ✓ Paisa confirm ho raha hai.');
+}
+async function flowConfirm(){
+  await flowCall('/api/form-flow/confirm-payment',{},'Paisa confirm ho gaya ✓ Ab payment + submit hoga.');
+}
+async function flowFee(){
+  const examFee=prompt('Exam fee (₹) — service charge iska 30% khud jud jayega','600');
+  if(examFee===null)return;
+  await flowCall('/api/form-flow/fee',{examFee},'Fee save ho gayi ✓ Service charge 30% jud gaya.');
+}
+async function flowSubmit(){
+  const receiptDataUrl=await fileToDataUrl($('#receiptFile'));
+  if(!receiptDataUrl&&!confirm('Receipt nahi chuni hai. Sirf submit mark kar dein? Receipt baad me add ho jayegi.'))return;
+  await flowCall('/api/form-flow/submit',{receiptDataUrl},
+    receiptDataUrl?'Document semester folder me add ho gaya ✓\nAb batayen print chahiye kya?':'Submit mark ho gaya ✓');
+}
+async function flowPrint(wanted){
+  const date=$('#printDate')?.value||'';
+  if(wanted&&!date)return alert('Print kis din chahiye, pehle din chunen');
+  await flowCall('/api/form-flow/print',{wanted,date},
+    wanted?'Print request save ho gayi ✓ College ke paas wali shop par mil jayega.':'Theek hai, print nahi chahiye.');
+}
+async function flowAddShop(){
+  const name=prompt('Shop ka naam');if(!name)return;
+  const area=prompt('Shop kahan hai (college ke paas ki jagah)','')||'';
+  const phone=prompt('Shop ka number (ho to)','')||'';
+  await flowCall('/api/shops',{name,area,phone},'Shop add ho gayi ✓');
+}
+
+/* ---------- Exam Form Helper ---------- */
+function examHelper(){
+  const backs=backPapers();
+  openSheet(`<h2 class="sec">📝 Exam Form Helper</h2>
+  ${backs.length?`<div class="banner">⚠️ Back paper: ${backs.map(b=>`Semester ${b.sem??'?'} — ${esc(b.paper)}`).join(', ')}.
+   Us semester ka form aane par ye bharna hoga.</div>`:''}
+  <div class="banner">🔔 Sir, JPU website ki jaanch backend me hoti rahegi. Sirf jo notice aapke course/semester/back-paper se match karega, usi ki suchna aapko milegi — baaki ki nahi.
+  ${(watch?.notices||[]).filter(n=>n.matched).map(n=>`<br>✓ <b>${esc(n.title)}</b> — ${(n.reasons||[]).map(esc).join('; ')} <a href="${n.url}" target="_blank">notice</a>`).join('')||'<br>Abhi aapke kaam ka koi naya form notice nahi hai.'}
+  <br><button class="btn ghost" style="margin-top:8px" onclick="loadWatch().then(()=>examHelper())">Abhi dobara check karen</button></div>
+  <button class="btn" onclick="formPrep()">📝 Form flow kholen — save → paisa → submit → print</button>
+  <label>Naam</label><input id="pName" value="${esc(profile.name||'')}">
+  <label>Roll Number</label><input id="pRoll" value="${esc(profile.rollNumber||'')}">
+  <label>Registration Number</label><input id="pReg" value="${esc(profile.registrationNumber||'')}">
+  <label>Date of Birth (DDMMYYYY — UMS login ke liye)</label><input id="pDob" value="${esc(profile.dob||'')}">
+  <label>Semester</label><input id="pSem" type="number" min="1" max="8" value="${profile.semester??''}">
+  <label>Subjects</label><input id="pSub" value="${esc(profile.subjects||'')}">
+  <button class="btn ghost" onclick="saveProfile()">Detail save karen</button>
+  <h2 class="sec">Form bharna</h2>
+  <p class="mut">Browser suraksha ke kaaran app dusri website ke andar khud type nahi kar sakta.
+  Isiliye: official site khulegi, yahan se ek-tap copy karke detail bharen. Captcha aur payment hamesha aap khud karenge — apna password/OTP kisi ko na dein.</p>
+  <button class="btn" onclick="consentForm()">Form bharen</button>
+  <h2 class="sec">Payment ke baad</h2>
+  <p class="mut">Payment slip / form PDF us semester ke folder me save karen, wahan se printout nikalega.</p>
+  <label>Semester</label><input id="slipSem" type="number" min="1" max="8" value="${profile.semester??''}">
+  <button class="btn ghost" onclick="slipSemester=+document.querySelector('#slipSem').value||null;document.querySelector('#slipPick').click()">Slip / PDF upload karen</button>
+  <p><button class="btn ghost" onclick="closeSheet()">Band karen</button></p>`);
+}
+async function saveProfile(){
+  profile={...profile,name:$('#pName').value,rollNumber:$('#pRoll').value,registrationNumber:$('#pReg').value,
+    dob:$('#pDob').value,semester:$('#pSem').value?+$('#pSem').value:null,subjects:$('#pSub').value};
+  localStorage.setItem('jpuProfile',JSON.stringify(profile));await api('/api/profile',{method:'PUT',body:profile});alert('Detail save ho gayi ✓');
+}
+function consentForm(){
+  openSheet(`<h2 class="sec">Anumati (Consent)</h2>
+  <p>Official JPU / Bihar-UMS site khulegi. Aapki saved detail yahan se copy karke bharni hogi.
+  Captcha aaye to aap bharenge, payment par app rukega — payment aap khud karenge.</p>
+  ${[['Naam',profile.name],['Roll Number',profile.rollNumber],['Registration',profile.registrationNumber],
+     ['DOB (DDMMYYYY)',profile.dob],['Semester',profile.semester],['Subjects',profile.subjects]]
+     .filter(([,v])=>v).map(([k,v])=>`<div class="copyrow"><input readonly value="${esc(v)}" id="cp-${k}">
+     <button class="btn ghost" onclick="navigator.clipboard.writeText(document.querySelector('#cp-${k}').value);this.textContent='Copy ✓'">${k} copy</button></div>`).join('')}
+  <p style="display:flex;flex-direction:column;gap:8px">
+  <a href="https://jpv.bihar-ums.com/" target="_blank"><button class="btn" style="width:100%">UMS Exam Form site kholen</button></a>
+  <a href="https://www.jpv.ac.in/exam-results" target="_blank"><button class="btn ghost" style="width:100%">Result dekhen (roll number se)</button></a>
+  <a href="https://www.jpv.ac.in/" target="_blank"><button class="btn ghost" style="width:100%">JPU official site / notices</button></a>
+  <button class="btn ghost" onclick="closeSheet()">Band karen</button></p>
+  <p class="mut">Note: UMS se sirf result milta hai. Admit card / marksheet college se milti hai — app me photo upload karke rakho.</p>`);
+}
+/* ---------- Admin Panel (sirf admin login par; server bhi check karta hai) ---------- */
+const STATUS_HI={payment_due:'Paisa dalna hai',payment_submitted:'Paisa dal diya — confirm baki',
+ payment_confirmed:'Paisa confirm ho gaya',submitted:'Form submit ho gaya',
+ document_added:'Receipt folder me add',completed:'Poora ho gaya',documents_needed:'Document kam hai',
+ print_ask:'Print poochha gaya hai',not_started:'Shuru nahi hua'};
+async function adminView(){
+  screen='admin';setChrome(false);closeSheet();
+  app.innerHTML='<h2 class="bigq">🛠️ Admin Panel</h2><p class="mut">Load ho raha hai…</p>';
+  let d;
+  try{d=await api('/api/admin/overview')}
+  catch(e){app.innerHTML=`<button class="btn ghost" onclick="tab='home';render()">← Home</button>
+    <div class="banner">${esc(e.message)}</div>`;return}
+  const w=d.watch||{};
+  const srcRow=(name,st)=>`<div class="kv"><span>${name}</span><b>${st?(st.ok?'✓ Theek hai':'✗ Error')+' · '+(st.noticesFound||0)+' notice':''}</b></div>
+    ${st&&st.error?`<p class="mut" style="color:#fda4af">${esc(st.error)}</p>`:''}`;
+  app.innerHTML=`
+  <div style="display:flex;gap:16px;align-items:center">
+    <button class="btn ghost" style="border:0;background:none;font-size:30px;padding:4px 8px" onclick="tab='home';render()">&lt;</button>
+    <h2 style="color:#fff;font-size:30px;margin:0">Admin Panel</h2></div>
+  <p class="mut">Sirf aapko dikhta hai. Google users: <b style="color:#fff">${d.users||0}</b></p>
+
+  <h2 class="sec">Website checking (har ${w.everyHours||2} ghante)</h2>
+  <div class="bigcard" style="display:block">
+    <div class="kv"><span>Aakhri check</span><b>${fmtTime(w.checkedAt)}</b></div>
+    <div class="kv"><span>Agli check</span><b>${fmtTime(w.nextCheckAt)}</b></div>
+    ${srcRow('JPU website',w.sources?.jpu)}
+    ${srcRow('Samarth portal',w.sources?.samarth)}
+    ${srcRow('Ganga Singh College',w.sources?.college)}
+    <button class="btn" style="width:100%;margin-top:12px" onclick="adminCheckNow(this)">Abhi check karen</button>
+  </div>
+  <h2 class="sec">Mile hue notice (${(w.notices||[]).length})</h2>
+  ${(w.notices||[]).slice(0,10).map(n=>`<div class="row" onclick="window.open('${esc(n.url||'')}','_blank')">
+    <div style="flex:1"><h3>${esc(n.title||'Notice')}</h3>
+    <p>${esc(n.source||'')}${n.lastDate?' · Aakhri taareekh '+esc(n.lastDate):''}${n.fee?' · Fee ₹'+n.fee:''}</p></div>
+    <div class="chev">›</div></div>`).join('')||'<p class="mut">Abhi koi notice nahi mila.</p>'}
+
+  <h2 class="sec">Payment UPI (scanner)</h2>
+  <div class="bigcard" style="display:block">
+    <p class="mut" style="margin-top:0">Ek hi UPI ID rahegi. ID dalte hi scanner khud ban jayega, amount ke saath. ID badlenge to scanner badal jayega.</p>
+    ${d.upi?.previewDataUrl?`<div class="scanwrap"><div class="scanbox"><img src="${d.upi.previewDataUrl}" alt="UPI scanner">
+      <p class="mut" style="margin:10px 0 0">${esc(d.upi.upiId||'')}</p></div></div>`
+      :'<div class="banner">Abhi UPI ID nahi dali gayi hai — payment page par scanner nahi dikh raha.</div>'}
+    <label>UPI ID</label>
+    <input id="adminUpi" placeholder="jaise naam@okhdfcbank" value="${esc(d.upi?.upiId||'')}">
+    <label>Naam (scanner par dikhne wala)</label>
+    <input id="adminUpiName" placeholder="JPU Student" value="${esc(d.upi?.upiName||'')}">
+    <button class="btn green" style="width:100%;padding:16px" onclick="adminSaveUpi(this)">UPI save karen — scanner ban jayega</button>
+  </div>
+
+  <h2 class="sec">Payment orders (${(d.orders||[]).length})</h2>
+  ${(d.orders||[]).map(o=>`<div class="bigcard" style="display:block">
+    <h2 style="font-size:19px">${esc(o.name||'Student')}</h2>
+    <p>${esc(o.email||'')} · ${esc(o.course||'')} Sem ${o.semester||''} · ${esc(o.college||'')}</p>
+    ${(o.backPapers||[]).length?`<p>Back paper: ${o.backPapers.map(b=>esc(b.paper||b)).join(', ')}</p>`:''}
+    <div class="feerow"><span>University fee</span><b>₹${o.breakup?.universityFee??''}</b></div>
+    ${o.breakup?.xerox?`<div class="feerow"><span>Xerox</span><b>₹${o.breakup.xerox}</b></div>`:''}
+    <div class="feerow"><span>Commission (30%)</span><b>₹${o.breakup?.commission??''}</b></div>
+    <div class="feerow total"><span>Kul</span><b>₹${o.total??''}</b></div>
+    <p>Status: <b style="color:#fff">${STATUS_HI[o.status]||esc(o.status)}</b>${o.paidAt?' · '+fmtTime(o.paidAt):''}</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+    ${o.hasScreenshot?`<button class="btn ghost" onclick="adminShot('${o.accountId}')">Screenshot dekhen</button>`:''}
+    ${o.status==='payment_submitted'?`<button class="btn green" onclick="adminConfirm('${o.accountId}','${esc((o.name||'Student').replace(/'/g,''))}',${o.total||0})">✓ Paisa confirm karen</button>`:''}
+    </div></div>`).join('')||'<p class="mut">Abhi koi order nahi hai.</p>'}
+
+  <h2 class="sec">Checking logs</h2>
+  <p class="mut">Sirf app ki checking ke logs hain, kisi user ke personal logs nahi.</p>
+  ${(d.logs||[]).map(l=>`<div class="logrow ${l.level==='error'?'err':''}">
+    <b>${fmtTime(l.at)}</b> · ${esc(l.source||'')}<br>${esc(l.message||'')}</div>`).join('')
+    ||'<p class="mut">Abhi koi log nahi hai.</p>'}
+  <button class="btn ghost" style="width:100%;margin:16px 0" onclick="tab='home';render()">Home par wapas</button>`;
+  window.scrollTo(0,0);
+}
+async function adminCheckNow(btn){
+  btn.disabled=true;btn.textContent='Check ho raha hai…';
+  try{await api('/api/admin/check-now',{method:'POST',body:{}});adminView()}
+  catch(e){alert('Check nahi hua: '+e.message);btn.disabled=false;btn.textContent='Abhi check karen'}
+}
+async function adminSaveUpi(btn){
+  const upiId=$('#adminUpi').value.trim(), upiName=$('#adminUpiName').value.trim();
+  btn.disabled=true;
+  try{await api('/api/admin/upi',{method:'POST',body:{upiId,upiName}});
+    try{flow=await api('/api/form-flow');saveFlowLocal()}catch{}
+    alert('UPI save ho gayi ✓ Scanner ban gaya hai — payment page par amount ke saath dikhega.');
+    adminView()}
+  catch(e){alert(e.message);btn.disabled=false}
+}
+async function adminConfirm(accountId,name,total){
+  if(!confirm(name+' ka ₹'+total+' paisa confirm karen? Confirm ke baad form bharna aage badhega.'))return;
+  try{await api('/api/admin/orders/'+accountId+'/confirm-payment',{method:'POST',body:{}});
+    alert('Paisa confirm ho gaya ✓');adminView()}
+  catch(e){alert('Confirm nahi hua: '+e.message)}
+}
+async function adminShot(accountId){
+  try{const r=await fetch('/api/admin/orders/'+accountId+'/screenshot',
+      {headers:{'Authorization':'Bearer '+TOKEN()}});
+    if(!r.ok)throw new Error('Screenshot nahi mila');
+    const u=URL.createObjectURL(await r.blob());
+    openSheet(`<div class="handle"></div><h2 class="sec">Payment screenshot</h2>
+      <img src="${u}" style="width:100%;border-radius:16px">
+      <button class="btn ghost" style="width:100%;margin-top:12px" onclick="closeSheet()">Band karen</button>`)}
+  catch(e){alert(e.message)}
+}
+load();
+</script></body></html>
