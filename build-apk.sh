@@ -66,7 +66,7 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
       COUNT=$(python3 -c "import json;print(len(json.load(open('/tmp/old-manifest.json'))['chapters']))" 2>/dev/null || echo 0)
       MVER=$(python3 -c "import json;print(json.load(open('/tmp/old-manifest.json')).get('v',1))" 2>/dev/null || echo 1)
       echo "crypto-videos branch par $COUNT lectures pehle se hain (manifest v$MVER)"
-      if [ "$COUNT" -ge 30 ] && [ "$MVER" -ge 3 ]; then NEED=0; fi
+      if [ "$COUNT" -ge 30 ] && [ "$MVER" -ge 4 ]; then NEED=0; fi
       if [ "$COUNT" -ge 1 ] && [ "$MVER" -lt 3 ]; then
         # Purane videos 2fps + full-range yuvj420p the — Redmi par black
         # screen, audio chalta tha (manifest v2 me video fix hua). Audio
@@ -98,6 +98,32 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
         if [ "$COUNT" -ge 30 ]; then NEED=0; fi
       fi
     fi
+  fi
+  # Manifest v4: crypto videos raw.githubusercontent branch file se phone par
+  # kaali screen par atke rahe (Botany Release assets se chalta hai). Videos
+  # ko GitHub Release (crypto-videos-v1) par le jao, manifest URL badlo.
+  if [ "$NEED" = "1" ] && [ "${COUNT:-0}" -ge 30 ] && [ "${MVER:-0}" -lt 4 ]; then
+    echo "Crypto videos ko Release hosting par le ja raha hu (manifest v4)"
+    git config user.name "github-actions[bot]"
+    git config user.email "github-actions[bot]@users.noreply.github.com"
+    git fetch origin crypto-videos --depth=1
+    rm -rf /tmp/cv4 && git worktree add -f --detach /tmp/cv4 FETCH_HEAD
+    # Checkout wala token nikalo (echo kabhi mat karo)
+    GH_TOKEN=$(git config --get http.https://github.com/.extraheader | sed 's/.*basic //' | base64 -d 2>/dev/null | cut -d: -f2-)
+    export GH_TOKEN
+    if python3 tools/publish_crypto_release.py /tmp/cv4; then
+      cd /tmp/cv4
+      git add manifest.json
+      git commit -q -m "Crypto manifest v4: video URL GitHub Release par (Botany jaisi hosting, black screen fix)"
+      git push -f origin HEAD:crypto-videos
+      cd - >/dev/null
+      echo "Manifest v4 server par upload ho gaya"
+      NEED=0
+    else
+      echo "Release publish fail hua, agli build me dobara koshish hogi"
+      NEED=0
+    fi
+    unset GH_TOKEN
   fi
   if [ "$NEED" = "1" ]; then
     COUNT=${COUNT:-0}

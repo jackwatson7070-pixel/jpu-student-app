@@ -19,6 +19,7 @@ import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.media.ExifInterface;
+import android.media.MediaPlayer;
 import android.graphics.pdf.PdfRenderer;
 import android.net.Uri;
 import android.os.Build;
@@ -1724,6 +1725,58 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
+    // Lecture player ki haalat screen par dikhao: pehle video chup-chaap
+    // kaali screen par atka rehta tha — na loading, na error, na retry.
+    // Ab load hote waqt status dikhta hai, error par tap karke retry hota
+    // hai, aur 30 second me taiyaar na ho to ek baar khud dobara koshish.
+    private void attachPlayerStatus(final String url, final TextView status,
+                                    final MediaController mc, final int resumeSec,
+                                    final Runnable onComplete) {
+        final LectureVideoView vv = videoView;
+        final boolean[] prepared = {false};
+        final boolean[] retried = {false};
+        status.setText("⏳ Video load ho raha hai… internet slow ho to thoda ruko.");
+        status.setVisibility(View.VISIBLE);
+        vv.setOnPreparedListener(mp -> {
+            prepared[0] = true;
+            status.setVisibility(View.GONE);
+            if (resumeSec > 5) vv.seekTo(resumeSec * 1000);
+            vv.start();
+            try { mc.show(3000); } catch (Exception ignored) {}
+        });
+        vv.setOnInfoListener((mp, what, extra) -> {
+            if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
+                status.setText("⏳ Video ruk raha hai, load ho raha hai…");
+                status.setVisibility(View.VISIBLE);
+            } else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END
+                    || what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                status.setVisibility(View.GONE);
+            }
+            return true;
+        });
+        vv.setOnCompletionListener(mp -> { if (onComplete != null) onComplete.run(); });
+        vv.setOnErrorListener((mp, what, extra) -> {
+            prepared[0] = false;
+            status.setText("⚠️ Video nahi chala. Internet check karke yahan tap karo, dobara chalega.");
+            status.setVisibility(View.VISIBLE);
+            return true;
+        });
+        status.setOnClickListener(v -> {
+            status.setText("⏳ Video dobara load ho raha hai…");
+            try { vv.stopPlayback(); } catch (Exception ignored) {}
+            vv.setVideoURI(Uri.parse(url));
+        });
+        ui.postDelayed(() -> {
+            if (videoView == vv && !prepared[0] && !retried[0]) {
+                retried[0] = true;
+                status.setText("⏳ Video der se load ho raha hai, dobara koshish kar raha hu…");
+                status.setVisibility(View.VISIBLE);
+                try { vv.stopPlayback(); } catch (Exception ignored) {}
+                vv.setVideoURI(Uri.parse(url));
+            }
+        }, 30000);
+    }
+
     private void playLecture(JSONObject lec) {
         currentLecture = lec;
         subject = lec.optString("subject");
@@ -1748,11 +1801,8 @@ public class MainActivity extends Activity {
         videoView.setVideoURI(Uri.parse(lec.optString("video")));
         JSONObject lp = lecProg().optJSONObject(lec.optString("id"));
         final int resumeSec = lp == null ? 0 : lp.optInt("t", 0);
-        videoView.setOnPreparedListener(mp -> {
-            if (resumeSec > 5) videoView.seekTo(resumeSec * 1000);
-            videoView.start();
-        });
-        videoView.setOnCompletionListener(mp -> {
+        TextView vStatus = Ui.text(this, "", 14, Ui.MUT, false);
+        attachPlayerStatus(lec.optString("video"), vStatus, mc, resumeSec, () -> {
             try {
                 JSONObject p = lecProg();
                 JSONObject o = p.optJSONObject(lec.optString("id"));
@@ -1763,11 +1813,8 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
             toast("Lecture complete ho gaya hai ✓");
         });
-        videoView.setOnErrorListener((mp, what, extra) -> {
-            toast("Video nahi chala. Kripya internet check karke dobara prayas karen.");
-            return true;
-        });
         content.addView(videoView);
+        content.addView(vStatus);
         content.addView(Ui.text(this, lec.optString("subject") + " · " + lec.optString("unit")
                 + " · " + fmtDur(lec.optInt("durationSec")) + " min", 13, Ui.MUT, false));
         Button fs = Ui.button(this, landscape ? "Chhoti screen karen" : "Poori screen (landscape) karen", false);
@@ -2006,19 +2053,13 @@ public class MainActivity extends Activity {
             videoView.setVideoURI(Uri.parse(videoUrl));
             JSONObject savedV = cryptoProg().optJSONObject(String.valueOf(c.optInt("n")));
             final int resumeSec = savedV == null ? 0 : savedV.optInt("t", 0);
-            videoView.setOnPreparedListener(mp -> {
-                if (resumeSec > 5) videoView.seekTo(resumeSec * 1000);
-                videoView.start();
-            });
-            videoView.setOnCompletionListener(mp -> {
+            TextView vStatus = Ui.text(this, "", 14, Ui.MUT, false);
+            attachPlayerStatus(videoUrl, vStatus, mc, resumeSec, () -> {
                 markCryptoDone(c.optInt("n"));
                 toast("Lecture complete हो गया है ✓");
             });
-            videoView.setOnErrorListener((mp, what, extra) -> {
-                toast("Video नहीं चला। कृपया internet जाँचकर दोबारा प्रयास करें।");
-                return true;
-            });
             content.addView(videoView);
+            content.addView(vStatus);
             Button fs = Ui.button(this, landscape ? "छोटी screen करें" : "पूरी screen (landscape) करें", false);
             fs.setOnClickListener(v -> {
                 landscape = !landscape;

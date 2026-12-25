@@ -311,7 +311,7 @@ async def main():
     for r in results: meta[r["n"]] = r
     json.dump([meta[k] for k in sorted(meta)], open(meta_path, "w"), ensure_ascii=False, indent=1)
     base = os.environ.get("CRYPTO_VIDEO_BASE",
-        "https://raw.githubusercontent.com/jackwatson7070-pixel/jpu-student-app/crypto-videos/")
+        "https://github.com/jackwatson7070-pixel/jpu-student-app/releases/download/crypto-videos-v1/")
     manifest = []
     old_path = os.environ.get("OLD_MANIFEST", "")
     if old_path and os.path.exists(old_path):
