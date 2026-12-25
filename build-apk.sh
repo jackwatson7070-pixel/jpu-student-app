@@ -13,6 +13,7 @@ if [ -n "${APP_URL:-}" ]; then
 fi
 mkdir -p android/app/src/main/assets
 python3 -c "import json;d=json.load(open('public/course.json'));open('android/app/src/main/assets/course.json','w').write(json.dumps(d,separators=(',',':'),ensure_ascii=False))" 2>/dev/null || cp public/course.json android/app/src/main/assets/course.json
+cp public/crypto.json android/app/src/main/assets/crypto.json
 "$BT/aapt2" compile --dir android/app/src/main/res -o build/res.zip
 "$BT/aapt2" link -o build/unsigned.apk -I "$PLATFORM/android.jar" \
   --manifest android/app/src/main/AndroidManifest.xml \

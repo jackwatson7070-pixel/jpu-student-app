@@ -26,6 +26,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.provider.MediaStore;
 import android.text.InputType;
 import android.view.Gravity;
@@ -126,6 +128,17 @@ public class MainActivity extends Activity {
     private boolean pendingCropped = false;
     private boolean isAdmin = false;
     private boolean awaitingUpiReturn = false;
+    // Crypto Learning Chapters
+    private Integer cryptoWeek = null;
+    private JSONArray cryptoData = null;
+    private JSONObject cryptoChapter = null;
+    private TextToSpeech tts = null;
+    private boolean ttsReady = false;
+    private boolean cryptoPlaying = false;
+    private int cryptoPara = 0;
+    private final List<TextView> cryptoParaViews = new ArrayList<>();
+    private final List<String> cryptoParaTexts = new ArrayList<>();
+    private Button cryptoPlayBtn = null;
     private boolean pendingReturnConfirm = false;
 
     private interface BgTask { void run() throws Exception; }
@@ -348,7 +361,7 @@ public class MainActivity extends Activity {
         navView.setBackground(Ui.roundStroke(Color.parseColor("#3A3F63"), Ui.LINE, 36, this));
         navView.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
         navView.setElevation(Ui.dp(this, 10));
-        String[][] tabs = {{"home", "⌂\nHome"}, {"course", "▦\nCourse"}, {"docs", "🗂\nDocuments"}};
+        String[][] tabs = {{"home", "⌂\nHome"}, {"course", "▦\nCourse"}, {"crypto", "₿\nCrypto"}, {"docs", "🗂\nDocuments"}};
         for (String[] t : tabs) {
             Button b = new Button(this);
             b.setText(t[1]);
@@ -356,7 +369,7 @@ public class MainActivity extends Activity {
             b.setTextSize(13);
             b.setBackgroundColor(Color.TRANSPARENT);
             b.setOnClickListener(v -> {
-                tab = t[0]; folder = null; subject = null; screen = "main"; render();
+                tab = t[0]; folder = null; subject = null; cryptoWeek = null; screen = "main"; render();
             });
             navBtns.add(b);
             navView.addView(b, new LinearLayout.LayoutParams(0, Ui.dp(this, 58), 1f));
@@ -406,7 +419,7 @@ public class MainActivity extends Activity {
     }
 
     private void setNav() {
-        String[] order = {"home", "course", "docs"};
+        String[] order = {"home", "course", "crypto", "docs"};
         for (int i = 0; i < navBtns.size(); i++) {
             boolean on = order[i].equals(tab) && "main".equals(screen);
             navBtns.get(i).setTextColor(on ? Color.WHITE : Ui.MUT);
@@ -417,6 +430,7 @@ public class MainActivity extends Activity {
 
     private void clearContent() {
         stopVideo();
+        stopCryptoSpeech();
         content.removeAllViews();
         scroll.scrollTo(0, 0);
         setNav();
@@ -1427,12 +1441,15 @@ public class MainActivity extends Activity {
         } else if ("course".equals(tab)) {
             setHeader("Course", "Semester " + currentSemester() + " · "
                     + (profile.optString("course").isEmpty() ? "B.Sc" : profile.optString("course")), true);
+        } else if ("crypto".equals(tab)) {
+            setHeader("Crypto Learning Chapters", "8 हफ़्ते · 30 lectures · funded account की तैयारी", true);
         } else {
             setHeader("Documents", "Sab save, sab surakshit", true);
         }
         clearContent();
         if ("home".equals(tab)) homeView();
         else if ("course".equals(tab)) courseView();
+        else if ("crypto".equals(tab)) cryptoView();
         else docsView();
     }
 
@@ -1543,6 +1560,10 @@ public class MainActivity extends Activity {
         progCard.addView(progressBar(pct, Ui.LIME));
         progCard.setOnClickListener(v -> { tab = "course"; subject = null; render(); });
         content.addView(progCard);
+
+        content.addView(rowCard("₿", Ui.WARN_BG, "Crypto Learning Chapters",
+                "Week 1 से Week 8 तक · 30 lectures · आवाज़ के साथ सीखें",
+                () -> { tab = "crypto"; cryptoWeek = null; render(); }));
 
         content.addView(Ui.spacer(this, 10));
         content.addView(Ui.text(this, "Bas itna hi — baaki sab apne section me hai.",
@@ -1775,6 +1796,310 @@ public class MainActivity extends Activity {
     private void openUrl(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
         catch (Exception e) { toast("Link nahi khula."); }
+    }
+
+    // ---------- Crypto Learning Chapters ----------
+    private static final String[] CRYPTO_WEEKS = {
+            "नींव", "Chart की भाषा", "Risk — सबसे ज़रूरी", "Strategy 1",
+            "Strategy 2", "Funded account की तैयारी", "Demo challenge practice", "फ़ैसला"};
+
+    private JSONArray cryptoChapters() {
+        if (cryptoData != null) return cryptoData;
+        try (InputStream in = getAssets().open("crypto.json")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192]; int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            cryptoData = new JSONArray(out.toString("UTF-8"));
+        } catch (Exception e) { cryptoData = new JSONArray(); }
+        return cryptoData;
+    }
+
+    private JSONObject cryptoProg() {
+        try { return new JSONObject(api.prefs().getString("cryptoProg", "{}")); }
+        catch (Exception e) { return new JSONObject(); }
+    }
+
+    private void saveCryptoProg(JSONObject p) {
+        api.prefs().edit().putString("cryptoProg", p.toString()).apply();
+    }
+
+    private boolean cryptoDone(int n) {
+        JSONObject o = cryptoProg().optJSONObject(String.valueOf(n));
+        return o != null && o.optBoolean("done");
+    }
+
+    private void cryptoView() {
+        JSONArray all = cryptoChapters();
+        if (all.length() == 0) {
+            content.addView(Ui.banner(this,
+                    "Crypto lectures इस version में नहीं मिले। कृपया app update करें।",
+                    Ui.WARN_BG, Ui.AMBER));
+            return;
+        }
+        if (cryptoWeek == null) {
+            int done = 0;
+            for (int i = 0; i < all.length(); i++)
+                if (cryptoDone(all.optJSONObject(i).optInt("n"))) done++;
+            content.addView(Ui.text(this, "Crypto Learning Chapters", 28, Color.WHITE, true));
+            content.addView(Ui.text(this,
+                    "आप 2 महीने में basic सीखेंगे — रोज़ 1 lecture सुनें, फिर practice करें। "
+                    + "कोई भी lecture मुनाफ़े की guarantee नहीं देता; असली पैसा demo practice के बाद ही।",
+                    15, Ui.MUT, false));
+            content.addView(Ui.spacer(this, 6));
+            LinearLayout prog = Ui.card(this);
+            prog.addView(Ui.text(this, done + " / " + all.length() + " lectures complete",
+                    18, Color.WHITE, true));
+            prog.addView(progressBar(all.length() == 0 ? 0 : done * 100 / all.length(), Ui.AMBER));
+            content.addView(prog);
+            content.addView(Ui.spacer(this, 8));
+            // Week 1..8 boxes, 2 per row
+            for (int w = 1; w <= 8; w += 2) {
+                LinearLayout row = Ui.row(this);
+                for (int k = 0; k < 2; k++) {
+                    final int week = w + k;
+                    int total = 0, d = 0;
+                    for (int i = 0; i < all.length(); i++) {
+                        JSONObject c = all.optJSONObject(i);
+                        if (c.optInt("week") == week) {
+                            total++;
+                            if (cryptoDone(c.optInt("n"))) d++;
+                        }
+                    }
+                    LinearLayout box = Ui.card(this);
+                    TextView num = Ui.text(this, "Week " + week, 13, Ui.AMBER, true);
+                    box.addView(num);
+                    box.addView(Ui.text(this, CRYPTO_WEEKS[week - 1], 19, Color.WHITE, true));
+                    box.addView(Ui.spacer(this, 6));
+                    box.addView(Ui.text(this, total + " lectures"
+                            + (d > 0 ? " · " + d + " complete ✓" : ""), 14, Ui.MUT, false));
+                    box.addView(progressBar(total == 0 ? 0 : d * 100 / total, Ui.AMBER));
+                    box.setLayoutParams(new LinearLayout.LayoutParams(0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    box.setOnClickListener(v -> { cryptoWeek = week; render(); });
+                    row.addView(box);
+                    if (k == 0) {
+                        View gap = new View(this);
+                        gap.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 12), 1));
+                        row.addView(gap);
+                    }
+                }
+                content.addView(row);
+            }
+            content.addView(Ui.spacer(this, 10));
+            content.addView(Ui.banner(this,
+                    "💬 किसी lecture में doubt हो तो chat में chapter number बताकर पूछें — "
+                    + "जैसे \"Chapter 9 में 1% rule समझ नहीं आया\"।",
+                    Ui.SOFT, Ui.INK));
+            return;
+        }
+        // Ek week ke lectures
+        content.addView(backBtn("← Week 1–8", () -> { cryptoWeek = null; render(); }));
+        content.addView(Ui.text(this, "Week " + cryptoWeek + " — " + CRYPTO_WEEKS[cryptoWeek - 1],
+                24, Color.WHITE, true));
+        content.addView(Ui.text(this, "Lecture पर दबाएँ, lecture शुरू हो जाएगा।",
+                14, Ui.MUT, false));
+        content.addView(Ui.spacer(this, 8));
+        for (int i = 0; i < all.length(); i++) {
+            final JSONObject c = all.optJSONObject(i);
+            if (c.optInt("week") != cryptoWeek) continue;
+            boolean done = cryptoDone(c.optInt("n"));
+            content.addView(rowCard(done ? "✓" : "▶", done ? Ui.GREEN_BG : Ui.WARN_BG,
+                    "Lecture " + c.optInt("n") + ": " + c.optString("title"),
+                    "करीब " + c.optInt("minutes", 6) + " minute · आवाज़ के साथ"
+                            + (done ? " · Complete" : ""),
+                    () -> playCryptoLecture(c)));
+        }
+    }
+
+    private void playCryptoLecture(JSONObject c) {
+        cryptoChapter = c;
+        cryptoWeek = c.optInt("week");
+        screen = "cryptoLecture";
+        clearContent();
+        setHeader("Crypto Learning Chapters",
+                "Week " + c.optInt("week") + " · Lecture " + c.optInt("n"), true);
+        content.addView(backBtn("← Lectures", () -> {
+            stopCryptoSpeech();
+            screen = "main"; tab = "crypto"; render();
+        }));
+        content.addView(Ui.text(this, "Lecture " + c.optInt("n") + ": " + c.optString("title"),
+                23, Color.WHITE, true));
+        content.addView(Ui.text(this, "Week " + c.optInt("week") + " — "
+                + CRYPTO_WEEKS[c.optInt("week") - 1] + " · करीब "
+                + c.optInt("minutes", 6) + " minute", 14, Ui.MUT, false));
+        content.addView(Ui.spacer(this, 8));
+
+        cryptoParaTexts.clear();
+        cryptoParaViews.clear();
+        JSONArray secs = c.optJSONArray("sections");
+        // Pehle play button, phir saare sections (highlight ke liye views yaad rakhe)
+        cryptoPlayBtn = Ui.button(this, "▶  Lecture सुनें", true);
+        cryptoPara = 0;
+        JSONObject saved = cryptoProg().optJSONObject(String.valueOf(c.optInt("n")));
+        if (saved != null) cryptoPara = Math.max(0, saved.optInt("para", 0));
+        cryptoPlayBtn.setOnClickListener(v -> {
+            if (cryptoPlaying) {
+                stopCryptoSpeech();
+                cryptoPlayBtn.setText("▶  आगे सुनें");
+            } else {
+                speakCryptoFrom(cryptoPara);
+            }
+        });
+        content.addView(cryptoPlayBtn);
+        Button restart = Ui.button(this, "↺  शुरू से सुनें", false);
+        restart.setOnClickListener(v -> { stopCryptoSpeech(); cryptoPara = 0; speakCryptoFrom(0); });
+        content.addView(restart);
+        content.addView(Ui.banner(this,
+                "आवाज़ आपके phone की Hindi आवाज़ से आएगी। आवाज़ न आए तो नीचे लिखा "
+                + "lecture पढ़कर भी सीख सकते हैं — दोनों एक ही हैं।", Ui.SOFT, Ui.INK));
+
+        if (secs != null) for (int i = 0; i < secs.length(); i++) {
+            JSONObject sec = secs.optJSONObject(i);
+            LinearLayout card = Ui.card(this);
+            card.addView(Ui.text(this, sec.optString("h"), 18, Ui.AMBER, true));
+            TextView body = Ui.text(this, sec.optString("t"), 16, Ui.INK, false);
+            body.setLineSpacing(0, 1.3f);
+            card.addView(body);
+            content.addView(card);
+            cryptoParaTexts.add(sec.optString("h") + "। " + sec.optString("t"));
+            cryptoParaViews.add(body);
+        }
+        if (cryptoPara >= cryptoParaTexts.size()) cryptoPara = 0;
+
+        JSONArray kp = c.optJSONArray("keyPoints");
+        if (kp != null && kp.length() > 0) {
+            LinearLayout card = Ui.card(this);
+            card.addView(Ui.text(this, "📌 याद रखने की बातें", 18, Ui.LIME, true));
+            for (int i = 0; i < kp.length(); i++)
+                card.addView(Ui.text(this, "•  " + kp.optString(i), 15, Ui.INK, false));
+            content.addView(card);
+        }
+        JSONArray qs = c.optJSONArray("questions");
+        if (qs != null && qs.length() > 0) {
+            LinearLayout card = Ui.card(this);
+            card.addView(Ui.text(this, "✏️ अपने आप से पूछें", 18, Ui.CYAN, true));
+            for (int i = 0; i < qs.length(); i++)
+                card.addView(Ui.text(this, (i + 1) + ". " + qs.optString(i), 15, Ui.INK, false));
+            card.addView(Ui.spacer(this, 6));
+            card.addView(Ui.text(this,
+                    "जवाब न आए तो chat में chapter number बताकर doubt पूछें।",
+                    14, Ui.MUT, false));
+            content.addView(card);
+        }
+        Button doneBtn = Ui.button(this,
+                cryptoDone(c.optInt("n")) ? "✓  Lecture complete है" : "✓  Lecture complete करें", false);
+        doneBtn.setOnClickListener(v -> {
+            markCryptoDone(c.optInt("n"));
+            doneBtn.setText("✓  Lecture complete है");
+            toast("Lecture " + c.optInt("n") + " complete हो गया है ✓");
+        });
+        content.addView(doneBtn);
+        JSONObject next = null;
+        JSONArray all = cryptoChapters();
+        for (int i = 0; i < all.length(); i++)
+            if (all.optJSONObject(i).optInt("n") == c.optInt("n") + 1) next = all.optJSONObject(i);
+        if (next != null) {
+            final JSONObject nx = next;
+            Button nextBtn = Ui.button(this,
+                    "अगला lecture: " + nx.optInt("n") + " — " + nx.optString("title") + "  ›", true);
+            nextBtn.setOnClickListener(v -> { stopCryptoSpeech(); playCryptoLecture(nx); });
+            content.addView(nextBtn);
+        }
+    }
+
+    private void markCryptoDone(int n) {
+        try {
+            JSONObject p = cryptoProg();
+            JSONObject o = p.optJSONObject(String.valueOf(n));
+            if (o == null) o = new JSONObject();
+            o.put("done", true);
+            p.put(String.valueOf(n), o);
+            saveCryptoProg(p);
+        } catch (Exception ignored) {}
+    }
+
+    private void stopCryptoSpeech() {
+        cryptoPlaying = false;
+        if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} }
+        for (TextView tv : cryptoParaViews) tv.setBackground(null);
+    }
+
+    private void speakCryptoFrom(int idx) {
+        if (cryptoChapter == null || cryptoParaTexts.isEmpty()) return;
+        if (idx >= cryptoParaTexts.size()) idx = 0;
+        cryptoPara = idx;
+        if (tts == null) {
+            toast("आवाज़ तैयार हो रही है…");
+            tts = new TextToSpeech(this, status -> {
+                if (status == TextToSpeech.SUCCESS) {
+                    int r = tts.setLanguage(new Locale("hi", "IN"));
+                    if (r == TextToSpeech.LANG_MISSING_DATA
+                            || r == TextToSpeech.LANG_NOT_SUPPORTED)
+                        tts.setLanguage(new Locale("en", "IN"));
+                    tts.setSpeechRate(0.92f);
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override public void onStart(String id) {}
+                        @Override public void onError(String id) {
+                            ui.post(() -> {
+                                cryptoPlaying = false;
+                                if (cryptoPlayBtn != null) cryptoPlayBtn.setText("▶  Lecture सुनें");
+                                toast("आवाज़ नहीं आई। कृपया phone की आवाज़ (TTS) setting जाँचें, "
+                                        + "या नीचे पढ़कर सीखें।");
+                            });
+                        }
+                        @Override public void onDone(String id) {
+                            ui.post(() -> {
+                                if (!cryptoPlaying || cryptoChapter == null) return;
+                                int nxt = cryptoPara + 1;
+                                try {
+                                    JSONObject p = cryptoProg();
+                                    JSONObject o = p.optJSONObject(
+                                            String.valueOf(cryptoChapter.optInt("n")));
+                                    if (o == null) o = new JSONObject();
+                                    o.put("para", nxt);
+                                    if (nxt >= cryptoParaTexts.size()) o.put("done", true);
+                                    p.put(String.valueOf(cryptoChapter.optInt("n")), o);
+                                    saveCryptoProg(p);
+                                } catch (Exception ignored) {}
+                                if (nxt < cryptoParaTexts.size()) speakCryptoFrom(nxt);
+                                else {
+                                    cryptoPlaying = false;
+                                    cryptoPara = 0;
+                                    for (TextView tv : cryptoParaViews) tv.setBackground(null);
+                                    if (cryptoPlayBtn != null)
+                                        cryptoPlayBtn.setText("▶  फिर से सुनें");
+                                    toast("Lecture complete हो गया है ✓");
+                                }
+                            });
+                        }
+                    });
+                    ttsReady = true;
+                    ui.post(() -> speakCryptoFrom(cryptoPara));
+                } else {
+                    ui.post(() -> toast("इस phone में आवाज़ (TTS) नहीं मिली। "
+                            + "कृपया नीचे पढ़कर सीखें।"));
+                }
+            });
+            return;
+        }
+        if (!ttsReady) { toast("आवाज़ तैयार हो रही है…"); return; }
+        cryptoPlaying = true;
+        if (cryptoPlayBtn != null) cryptoPlayBtn.setText("⏸  रोकें");
+        for (int i = 0; i < cryptoParaViews.size(); i++)
+            cryptoParaViews.get(i).setBackground(i == idx
+                    ? Ui.round(Ui.SOFT, 12, this) : null);
+        if (idx < cryptoParaViews.size()) {
+            final TextView tv = cryptoParaViews.get(idx);
+            tv.post(() -> {
+                int[] loc = new int[2];
+                tv.getLocationOnScreen(loc);
+                int[] cloc = new int[2];
+                content.getLocationOnScreen(cloc);
+                scroll.smoothScrollTo(0, Math.max(0, loc[1] - cloc[1] - Ui.dp(this, 120)));
+            });
+        }
+        tts.speak(cryptoParaTexts.get(idx), TextToSpeech.QUEUE_FLUSH, null,
+                "crypto-" + cryptoChapter.optInt("n") + "-" + idx);
     }
 
     // ---------- Documents ----------
@@ -3749,6 +4074,10 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if ("cryptoLecture".equals(screen)) {
+            stopCryptoSpeech();
+            screen = "main"; tab = "crypto"; render(); return;
+        }
         if ("lecture".equals(screen)) {
             if (landscape) {
                 landscape = false;
@@ -3775,6 +4104,7 @@ public class MainActivity extends Activity {
         if ("main".equals(screen)) {
             if ("docs".equals(tab) && folder != null) { folder = null; render(); return; }
             if ("course".equals(tab) && subject != null) { subject = null; render(); return; }
+            if ("crypto".equals(tab) && cryptoWeek != null) { cryptoWeek = null; render(); return; }
         }
         super.onBackPressed();
     }
@@ -4136,5 +4466,12 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         saveVideoPos();
+        if (cryptoPlaying) { stopCryptoSpeech(); if (cryptoPlayBtn != null) cryptoPlayBtn.setText("▶  Lecture सुनें"); }
+    }
+
+    @Override protected void onDestroy() {
+        stopCryptoSpeech();
+        if (tts != null) { try { tts.shutdown(); } catch (Exception ignored) {} tts = null; }
+        super.onDestroy();
     }
 }
