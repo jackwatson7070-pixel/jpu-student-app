@@ -38,6 +38,19 @@ public class LectureVideoView extends TextureView
         if (isAvailable()) openPlayer();
     }
 
+    private MediaController controller;
+
+    public void setMediaController(MediaController mc) {
+        controller = mc;
+        if (mc != null) {
+            mc.setMediaPlayer(this);
+            setOnClickListener(v -> {
+                if (controller.isShowing()) controller.hide();
+                else controller.show(3000);
+            });
+        }
+    }
+
     public void setOnPreparedListener(MediaPlayer.OnPreparedListener l) { preparedListener = l; }
     public void setOnCompletionListener(MediaPlayer.OnCompletionListener l) { completionListener = l; }
     public void setOnErrorListener(MediaPlayer.OnErrorListener l) { errorListener = l; }
