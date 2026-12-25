@@ -1889,7 +1889,15 @@ public class MainActivity extends Activity {
                 if (m.has("week")) found.put("week", m.optInt("week"));
                 if (!m.optString("title").isEmpty()) found.put("title", m.optString("title"));
                 if (m.has("durationSec")) found.put("durationSec", m.optInt("durationSec"));
-                if (!m.optString("video").isEmpty()) found.put("video", m.optString("video"));
+                if (!m.optString("video").isEmpty()) {
+                    // Purana cached manifest raw.githubusercontent wala URL
+                    // de sakta hai (wahi black screen ki jad thi) — use
+                    // Botany jaisi Release hosting par badal do.
+                    String v = m.optString("video").replace(
+                        "https://raw.githubusercontent.com/jackwatson7070-pixel/jpu-student-app/crypto-videos/",
+                        "https://github.com/jackwatson7070-pixel/jpu-student-app/releases/download/crypto-videos-v1/");
+                    found.put("video", v);
+                }
             }
         } catch (Exception ignored) {}
     }
