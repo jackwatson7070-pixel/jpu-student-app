@@ -307,12 +307,21 @@ async def main():
     base = os.environ.get("CRYPTO_VIDEO_BASE",
         "https://raw.githubusercontent.com/jackwatson7070-pixel/jpu-student-app/crypto-videos/")
     manifest = []
+    old_path = os.environ.get("OLD_MANIFEST", "")
+    if old_path and os.path.exists(old_path):
+        try:
+            for e in json.load(open(old_path)).get("chapters", []):
+                if e["n"] not in meta:
+                    manifest.append(e)
+        except Exception:
+            pass
     for ch in chapters:
         n = int(ch["n"])
         if n in meta:
             manifest.append({"n": n, "week": int(ch["week"]), "title": ch["title"],
                              "durationSec": meta[n]["durationSec"],
                              "video": base + meta[n]["file"]})
+    manifest.sort(key=lambda e: e["n"])
     json.dump({"chapters": manifest}, open(os.path.join(OUT, "manifest.json"), "w"),
               ensure_ascii=False, indent=1)
     print("DONE", results)

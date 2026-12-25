@@ -66,16 +66,22 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
     fi
   fi
   if [ "$NEED" = "1" ]; then
-    echo "Crypto lecture videos bana raha hu (30 lectures)..."
+    COUNT=${COUNT:-0}
+    if [ "$COUNT" -lt 4 ]; then CHAPTERS="1 2 3 4"; else CHAPTERS=$(seq 5 30); fi
+    echo "Crypto lecture videos bana raha hu: $CHAPTERS (server par pehle se $COUNT)"
     sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core ffmpeg >/dev/null
     pip install -q gTTS Pillow piper-tts
     python3 -m piper.download_voices hi_IN-pratham-medium
-    CRYPTO_TTS=piper PIPER_MODEL="$PWD/hi_IN-pratham-medium.onnx" CRYPTO_VIDEO_OUT="$PWD/crypto-videos-out" python3 tools/crypto_video_gen.py
+    CRYPTO_TTS=piper PIPER_MODEL="$PWD/hi_IN-pratham-medium.onnx" OLD_MANIFEST=/tmp/old-manifest.json CRYPTO_VIDEO_OUT="$PWD/crypto-videos-out" python3 tools/crypto_video_gen.py $CHAPTERS
     ls -lh crypto-videos-out/*.mp4 | head -35
     git config user.name "github-actions[bot]"
     git config user.email "github-actions[bot]@users.noreply.github.com"
     git checkout --orphan crypto-videos-publish
     git rm -r --cached . >/dev/null 2>&1 || true
+    if [ "$EXISTING" -gt 0 ]; then
+      git fetch origin crypto-videos --depth=1 || true
+      git checkout FETCH_HEAD -- crypto-*.mp4 2>/dev/null || true
+    fi
     cp crypto-videos-out/crypto-*.mp4 crypto-videos-out/manifest.json crypto-videos-out/durations.json .
     git add crypto-*.mp4 manifest.json durations.json
     git commit -q -m "Crypto lecture videos (30) + manifest"
