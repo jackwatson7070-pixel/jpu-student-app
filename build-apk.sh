@@ -56,6 +56,9 @@ ls -lh JPU-Student.apk
 # App manifest.json se list uthata hai, isliye naye lecture ke liye naya APK
 # nahi chahiye. Branch par 30 lectures pehle se hon to generation skip.
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  # Crypto video ka kaam fail ho jaye to bhi APK publish rukna nahi chahiye
+  # (crash-fix APK user tak pahunchna sabse zaroori hai).
+  set +e
   EXISTING=$(git ls-remote origin refs/heads/crypto-videos | wc -l)
   NEED=1
   if [ "$EXISTING" -gt 0 ]; then
@@ -63,12 +66,13 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
       COUNT=$(python3 -c "import json;print(len(json.load(open('/tmp/old-manifest.json'))['chapters']))" 2>/dev/null || echo 0)
       MVER=$(python3 -c "import json;print(json.load(open('/tmp/old-manifest.json')).get('v',1))" 2>/dev/null || echo 1)
       echo "crypto-videos branch par $COUNT lectures pehle se hain (manifest v$MVER)"
-      if [ "$COUNT" -ge 30 ] && [ "$MVER" -ge 2 ]; then NEED=0; fi
-      if [ "$COUNT" -ge 30 ] && [ "$MVER" -lt 2 ]; then
+      if [ "$COUNT" -ge 30 ] && [ "$MVER" -ge 3 ]; then NEED=0; fi
+      if [ "$COUNT" -ge 1 ] && [ "$MVER" -lt 3 ]; then
         # Purane videos 2fps + full-range yuvj420p the — Redmi par black
-        # screen, audio chalta tha. Botany jaisa format (10fps, limited
-        # range yuv420p) me dobara encode karke server par badal do.
-        # Audio/duration same rahega, naya APK iske liye nahi chahiye.
+        # screen, audio chalta tha (manifest v2 me video fix hua). Audio
+        # ab bhi 22050Hz mono tha, Botany ka 48000Hz stereo hai — kuch
+        # phone decoder is par atak/crash karte hain. Dono ko Botany
+        # jaisa format karke server par badal do (manifest v3).
         echo "Purane crypto videos sahi format me re-encode kar raha hu"
         sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
         git config user.name "github-actions[bot]"
@@ -78,19 +82,20 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
         # wahi checkout karne se git ruk jata hai.
         rm -rf /tmp/cv && git worktree add -f --detach /tmp/cv FETCH_HEAD
         cd /tmp/cv
+        export MVER
         ls crypto-*.mp4 | xargs -P 4 -I{} sh -c '
-          ffmpeg -y -v error -i "{}" \
-            -vf "fps=10,scale=in_range=pc:out_range=tv,format=yuv420p" \
-            -c:v libx264 -profile:v high -level 3.1 -preset veryfast -crf 28 -g 50 \
-            -c:a copy -movflags +faststart "/tmp/fixed-{}" && mv "/tmp/fixed-{}" "{}" \
+          if [ "$MVER" -lt 2 ]; then VOPTS="-vf fps=10,scale=in_range=pc:out_range=tv,format=yuv420p -c:v libx264 -profile:v high -level 3.1 -preset veryfast -crf 28 -g 50"; else VOPTS="-c:v copy"; fi
+          ffmpeg -y -v error -i "{}" $VOPTS \
+            -c:a aac -b:a 64k -ac 2 -ar 48000 \
+            -movflags +faststart "/tmp/fixed-{}" && mv "/tmp/fixed-{}" "{}" \
           && echo "re-encoded {}"'
-        python3 -c "import json;d=json.load(open('manifest.json'));d['v']=2;json.dump(d,open('manifest.json','w'),ensure_ascii=False,indent=1)"
+        python3 -c "import json;d=json.load(open('manifest.json'));d['v']=3;json.dump(d,open('manifest.json','w'),ensure_ascii=False,indent=1)"
         git add crypto-*.mp4 manifest.json
-        git commit -q -m "Crypto videos re-encode: 10fps limited-range yuv420p (black screen fix)"
+        git commit -q -m "Crypto videos re-encode v3: Botany format video + 48kHz stereo audio (crash fix)"
         git push -f origin HEAD:crypto-videos
         cd - >/dev/null
         echo "Re-encoded videos server par upload ho gaye"
-        NEED=0
+        if [ "$COUNT" -ge 30 ]; then NEED=0; fi
       fi
     fi
   fi

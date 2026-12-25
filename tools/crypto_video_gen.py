@@ -290,7 +290,7 @@ async def build(ch):
                     "-vf", "fps=10,scale=in_range=pc:out_range=tv,format=yuv420p",
                     "-c:v", "libx264", "-profile:v", "high", "-level", "3.1",
                     "-preset", "veryfast", "-crf", "28", "-g", "50",
-                    "-c:a", "aac", "-b:a", "48k", "-ac", "1",
+                    "-c:a", "aac", "-b:a", "64k", "-ac", "2", "-ar", "48000",
                     "-movflags", "+faststart", "-shortest", out_mp4], check=True)
     total = dur(out_mp4)
     print(f"chapter {n}: {total:.0f}s {os.path.getsize(out_mp4)//1024}KB segs={len(segs)}", flush=True)
@@ -328,7 +328,7 @@ async def main():
                              "durationSec": meta[n]["durationSec"],
                              "video": base + meta[n]["file"]})
     manifest.sort(key=lambda e: e["n"])
-    json.dump({"v": 2, "chapters": manifest}, open(os.path.join(OUT, "manifest.json"), "w"),
+    json.dump({"v": 3, "chapters": manifest}, open(os.path.join(OUT, "manifest.json"), "w"),
               ensure_ascii=False, indent=1)
     print("DONE", results)
 
